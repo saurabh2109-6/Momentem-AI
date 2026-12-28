@@ -98,10 +98,12 @@ api.interceptors.response.use(
 
         processQueue(null, accessToken);
         return api(originalRequest);
-      } catch (refreshError) {
+      } catch (refreshError: any) {
         processQueue(refreshError, null);
-        // Clear tokens and redirect to login if session expired
-        if (typeof window !== 'undefined') {
+        // Only clear tokens and redirect on explicit auth rejection (401/403),
+        // not transient network errors, timeouts, or 5xx cold-start glitches
+        const status = refreshError?.response?.status;
+        if (typeof window !== 'undefined' && (status === 401 || status === 403)) {
           localStorage.removeItem('momentum_token');
           localStorage.removeItem('momentum_refresh_token');
           localStorage.removeItem('momentum_user');

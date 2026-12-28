@@ -30,21 +30,29 @@ export function getBattleSocket(): Socket | null {
       cb({ token: localStorage.getItem('momentum_token') || '' });
     },
     withCredentials: true,
-    transports: ['websocket', 'polling'],
+    // Prefer direct WebSocket transport (HTTP long-polling fails across stateless serverless instances)
+    transports: ['websocket'],
     reconnection: true,
     reconnectionAttempts: 10,
     reconnectionDelay: 1200,
   });
 
-  battleSocket.on('connect_error', async () => {
+  battleSocket.on('connect_error', async (err) => {
     if (refreshingSocketToken) return;
     if (!localStorage.getItem('momentum_refresh_token')) return;
+    const msg = String(err?.message || '').toLowerCase();
+    const isAuthError =
+      msg.includes('jwt') ||
+      msg.includes('token') ||
+      msg.includes('unauthorized') ||
+      msg.includes('auth');
+    if (!isAuthError) return;
     refreshingSocketToken = true;
     try {
       await api.get('/auth/me');
       battleSocket?.connect();
     } catch {
-      // Redirect handled by api interceptor if refresh fails
+      // Redirect handled by api interceptor if refresh fails with 401/403
     } finally {
       refreshingSocketToken = false;
     }
