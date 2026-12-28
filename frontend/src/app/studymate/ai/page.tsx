@@ -342,7 +342,7 @@ function StudyAiAssistantContent() {
             value={examName}
             onChange={(e) => setExamName(e.target.value)}
             placeholder="Exam (e.g. UPSC CSE, GATE)"
-            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#151C32]"
+            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#0F142B]"
           />
           <datalist id="ai-exam-suggestions">
             {exams.map((ex) => (
@@ -366,7 +366,7 @@ function StudyAiAssistantContent() {
           <select
             value={difficulty}
             onChange={(e) => setDifficulty(e.target.value)}
-            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#151C32]"
+            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#0F142B]"
           >
             <option value="EASY">Level: Easy</option>
             <option value="MEDIUM">Level: Medium</option>
@@ -393,7 +393,7 @@ function StudyAiAssistantContent() {
               type="button"
               disabled={loading}
               onClick={() => triggerMode(act.mode)}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#8B5CF6]/45 hover:bg-[#8B5CF6]/12 text-xs font-semibold text-slate-200 flex items-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#9146FF]/45 hover:bg-[#9146FF]/12 text-xs font-semibold text-slate-200 flex items-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
             >
               <Icon className="w-3.5 h-3.5 text-[#C4B5FD]" />
               {act.label}
@@ -416,11 +416,11 @@ function StudyAiAssistantContent() {
               className={`scroll-mt-24 flex ${turn.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {turn.role === 'user' ? (
-                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white shadow-lg shadow-[#8B5CF6]/20 leading-relaxed">
+                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white shadow-lg shadow-[#9146FF]/20 leading-relaxed">
                   {turn.text}
                 </div>
               ) : (
-                <div className="w-full rounded-2xl rounded-tl-sm bg-[#151C32]/95 border border-white/10 px-4 sm:px-6 py-5 shadow-[0_8px_24px_rgba(4,6,16,0.4)]">
+                <div className="w-full rounded-2xl rounded-tl-sm bg-[#0F142B]/95 border border-white/10 px-4 sm:px-6 py-5 shadow-[0_8px_24px_rgba(4,6,16,0.4)]">
                   <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/[0.08]">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#C4B5FD] flex items-center gap-1.5">
                       <Brain className="w-3.5 h-3.5" /> Momentum AI Notes
@@ -449,7 +449,7 @@ function StudyAiAssistantContent() {
         })}
 
         {loading && (
-          <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#8B5CF6]/12 border border-[#8B5CF6]/25 w-fit text-xs font-medium text-[#C4B5FD]">
+          <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#9146FF]/12 border border-[#9146FF]/25 w-fit text-xs font-medium text-[#C4B5FD]">
             <Loader2 className="w-4 h-4 animate-spin text-[#C4B5FD]" />
             Preparing your study notes...
           </div>
@@ -463,19 +463,19 @@ function StudyAiAssistantContent() {
           if (!input.trim() || loading) return;
           triggerMode('chat', { message: input.trim() });
         }}
-        className="sticky bottom-3 z-20 p-3 rounded-2xl border border-white/15 bg-[#080B18]/98 shadow-[0_14px_38px_rgba(4,6,16,0.7)] flex gap-2.5"
+        className="sticky bottom-3 z-20 p-3 rounded-2xl border border-white/15 bg-[#070916]/98 shadow-[0_14px_38px_rgba(4,6,16,0.7)] flex gap-2.5"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask a doubt, paste a wrong answer, or request revision notes..."
-          className="flex-1 h-11 px-4 rounded-xl glass-input text-sm text-white focus:border-[#8B5CF6] focus:outline-none"
+          className="flex-1 h-11 px-4 rounded-xl glass-input text-sm text-white focus:border-[#9146FF] focus:outline-none"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="btn-shimmer px-5 h-11 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
+          className="btn-shimmer px-5 h-11 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
         >
           <Send className="w-4 h-4" />
           Ask AI
@@ -488,7 +488,7 @@ function StudyAiAssistantContent() {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Scroll to top"
-          className="fixed bottom-24 right-5 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#8B5CF6]/90 hover:bg-[#8B5CF6] text-white text-xs font-bold  transition-colors cursor-pointer"
+          className="fixed bottom-24 right-5 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#9146FF]/90 hover:bg-[#9146FF] text-white text-xs font-bold  transition-colors cursor-pointer"
         >
           <ArrowUp className="w-3.5 h-3.5" />
           Top
@@ -502,7 +502,7 @@ export default function StudyAiPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#080B18]">
+        <div className="min-h-screen flex items-center justify-center bg-[#070916]">
           <Loader2 className="w-6 h-6 animate-spin text-[#C4B5FD]" />
         </div>
       }

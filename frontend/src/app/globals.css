@@ -1,73 +1,66 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   MIDNIGHT AURORA DESIGN SYSTEM
-   Refined AI SaaS · Futuristic Education · Gamified Learning
+   MOMENTUM V2 — 3D DIGITAL WORLD DESIGN SYSTEM
+   Deep Space · Architectural Contrast · Kinetic Precision
    ========================================================================== */
 
 :root {
-  --ma-bg-primary: #080B18;
-  --ma-bg-secondary: #101528;
-  --ma-bg-card: #151C32;
-  --ma-bg-elevated: #1C2540;
-  --ma-accent-primary: #8B5CF6;
-  --ma-accent-secondary: #6366F1;
-  --ma-accent-cyan: #22D3EE;
-  --ma-accent-lavender: #C4B5FD;
-  --ma-text-primary: #F8FAFC;
-  --ma-text-secondary: #94A3B8;
-  --ma-border: rgba(255, 255, 255, 0.08);
-  --ma-success: #22C55E;
-  --ma-warning: #F59E0B;
-  --ma-error: #EF4444;
+  --mm-deep-space: #070916;
+  --mm-midnight: #0C1024;
+  --mm-dark-violet: #21123F;
+  --mm-surface: #0F142B;
+  --mm-elevated: #141B38;
+  --mm-purple: #9146FF;
+  --mm-blue: #397BFF;
+  --mm-cyan: #36D9FF;
+  --mm-white: #F8FAFC;
+  --mm-muted: #A1A1B5;
+  --mm-hairline: rgba(248, 250, 252, 0.08);
 
   /* Semantic tokens synced with Tailwind utilities */
-  --background: 228 50% 6%;       /* #080B18 */
+  --background: 231 52% 6%;       /* #070916 */
   --foreground: 210 40% 98%;      /* #F8FAFC */
-  --card: 226 41% 14%;            /* #151C32 */
+  --card: 229 50% 9%;             /* #0C1024 */
   --card-foreground: 210 40% 98%;
-  --popover: 225 39% 18%;         /* #1C2540 */
+  --popover: 229 48% 12%;         /* #0F142B */
   --popover-foreground: 210 40% 98%;
-  --primary: 258 90% 66%;         /* #8B5CF6 */
+  --primary: 264 100% 64%;        /* #9146FF */
   --primary-foreground: 0 0% 100%;
-  --secondary: 239 84% 67%;       /* #6366F1 */
+  --secondary: 220 100% 61%;      /* #397BFF */
   --secondary-foreground: 0 0% 100%;
-  --muted: 227 43% 11%;           /* #101528 */
-  --muted-foreground: 215 20% 65%;/* #94A3B8 */
-  --accent: 225 39% 18%;          /* #1C2540 */
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 84% 60%;       /* #EF4444 */
-  --destructive-foreground: 0 0% 100%;
-  --border: 226 30% 20%;
-  --input: 225 34% 22%;
-  --ring: 258 90% 66%;
-  --radius: 0.75rem;
-
-  --glass-bg: rgba(21, 28, 50, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px rgba(4, 6, 16, 0.45);
-}
-
-.dark {
-  --background: 228 50% 6%;
-  --foreground: 210 40% 98%;
-  --card: 226 41% 14%;
-  --card-foreground: 210 40% 98%;
-  --popover: 225 39% 18%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 258 90% 66%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 239 84% 67%;
-  --secondary-foreground: 0 0% 100%;
-  --muted: 227 43% 11%;
-  --muted-foreground: 215 20% 65%;
-  --accent: 225 39% 18%;
+  --muted: 229 50% 9%;            /* #0C1024 */
+  --muted-foreground: 240 12% 67%;/* #A1A1B5 */
+  --accent: 228 47% 15%;          /* #141B38 */
   --accent-foreground: 210 40% 98%;
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
-  --border: 226 30% 20%;
-  --input: 225 34% 22%;
-  --ring: 258 90% 66%;
+  --border: 230 30% 18%;
+  --input: 229 36% 18%;
+  --ring: 220 100% 61%;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: 231 52% 6%;
+  --foreground: 210 40% 98%;
+  --card: 229 50% 9%;
+  --card-foreground: 210 40% 98%;
+  --popover: 229 48% 12%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 264 100% 64%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 100% 61%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 229 50% 9%;
+  --muted-foreground: 240 12% 67%;
+  --accent: 228 47% 15%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 230 30% 18%;
+  --input: 229 36% 18%;
+  --ring: 220 100% 61%;
 }
 
 @theme inline {
@@ -101,12 +94,12 @@
 }
 
 html {
-  background-color: #080B18;
+  background-color: #070916;
   scroll-behavior: smooth;
 }
 
 body {
-  background-color: #080B18;
+  background-color: #070916;
   color: #F8FAFC;
   font-family: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -115,44 +108,43 @@ body {
 
 h1, h2, h3, h4 {
   font-family: var(--font-sora), "Sora", var(--font-inter), sans-serif;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
-/* Surface primitives — crisp Midnight Aurora depth without heavy blur lag */
+/* Architectural surfaces (restrained depth — NOT uniform rounded neon boxes) */
 .glass-panel {
-  background: rgba(21, 28, 50, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px rgba(4, 6, 16, 0.42);
+  background: linear-gradient(165deg, rgba(16, 22, 46, 0.9) 0%, rgba(12, 16, 36, 0.95) 100%);
+  border: 1px solid rgba(248, 250, 252, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 36px rgba(3, 5, 14, 0.5);
 }
 
 .glass-card {
-  background: #151C32;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: #0C1024;
+  border: 1px solid rgba(248, 250, 252, 0.08);
 }
 
 .glass-surface-elevated {
-  background: linear-gradient(160deg, rgba(28, 37, 64, 0.94) 0%, rgba(21, 28, 50, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 44px rgba(4, 6, 16, 0.55);
+  background: linear-gradient(160deg, rgba(20, 27, 56, 0.96) 0%, rgba(12, 16, 36, 0.98) 100%);
+  border: 1px solid rgba(248, 250, 252, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 22px 52px rgba(3, 5, 14, 0.62);
 }
 
 .glass-input {
-  background: #101528;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #070916;
+  border: 1px solid rgba(248, 250, 252, 0.12);
   color: #F8FAFC;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .glass-input:focus {
-  border-color: #8B5CF6;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16);
-  background: #151C32;
+  border-color: #397BFF;
+  box-shadow: 0 0 0 3px rgba(57, 123, 255, 0.18);
+  background: #0C1024;
 }
 
-/* Brand typography accents */
+/* Precision metallic wordmark gradient */
 .gradient-text-kinetic {
-  background: linear-gradient(95deg, #C4B5FD 0%, #8B5CF6 42%, #22D3EE 100%);
+  background: linear-gradient(100deg, #F8FAFC 0%, #36D9FF 48%, #9146FF 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -166,55 +158,90 @@ h1, h2, h3, h4 {
   font-family: var(--font-sora), "Sora", var(--font-inter), sans-serif;
 }
 
-/* Subtle architectural grid — ultra-light opacity */
+/* Subtle architectural coordinate lines */
 .bg-aurora-grid {
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
-  background-size: 56px 56px;
+    linear-gradient(to right, rgba(161, 161, 181, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(161, 161, 181, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
 }
 
 .mask-radial-fade {
-  -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 35%, #000 25%, transparent 100%);
-  mask-image: radial-gradient(ellipse 75% 60% at 50% 35%, #000 25%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 40%, #000 18%, transparent 100%);
+  mask-image: radial-gradient(ellipse 78% 62% at 50% 40%, #000 18%, transparent 100%);
 }
 
-/* Crisp transform-only button polish */
+/* CSS 3D helpers */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+/* Kinetic underline for editorial links */
+.link-kinetic {
+  position: relative;
+}
+.link-kinetic::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, #36D9FF, #9146FF);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.link-kinetic:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* Crisp button press & edge light */
 .btn-shimmer {
   position: relative;
   overflow: hidden;
-  transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.16s ease, box-shadow 0.24s ease, background-color 0.2s ease, opacity 0.15s ease;
 }
-
 .btn-shimmer:hover {
-  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.28);
+  box-shadow: 0 10px 30px rgba(57, 123, 255, 0.28);
 }
-
 .btn-shimmer:active {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 
-/* Gentle transform-only float for tasteful hero accents */
-@keyframes maFloat {
+@keyframes mmOrbitSpin {
+  from {
+    transform: rotateX(68deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(68deg) rotateZ(360deg);
+  }
+}
+
+@keyframes mmFloat {
   0%, 100% {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -6px, 0);
+    transform: translate3d(0, -8px, 0);
   }
 }
 
 .animate-float {
-  animation: maFloat 5.5s ease-in-out infinite;
+  animation: mmFloat 6s ease-in-out infinite;
   will-change: transform;
 }
 
-.animate-float-delayed {
-  animation: maFloat 6.5s ease-in-out 1.2s infinite;
-  will-change: transform;
+.animate-orbit-slow {
+  animation: mmOrbitSpin 20s linear infinite;
 }
 
-/* Clean custom scrollbars */
+/* Scrollbars */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -231,16 +258,15 @@ h1, h2, h3, h4 {
   background: transparent;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(196, 181, 253, 0.16);
+  background: rgba(161, 161, 181, 0.18);
   border-radius: 9999px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: rgba(196, 181, 253, 0.3);
+  background: rgba(54, 217, 255, 0.35);
 }
 
-/* Accessibility: visible keyboard focus rings */
 :focus-visible {
-  outline: 2px solid rgba(139, 92, 246, 0.65);
+  outline: 2px solid rgba(54, 217, 255, 0.65);
   outline-offset: 2px;
 }
 
@@ -249,7 +275,7 @@ h1, h2, h3, h4 {
     scroll-behavior: auto;
   }
   .animate-float,
-  .animate-float-delayed {
+  .animate-orbit-slow {
     animation: none !important;
   }
 }

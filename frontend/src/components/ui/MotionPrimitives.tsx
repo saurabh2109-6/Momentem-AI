@@ -8,17 +8,44 @@ import {
 } from 'react';
 import {
   motion,
+  useMotionValue,
   useReducedMotion,
+  useScroll,
+  useSpring,
   type HTMLMotionProps,
 } from 'framer-motion';
 
 /* -------------------------------------------------------------------------- */
-/*  Midnight Aurora easing curve (single shared motion language app-wide)     */
+/*  Momentum V2 motion language                                               */
 /* -------------------------------------------------------------------------- */
 export const MA_EASE = [0.22, 1, 0.36, 1] as const;
 
 /* -------------------------------------------------------------------------- */
-/*  AuroraBackground: Refined, zero-blur radial Midnight Aurora wash          */
+/*  ScrollProgressLine: Precision 2px cyan→purple filament at top edge        */
+/* -------------------------------------------------------------------------- */
+
+export function ScrollProgressLine() {
+  const prefersReducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  if (prefersReducedMotion) return null;
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX }}
+      className="fixed top-0 left-0 right-0 h-[2px] z-[60] origin-left bg-gradient-to-r from-[#36D9FF] via-[#397BFF] to-[#9146FF] pointer-events-none"
+    />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  AuroraBackground: Restrained deep-space #070916 atmospheric lighting      */
 /* -------------------------------------------------------------------------- */
 
 interface AuroraBackgroundProps {
@@ -35,37 +62,185 @@ export function AuroraBackground({ variant = 'app', className = '' }: AuroraBack
       aria-hidden="true"
       className={`pointer-events-none select-none overflow-hidden ${
         variant === 'app' ? 'fixed inset-0 z-0' : 'absolute inset-0 z-0'
-      } bg-[#080B18] ${className}`}
+      } bg-[#070916] ${className}`}
     >
-      {/* Tasteful static radial gradients (zero blur filter = smooth 60-120fps) */}
       <div
         className="absolute inset-0"
         style={{
           background: isHero
-            ? 'radial-gradient(ellipse 70% 50% at 22% 0%, rgba(139,92,246,0.22) 0%, rgba(99,102,241,0.08) 45%, transparent 72%), radial-gradient(ellipse 55% 45% at 88% 12%, rgba(34,211,238,0.14) 0%, transparent 65%), radial-gradient(ellipse 60% 45% at 50% 100%, rgba(99,102,241,0.12) 0%, transparent 70%)'
+            ? 'radial-gradient(ellipse 68% 50% at 72% 28%, rgba(57,123,255,0.18) 0%, rgba(145,70,255,0.12) 38%, transparent 70%), radial-gradient(ellipse 52% 45% at 14% 12%, rgba(33,18,63,0.72) 0%, transparent 64%), radial-gradient(ellipse 60% 40% at 50% 100%, rgba(54,217,255,0.06) 0%, transparent 72%)'
             : isAuth
-            ? 'radial-gradient(ellipse 65% 55% at 15% 8%, rgba(139,92,246,0.2) 0%, transparent 65%), radial-gradient(ellipse 55% 50% at 90% 92%, rgba(34,211,238,0.12) 0%, transparent 65%)'
-            : 'radial-gradient(ellipse 60% 42% at 50% -10%, rgba(99,102,241,0.13) 0%, transparent 68%), radial-gradient(ellipse 40% 35% at 95% 95%, rgba(34,211,238,0.07) 0%, transparent 70%)',
+            ? 'radial-gradient(ellipse 65% 58% at 22% 45%, rgba(33,18,63,0.75) 0%, rgba(57,123,255,0.1) 46%, transparent 70%), radial-gradient(ellipse 45% 45% at 88% 18%, rgba(54,217,255,0.08) 0%, transparent 65%)'
+            : 'radial-gradient(ellipse 58% 42% at 60% -12%, rgba(33,18,63,0.65) 0%, transparent 68%), radial-gradient(ellipse 42% 35% at 96% 96%, rgba(54,217,255,0.05) 0%, transparent 70%)',
         }}
       />
 
-      {/* Subtle architectural grid on hero & auth only */}
       {(isHero || isAuth) && (
         <div
           className={`absolute inset-0 bg-aurora-grid mask-radial-fade ${
-            isHero ? 'opacity-65' : 'opacity-45'
+            isHero ? 'opacity-55' : 'opacity-35'
           }`}
         />
       )}
 
-      {/* Fine top specular horizon hairline */}
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#8B5CF6]/45 to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#36D9FF]/35 to-transparent" />
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/*  SpotlightCard / GlassCard: Midnight Aurora #151C32 elevated surface       */
+/*  TiltSurface: Interactive 3D perspective card with moving specular light   */
+/* -------------------------------------------------------------------------- */
+
+export function TiltSurface({
+  children,
+  className = '',
+  maxTilt = 6,
+}: {
+  children: ReactNode;
+  className?: string;
+  maxTilt?: number;
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [glare, setGlare] = useState({ x: 50, y: 50, active: false });
+  const rotX = useMotionValue(0);
+  const rotY = useMotionValue(0);
+  const smoothX = useSpring(rotX, { stiffness: 260, damping: 24 });
+  const smoothY = useSpring(rotY, { stiffness: 260, damping: 24 });
+
+  if (prefersReducedMotion) {
+    return <div className={className}>{children}</div>;
+  }
+
+  return (
+    <div className="perspective-1200 h-full">
+      <motion.div
+        ref={ref}
+        style={{
+          rotateX: smoothX,
+          rotateY: smoothY,
+          transformStyle: 'preserve-3d',
+        }}
+        onPointerMove={(e) => {
+          const el = ref.current;
+          if (!el) return;
+          const rect = el.getBoundingClientRect();
+          const px = (e.clientX - rect.left) / rect.width;
+          const py = (e.clientY - rect.top) / rect.height;
+          rotY.set((px - 0.5) * maxTilt * 2);
+          rotX.set((0.5 - py) * maxTilt * 2);
+          setGlare({ x: px * 100, y: py * 100, active: true });
+        }}
+        onPointerLeave={() => {
+          rotX.set(0);
+          rotY.set(0);
+          setGlare((g) => ({ ...g, active: false }));
+        }}
+        className={`relative h-full overflow-hidden ${className}`}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{
+            opacity: glare.active ? 1 : 0,
+            background: `radial-gradient(circle 240px at ${glare.x}% ${glare.y}%, rgba(54,217,255,0.12), transparent 70%)`,
+          }}
+        />
+        <div className="relative z-10 h-full">{children}</div>
+      </motion.div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  MagneticButton: Subtle cursor-attracted spring wrapper                    */
+/* -------------------------------------------------------------------------- */
+
+export function MagneticButton({
+  children,
+  className = '',
+  strength = 0.22,
+}: {
+  children: ReactNode;
+  className?: string;
+  strength?: number;
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const sx = useSpring(mx, { stiffness: 300, damping: 22 });
+  const sy = useSpring(my, { stiffness: 300, damping: 22 });
+
+  if (prefersReducedMotion) return <div className={className}>{children}</div>;
+
+  return (
+    <motion.div
+      ref={ref}
+      style={{ x: sx, y: sy }}
+      onPointerMove={(e) => {
+        const el = ref.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        mx.set((e.clientX - (rect.left + rect.width / 2)) * strength);
+        my.set((e.clientY - (rect.top + rect.height / 2)) * strength);
+      }}
+      onPointerLeave={() => {
+        mx.set(0);
+        my.set(0);
+      }}
+      className={`inline-flex ${className}`}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  SplitTextReveal: Character/word masked entrance for hero headlines        */
+/* -------------------------------------------------------------------------- */
+
+export function SplitTextReveal({
+  text,
+  className = '',
+  delay = 0,
+}: {
+  text: string;
+  className?: string;
+  delay?: number;
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const words = text.split(' ');
+
+  if (prefersReducedMotion) {
+    return <span className={className}>{text}</span>;
+  }
+
+  return (
+    <span className={`inline-block ${className}`} aria-label={text}>
+      {words.map((word, wIdx) => (
+        <span key={`${word}-${wIdx}`} className="inline-block overflow-hidden align-top mr-[0.26em] last:mr-0">
+          <motion.span
+            className="inline-block"
+            initial={{ y: '105%', opacity: 0 }}
+            animate={{ y: '0%', opacity: 1 }}
+            transition={{
+              duration: 0.58,
+              delay: delay + wIdx * 0.075,
+              ease: MA_EASE,
+            }}
+          >
+            {word}
+          </motion.span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  SpotlightCard / GlassCard: Architectural Momentum #0C1024 surface         */
 /* -------------------------------------------------------------------------- */
 
 interface SpotlightCardProps extends Omit<HTMLMotionProps<'div'>, 'children'> {
@@ -90,7 +265,7 @@ export function SpotlightCard({
       {...props}
       whileHover={hoverLift && !prefersReducedMotion ? { y: -2 } : undefined}
       transition={{ duration: 0.2, ease: MA_EASE }}
-      className={`group relative rounded-2xl border border-white/[0.08] bg-[#151C32] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_10px_28px_rgba(4,6,16,0.38)] transition-colors hover:border-[#8B5CF6]/35 ${className}`}
+      className={`group relative rounded-2xl border border-white/[0.08] bg-[#0C1024] shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_12px_32px_rgba(3,5,14,0.42)] transition-colors hover:border-[#397BFF]/35 ${className}`}
     >
       {children}
     </motion.div>
@@ -100,29 +275,29 @@ export function SpotlightCard({
 export const GlassCard = SpotlightCard;
 
 /* -------------------------------------------------------------------------- */
-/*  AnimatedProgressBar: Crisp Midnight Aurora gradient progress meter        */
+/*  AnimatedProgressBar                                                       */
 /* -------------------------------------------------------------------------- */
 
 const PROGRESS_TONES = {
   primary: {
-    bar: 'bg-gradient-to-r from-[#8B5CF6] to-[#6366F1]',
-    text: 'text-[#C4B5FD]',
+    bar: 'bg-gradient-to-r from-[#9146FF] via-[#397BFF] to-[#36D9FF]',
+    text: 'text-[#36D9FF]',
   },
   emerald: {
-    bar: 'bg-gradient-to-r from-[#22C55E] to-[#22D3EE]',
-    text: 'text-[#22C55E]',
+    bar: 'bg-gradient-to-r from-emerald-400 to-[#36D9FF]',
+    text: 'text-emerald-400',
   },
   amber: {
-    bar: 'bg-gradient-to-r from-[#F59E0B] to-amber-300',
-    text: 'text-[#F59E0B]',
+    bar: 'bg-gradient-to-r from-amber-400 to-orange-400',
+    text: 'text-amber-300',
   },
   fuchsia: {
-    bar: 'bg-gradient-to-r from-[#8B5CF6] via-[#6366F1] to-[#22D3EE]',
-    text: 'text-[#22D3EE]',
+    bar: 'bg-gradient-to-r from-[#9146FF] to-[#36D9FF]',
+    text: 'text-[#C4B5FD]',
   },
   cyan: {
-    bar: 'bg-gradient-to-r from-[#6366F1] to-[#22D3EE]',
-    text: 'text-[#22D3EE]',
+    bar: 'bg-gradient-to-r from-[#397BFF] to-[#36D9FF]',
+    text: 'text-[#36D9FF]',
   },
 } as const;
 
@@ -158,7 +333,7 @@ export function AnimatedProgressBar({
     <div className={`w-full ${className}`}>
       {(label || sublabel || showPercent) && (
         <div className="flex items-center justify-between gap-2 mb-1.5 text-[11px]">
-          <span className="font-medium text-[#94A3B8] truncate">{label}</span>
+          <span className="font-medium text-[#A1A1B5] truncate">{label}</span>
           <span className={`font-display font-semibold shrink-0 tabular-nums ${palette.text}`}>
             {sublabel ?? (showPercent ? `${Math.round(pct)}%` : '')}
           </span>
@@ -169,7 +344,7 @@ export function AnimatedProgressBar({
         aria-valuenow={Math.round(pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className={`relative w-full ${heightClass} rounded-full bg-[#080B18]/70 border border-white/[0.06] overflow-hidden`}
+        className={`relative w-full ${heightClass} rounded-full bg-[#070916]/85 border border-white/[0.06] overflow-hidden`}
       >
         <motion.div
           initial={prefersReducedMotion ? { width: `${pct}%` } : { width: 0 }}
@@ -185,7 +360,7 @@ export function AnimatedProgressBar({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  AnimatedCounter: Crisp Space Grotesk tabular count-up metric              */
+/*  AnimatedCounter                                                           */
 /* -------------------------------------------------------------------------- */
 
 interface AnimatedCounterProps {
@@ -243,7 +418,7 @@ export function AnimatedCounter({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  RevealSection / SectionReveal / Stagger / PageTransition                  */
+/*  RevealSection (never stuck hidden on fast scroll jumps)                   */
 /* -------------------------------------------------------------------------- */
 
 interface RevealSectionProps extends HTMLMotionProps<'div'> {
@@ -300,9 +475,9 @@ export function RevealSection({ children, delay = 0, className = '', ...props }:
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 14 }}
-      animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
-      transition={{ duration: 0.34, delay, ease: MA_EASE }}
+      initial={{ opacity: 0, y: 16 }}
+      animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+      transition={{ duration: 0.42, delay, ease: MA_EASE }}
       className={className}
       {...props}
     >
@@ -385,9 +560,9 @@ export function PageTransition({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: MA_EASE }}
+      transition={{ duration: 0.26, ease: MA_EASE }}
       className={className}
     >
       {children}

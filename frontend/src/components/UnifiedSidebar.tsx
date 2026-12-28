@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/utils/api';
 import { disconnectBattleSocket } from '@/utils/socket';
+import { MomentumLogo } from '@/components/MomentumLogo';
 import { AnimatedProgressBar, MA_EASE } from '@/components/ui/MotionPrimitives';
 
 export type DashboardViewId =
@@ -50,7 +51,7 @@ interface NavEntry {
 }
 
 /**
- * Single unified Midnight Aurora sidebar shared identically across EVERY authenticated route.
+ * Single unified Momentum navigation sidebar shared across every authenticated route.
  */
 export const UNIFIED_NAV_ENTRIES: ReadonlyArray<NavEntry> = [
   { key: 'overview', label: 'Dashboard', href: '/dashboard', icon: Brain, dashboardView: 'overview' },
@@ -62,7 +63,7 @@ export const UNIFIED_NAV_ENTRIES: ReadonlyArray<NavEntry> = [
   { key: 'solo-quiz', label: 'Solo Practice', href: '/studymate/solo', icon: Sparkles },
   { key: 'battles', label: 'Quiz Battle', href: '/studymate/challenges', icon: Swords },
   { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
-  { key: 'ai-tutor', label: 'AI Study Assistant', href: '/studymate/ai', icon: Brain },
+  { key: 'ai-tutor', label: 'AI Assistant', href: '/studymate/ai', icon: Brain },
   { key: 'profile', label: 'Profile', href: '/profile', icon: User },
   { key: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 ];
@@ -87,7 +88,9 @@ export function UnifiedSidebar({
 
   useEffect(() => {
     const saved = localStorage.getItem('momentum_sidebar_collapsed');
-    if (saved === 'true') setCollapsed(true);
+    if (saved === 'true') {
+      requestAnimationFrame(() => setCollapsed(true));
+    }
   }, []);
 
   const toggleCollapse = () => {
@@ -115,11 +118,8 @@ export function UnifiedSidebar({
           xp: res.data.statistics?.xp ?? 0,
         });
       })
-      .catch(() => {
-        // Handled globally by api interceptor on 401
-      });
+      .catch(() => {});
 
-    // Global online presence heartbeat (every 25s while tab visible)
     const sendHeartbeat = () => {
       if (document.visibilityState === 'visible') {
         api.post('/profile/heartbeat').catch(() => {});
@@ -170,25 +170,28 @@ export function UnifiedSidebar({
         const active = isEntryActive(entry);
         const Icon = entry.icon;
         const baseCls = `relative z-10 w-full flex items-center ${
-          isCompact ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2.5'
-        } rounded-xl text-[13px] font-medium transition-colors cursor-pointer group ${
-          active ? 'text-[#F8FAFC]' : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.04]'
+          isCompact ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
+        } rounded-lg text-[13px] font-medium transition-colors cursor-pointer group ${
+          active ? 'text-[#F8FAFC]' : 'text-[#A1A1B5] hover:text-[#F8FAFC] hover:bg-white/[0.04]'
         }`;
 
-        const pill = active && (
-          <motion.span
-            layoutId={`ma-nav-pill-${scope}`}
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-[#8B5CF6]/25 to-[#6366F1]/18 border border-[#8B5CF6]/35"
-          />
+        const indicator = active && (
+          <>
+            <motion.span
+              layoutId={`mm-nav-pill-${scope}`}
+              transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+              className="absolute inset-0 -z-10 rounded-lg bg-[#141B38] border border-white/[0.08]"
+            />
+            <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-[#36D9FF] rounded-full" />
+          </>
         );
 
         const content = (
           <>
-            {pill}
+            {indicator}
             <Icon
               className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${
-                active ? 'text-[#C4B5FD]' : 'text-[#64748B] group-hover:text-[#C4B5FD]'
+                active ? 'text-[#36D9FF]' : 'text-[#6E7292] group-hover:text-[#F8FAFC]'
               }`}
             />
             {!isCompact && <span className="truncate">{entry.label}</span>}
@@ -228,20 +231,20 @@ export function UnifiedSidebar({
   );
 
   const renderFooter = (isCompact: boolean) => (
-    <div className="mt-4 pt-3 border-t border-white/[0.08] space-y-2">
+    <div className="mt-4 pt-3 border-t border-white/[0.08] space-y-2.5">
       {!isCompact ? (
-        <div className="p-3 rounded-xl bg-[#151C32] border border-white/[0.08] space-y-2">
+        <div className="p-3 border border-white/[0.07] bg-[#070916]/60 space-y-2">
           <div className="flex items-center justify-between text-xs gap-2">
             <span className="font-semibold text-[#F8FAFC] truncate">{effectiveDisplayName}</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#8B5CF6]/15 border border-[#8B5CF6]/30 text-[10px] font-display font-bold text-[#C4B5FD] shrink-0">
-              Lv.{userSummary.level}
+            <span className="text-[10px] font-display font-bold text-[#36D9FF] shrink-0">
+              LV {userSummary.level}
             </span>
           </div>
           <AnimatedProgressBar
             value={levelXpCurrent}
             max={250}
             tone="primary"
-            heightClass="h-1.5"
+            heightClass="h-[3px]"
             label={`@${effectiveUsername}`}
             sublabel={`${userSummary.xp} XP`}
             delay={0}
@@ -250,7 +253,7 @@ export function UnifiedSidebar({
       ) : (
         <div
           title={`${effectiveDisplayName} · Lv.${userSummary.level} (${userSummary.xp} XP)`}
-          className="mx-auto w-9 h-9 rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#6366F1] flex items-center justify-center font-heading font-bold text-xs text-white"
+          className="mx-auto w-9 h-9 rounded-full bg-[#141B38] border border-white/[0.12] flex items-center justify-center font-heading font-bold text-xs text-[#F8FAFC]"
         >
           {effectiveDisplayName.charAt(0).toUpperCase()}
         </div>
@@ -261,8 +264,8 @@ export function UnifiedSidebar({
         onClick={handleLogout}
         title={isCompact ? 'Sign out' : undefined}
         className={`w-full flex items-center ${
-          isCompact ? 'justify-center px-0' : 'gap-2 px-3'
-        } py-2 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#EF4444]/10 transition-colors cursor-pointer`}
+          isCompact ? 'justify-center px-0' : 'gap-2.5 px-3'
+        } py-2 rounded-lg text-xs font-medium text-[#A1A1B5] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer`}
       >
         <LogOut className="w-4 h-4 shrink-0" />
         {!isCompact && <span>Sign out</span>}
@@ -273,30 +276,21 @@ export function UnifiedSidebar({
   return (
     <>
       <aside
-        className={`relative z-20 hidden lg:flex shrink-0 flex-col border-r border-white/[0.08] bg-[#101528]/95 px-3 py-4 sticky top-0 h-screen transition-[width] duration-250 ease-out ${
-          collapsed ? 'w-[72px]' : 'w-64'
+        className={`relative z-20 hidden lg:flex shrink-0 flex-col border-r border-white/[0.08] bg-[#0C1024] px-3 py-4 sticky top-0 h-screen transition-[width] duration-250 ease-out ${
+          collapsed ? 'w-[72px]' : 'w-60'
         }`}
       >
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between px-1.5'} mb-5`}>
-          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] flex items-center justify-center font-heading font-extrabold text-sm text-white shrink-0">
-              S
-            </div>
-            {!collapsed && (
-              <div className="min-w-0 leading-none">
-                <p className="font-heading font-bold text-sm text-[#F8FAFC] truncate">
-                  StudyMate AI
-                </p>
-                <p className="text-[10px] text-[#94A3B8] mt-1">Momentum Workspace</p>
-              </div>
-            )}
+        {/* Top-left corner: Momentum Logo Mark ONLY (replaces text name) */}
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between px-1.5'} mb-6`}>
+          <Link href="/dashboard" aria-label="Momentum dashboard" className="inline-flex items-center">
+            <MomentumLogo size={collapsed ? 'sm' : 'md'} showWordmark={false} animated />
           </Link>
 
           {!collapsed && (
             <button
               type="button"
               onClick={toggleCollapse}
-              className="p-1.5 rounded-lg text-[#64748B] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-[#6E7292] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
             >
@@ -309,7 +303,7 @@ export function UnifiedSidebar({
           <button
             type="button"
             onClick={toggleCollapse}
-            className="mx-auto mb-3 p-1.5 rounded-lg border border-white/[0.08] bg-[#151C32] text-[#94A3B8] hover:text-white transition-colors cursor-pointer"
+            className="mx-auto mb-3 p-1.5 rounded-lg border border-white/[0.08] bg-[#070916] text-[#A1A1B5] hover:text-white transition-colors cursor-pointer"
             aria-label="Expand sidebar"
             title="Expand sidebar"
           >
@@ -330,33 +324,29 @@ export function UnifiedSidebar({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/75"
+              className="fixed inset-0 bg-black/80"
               onClick={() => onCloseMobile?.()}
             />
             <motion.div
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
-              transition={{ duration: 0.24, ease: MA_EASE }}
-              className="relative z-10 w-68 max-w-[85vw] bg-[#101528] border-r border-white/[0.08] p-4 flex flex-col h-full shadow-2xl"
+              transition={{ duration: 0.25, ease: MA_EASE }}
+              className="relative z-10 w-68 max-w-[85vw] bg-[#0C1024] border-r border-white/[0.08] p-4 flex flex-col h-full shadow-2xl"
             >
-              <div className="flex items-center justify-between px-1 mb-5">
+              <div className="flex items-center justify-between px-1 mb-6">
                 <Link
                   href="/dashboard"
                   onClick={() => onCloseMobile?.()}
-                  className="flex items-center gap-2.5"
+                  aria-label="Momentum dashboard"
+                  className="inline-flex items-center"
                 >
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] flex items-center justify-center font-heading font-bold text-xs text-white">
-                    S
-                  </div>
-                  <span className="font-heading font-bold text-sm text-[#F8FAFC]">
-                    StudyMate AI
-                  </span>
+                  <MomentumLogo size="sm" showWordmark={false} />
                 </Link>
                 <button
                   type="button"
                   onClick={() => onCloseMobile?.()}
-                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#A1A1B5] hover:text-white cursor-pointer"
                   aria-label="Close menu"
                 >
                   <X className="w-4 h-4" />

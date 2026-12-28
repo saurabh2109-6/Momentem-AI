@@ -77,7 +77,7 @@ export function LanguageSelector({
               <motion.span
                 layoutId={`q-lang-pill-${layoutScope}`}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] shadow-[0_0_16px_rgba(139,92,246,0.4)] -z-10"
+                className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] shadow-[0_0_16px_rgba(145,70,255,0.4)] -z-10"
               />
             )}
             {compact ? lang.shortLabel : lang.name === 'English' ? 'English' : 'हिन्दी (Hindi)'}

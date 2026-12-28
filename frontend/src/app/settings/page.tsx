@@ -102,7 +102,7 @@ export default function SettingsPage() {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="p-3 rounded-xl bg-[#8B5CF6]/12 border border-[#8B5CF6]/30 text-xs text-[#C4B5FD]"
+                  className="p-3 rounded-xl bg-[#9146FF]/12 border border-[#9146FF]/30 text-xs text-[#C4B5FD]"
                 >
                   {prefsMsg}
                 </motion.div>
@@ -129,7 +129,7 @@ export default function SettingsPage() {
                         <motion.span
                           layoutId="settings-difficulty-pill"
                           transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] shadow-md -z-10"
+                          className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] shadow-md -z-10"
                         />
                       )}
                       {lvl}
@@ -154,33 +154,33 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-[#8B5CF6]/30 transition-colors text-xs cursor-pointer">
+            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-[#9146FF]/30 transition-colors text-xs cursor-pointer">
               <span>Enable Progressive Difficulty Mode by default</span>
               <input
                 type="checkbox"
                 checked={progressiveMode}
                 onChange={(e) => setProgressiveMode(e.target.checked)}
-                className="w-4 h-4 accent-[#8B5CF6]"
+                className="w-4 h-4 accent-[#9146FF]"
               />
             </label>
 
-            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-[#8B5CF6]/30 transition-colors text-xs cursor-pointer">
+            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-[#9146FF]/30 transition-colors text-xs cursor-pointer">
               <span>Enable Negative Marking (-25%) by default</span>
               <input
                 type="checkbox"
                 checked={negativeMarking}
                 onChange={(e) => setNegativeMarking(e.target.checked)}
-                className="w-4 h-4 accent-[#8B5CF6]"
+                className="w-4 h-4 accent-[#9146FF]"
               />
             </label>
 
-            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-[#8B5CF6]/30 transition-colors text-xs cursor-pointer">
+            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-[#9146FF]/30 transition-colors text-xs cursor-pointer">
               <span>Battle Timer &amp; Sound Effects</span>
               <input
                 type="checkbox"
                 checked={soundEnabled}
                 onChange={(e) => setSoundEnabled(e.target.checked)}
-                className="w-4 h-4 accent-[#8B5CF6]"
+                className="w-4 h-4 accent-[#9146FF]"
               />
             </label>
 
@@ -189,7 +189,7 @@ export default function SettingsPage() {
               whileHover={{ scale: savingPrefs ? 1 : 1.02 }}
               whileTap={{ scale: savingPrefs ? 1 : 0.98 }}
               disabled={savingPrefs}
-              className="btn-shimmer px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="btn-shimmer px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               {savingPrefs ? 'Saving...' : 'Save Preferences'}
@@ -210,7 +210,7 @@ export default function SettingsPage() {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="p-3 rounded-xl bg-[#8B5CF6]/12 border border-[#8B5CF6]/30 text-xs text-[#C4B5FD]"
+                  className="p-3 rounded-xl bg-[#9146FF]/12 border border-[#9146FF]/30 text-xs text-[#C4B5FD]"
                 >
                   {pwdMsg}
                 </motion.div>
@@ -250,7 +250,7 @@ export default function SettingsPage() {
               whileHover={{ scale: savingPwd ? 1 : 1.02 }}
               whileTap={{ scale: savingPwd ? 1 : 0.98 }}
               disabled={savingPwd}
-              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-[#8B5CF6] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-[#9146FF] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               {savingPwd ? 'Updating...' : 'Update Password'}
             </motion.button>

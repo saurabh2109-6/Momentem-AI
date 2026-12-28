@@ -46,6 +46,10 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const token = localStorage.getItem('momentum_token');
+    const refreshToken = localStorage.getItem('momentum_refresh_token');
+    if (!token && !refreshToken) return;
+
     let active = true;
     Promise.all([
       api.get(`/studymate/leaderboards?scope=${scope}`),
@@ -99,7 +103,7 @@ export default function LeaderboardPage() {
                 <motion.span
                   layoutId="leaderboard-scope-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] shadow-md shadow-[#8B5CF6]/25 -z-10"
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] shadow-md shadow-[#9146FF]/25 -z-10"
                 />
               )}
               {tab.label}
@@ -121,7 +125,7 @@ export default function LeaderboardPage() {
               <SpotlightCard
                 className={`p-5 text-center ${
                   idx === 0
-                    ? 'border-amber-400/40 bg-gradient-to-b from-amber-500/15 to-[#101528]/80'
+                    ? 'border-amber-400/40 bg-gradient-to-b from-amber-500/15 to-[#0C1024]/80'
                     : ''
                 }`}
                 spotlightColor={
@@ -185,7 +189,7 @@ export default function LeaderboardPage() {
                   <div
                     className={`p-3.5 rounded-xl border space-y-2.5 transition-all hover:bg-white/[0.06] ${
                       entry.isCurrentUser
-                        ? 'bg-[#8B5CF6]/12 border-[#8B5CF6]/45 '
+                        ? 'bg-[#9146FF]/12 border-[#9146FF]/45 '
                         : 'bg-white/[0.03] border-white/10'
                     }`}
                   >
@@ -248,7 +252,7 @@ export default function LeaderboardPage() {
         </SpotlightCard>
 
         {/* Achievement Badges */}
-        <SpotlightCard className="p-5 space-y-4" hoverLift={false} spotlightColor="rgba(139,92,246,0.22)">
+        <SpotlightCard className="p-5 space-y-4" hoverLift={false} spotlightColor="rgba(145,70,255,0.22)">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-bold text-white flex items-center gap-2">
               <Award className="w-4 h-4 text-[#C4B5FD]" />

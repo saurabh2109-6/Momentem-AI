@@ -1,116 +1,67 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, ArrowUpRight, Menu, X } from 'lucide-react';
+import { MomentumLogo } from '@/components/MomentumLogo';
 import {
-  ArrowRight,
-  Award,
-  BarChart3,
-  BookOpen,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Flame,
-  GraduationCap,
-  Menu,
-  MessageSquare,
-  Shield,
-  Sparkles,
-  Swords,
-  Target,
-  Trophy,
-  Users,
-  X,
-  Zap,
-} from 'lucide-react';
-import {
-  AnimatedCounter,
-  AnimatedProgressBar,
   AuroraBackground,
-  GlassCard,
   MA_EASE,
-  SectionReveal,
+  MagneticButton,
+  RevealSection,
+  ScrollProgressLine,
+  SplitTextReveal,
+  TiltSurface,
 } from '@/components/ui/MotionPrimitives';
 
-const NAV_LINKS = [
+const MomentumScene = dynamic(
+  () => import('@/components/three/MomentumScene').then((m) => m.MomentumScene),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full min-h-[300px] flex items-center justify-center">
+        <MomentumLogo size="xl" animated />
+      </div>
+    ),
+  },
+);
+
+const PUBLIC_NAV_LINKS = [
   { label: 'Home', href: '#home' },
   { label: 'Features', href: '#features' },
   { label: 'How It Works', href: '#how-it-works' },
-  { label: 'Leaderboard', href: '/leaderboard' },
-  { label: 'About', href: '#why' },
+  { label: 'About', href: '#about' },
 ];
 
-const FEATURES = [
+const STORY_STEPS = [
   {
-    icon: Sparkles,
-    title: 'AI-Powered Questions',
-    desc: 'Generate fresh, exam-relevant MCQs, numericals, and conceptual problems in English or Hindi tailored to your exact syllabus.',
-    accent: 'text-[#C4B5FD] bg-[#8B5CF6]/15 border-[#8B5CF6]/30',
+    num: '01',
+    title: 'Choose your exam.',
+    body: 'Enter any competitive track or semester syllabus — UPSC, GATE, JEE, NEET, SSC, Banking, or custom university exams. Momentum shapes the session around your real target.',
+    meta: 'Dynamic syllabus setup · No fixed templates',
   },
   {
-    icon: Swords,
-    title: 'Real-Time Quiz Battles',
-    desc: 'Face off 1v1 on identical questions with synchronized server clocks, live progress tracking, and instant speed bonuses.',
-    accent: 'text-[#22D3EE] bg-[#22D3EE]/12 border-[#22D3EE]/30',
+    num: '02',
+    title: 'Select your topic.',
+    body: 'Dial in the exact subject, sub-topic, difficulty tier, question count, and language (English or हिन्दी) so every minute sharpens what matters most.',
+    meta: 'Precision focus · EN ⇄ हिन्दी questions',
   },
   {
-    icon: Users,
-    title: 'Challenge Your Friends',
-    desc: 'Send instant battle invitations, see who is online right now, chat directly, and connect over voice or video calls.',
-    accent: 'text-[#C4B5FD] bg-[#6366F1]/15 border-[#6366F1]/30',
+    num: '03',
+    title: 'Challenge your friends.',
+    body: 'Pick an opponent from your live friend list and enter a synchronized battle room. Both players face the identical question set under an authoritative server clock.',
+    meta: 'Live 1v1 sync · Real-time invites & chat',
   },
   {
-    icon: Target,
-    title: 'Three Difficulty Levels',
-    desc: 'Choose Easy, Medium, or Hard — or enable Progressive Mode to automatically adapt difficulty as your accuracy climbs.',
-    accent: 'text-[#22C55E] bg-[#22C55E]/12 border-[#22C55E]/30',
+    num: '04',
+    title: 'Improve your performance.',
+    body: 'Review every explanation side by side, isolate weak concepts, save structured AI notes, and keep daily habit streaks compounding across your workspace.',
+    meta: 'Verified scoring · Persistent analytics',
   },
-  {
-    icon: BarChart3,
-    title: 'Performance Analytics',
-    desc: 'Track accuracy trends, daily focus completion, habit streaks, weak topics, and burnout signals in one clean overview.',
-    accent: 'text-[#F59E0B] bg-[#F59E0B]/12 border-[#F59E0B]/30',
-  },
-  {
-    icon: Trophy,
-    title: 'Global Leaderboards',
-    desc: 'Earn XP on every question, unlock achievement badges, and climb Global, Friends, Weekly, and Monthly rankings.',
-    accent: 'text-[#22D3EE] bg-[#6366F1]/15 border-[#22D3EE]/25',
-  },
-];
-
-const STEPS = [
-  {
-    step: '01',
-    title: 'Select your exam',
-    desc: 'Enter any course or exam — UPSC, GATE, JEE, NEET, SSC, Banking, or university semesters.',
-    icon: GraduationCap,
-  },
-  {
-    step: '02',
-    title: 'Choose your topic',
-    desc: 'Pick subjects, specific topics, difficulty tier, question count, and English or Hindi.',
-    icon: BookOpen,
-  },
-  {
-    step: '03',
-    title: 'Challenge your friend',
-    desc: 'Invite a friend from your searchable popup list and launch a synchronized battle room.',
-    icon: Swords,
-  },
-  {
-    step: '04',
-    title: 'Compete and improve',
-    desc: 'Review detailed explanations, earn XP, keep your streak alive, and climb the board.',
-    icon: Trophy,
-  },
-];
-
-const PREVIEW_LEADERS = [
-  { rank: 1, name: 'Aarav Mehta', xp: 4820, acc: 94 },
-  { rank: 2, name: 'Ananya Verma', xp: 4410, acc: 91 },
-  { rank: 3, name: 'Rohan Kulkarni', xp: 4195, acc: 89 },
 ];
 
 export default function Home() {
@@ -118,76 +69,148 @@ export default function Home() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [activeStep, setActiveStep] = useState(0);
+  const [activeNav, setActiveNav] = useState('#home');
+
+  const mainRef = useRef<HTMLDivElement | null>(null);
+  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   useEffect(() => {
     setIsLoggedIn(Boolean(localStorage.getItem('momentum_token')));
-    const onScroll = () => setScrolled(window.scrollY > 18);
+    const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // GSAP ScrollTrigger subtle parallax & storytelling orchestration
+  useEffect(() => {
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !mainRef.current) return;
+
+    gsap.registerPlugin(ScrollTrigger);
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<HTMLElement>('[data-parallax-y]').forEach((el) => {
+        const dist = Number(el.dataset.parallaxY || 36);
+        gsap.fromTo(
+          el,
+          { y: dist },
+          {
+            y: -dist,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.7,
+            },
+          },
+        );
+      });
+
+      stepRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        ScrollTrigger.create({
+          trigger: el,
+          start: 'top 58%',
+          end: 'bottom 42%',
+          onEnter: () => setActiveStep(idx),
+          onEnterBack: () => setActiveStep(idx),
+        });
+      });
+
+      ['#home', '#features', '#how-it-works', '#about'].forEach((id) => {
+        const el = document.querySelector(id);
+        if (!el) return;
+        ScrollTrigger.create({
+          trigger: el,
+          start: 'top 45%',
+          end: 'bottom 45%',
+          onEnter: () => setActiveNav(id),
+          onEnterBack: () => setActiveNav(id),
+        });
+      });
+    }, mainRef);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <div id="home" className="relative isolate min-h-screen flex flex-col bg-[#080B18] text-[#F8FAFC] overflow-x-clip">
+    <div
+      id="home"
+      ref={mainRef}
+      className="relative isolate min-h-screen flex flex-col bg-[#070916] text-[#F8FAFC] overflow-x-clip"
+    >
+      <ScrollProgressLine />
       <AuroraBackground variant="hero" />
 
-      {/* Floating Sticky Navbar */}
+      {/* Floating Navigation Bar — LOGO ONLY in top-left corner, ZERO Leaderboard link */}
       <header
         className={`sticky top-0 z-50 transition-all duration-300 ${
           scrolled
-            ? 'bg-[#080B18]/90 backdrop-blur-md border-b border-white/[0.08] shadow-[0_8px_28px_rgba(4,6,16,0.45)]'
+            ? 'bg-[#070916]/88 backdrop-blur-md border-b border-white/[0.07]'
             : 'bg-transparent border-b border-transparent'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 h-[72px] flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] flex items-center justify-center font-heading font-extrabold text-sm text-white shadow-[0_6px_18px_rgba(139,92,246,0.35)] group-hover:scale-105 transition-transform">
-              S
-            </div>
-            <div className="leading-none">
-              <span className="font-heading font-bold text-base tracking-tight text-[#F8FAFC] block">
-                StudyMate AI
-              </span>
-              <span className="text-[10px] font-medium text-[#94A3B8]">
-                by Momentum
-              </span>
-            </div>
+        <div className="max-w-[1380px] mx-auto px-6 sm:px-10 h-[76px] flex items-center justify-between gap-6">
+          <Link
+            href="/"
+            aria-label="Momentum home"
+            className="inline-flex items-center shrink-0 focus-visible:rounded-xl"
+          >
+            <MomentumLogo size="md" showWordmark={false} animated />
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#101528]/70 px-2 py-1.5 shrink-0">
-            {NAV_LINKS.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0"
-              >
-                {item.label}
-              </Link>
-            ))}
+          <nav className="hidden lg:flex items-center gap-8 shrink-0" aria-label="Primary navigation">
+            {PUBLIC_NAV_LINKS.map((item) => {
+              const isActive = activeNav === item.href;
+              return (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setActiveNav(item.href)}
+                  className={`relative text-[13px] font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 link-kinetic ${
+                    isActive ? 'text-[#F8FAFC]' : 'text-[#A1A1B5] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {item.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="mm-public-nav-dot"
+                      className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#36D9FF]"
+                    />
+                  )}
+                </a>
+              );
+            })}
           </nav>
 
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-4 shrink-0">
             {isLoggedIn ? (
-              <Link
-                href="/dashboard"
-                className="btn-shimmer inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold whitespace-nowrap shrink-0"
-              >
-                Open Workspace <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <MagneticButton>
+                <Link
+                  href="/dashboard"
+                  className="btn-shimmer inline-flex items-center gap-2 px-5 h-10 rounded-full bg-[#F8FAFC] text-[#070916] hover:bg-[#36D9FF] text-xs font-bold tracking-wide transition-colors whitespace-nowrap shrink-0"
+                >
+                  Open Workspace <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </MagneticButton>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="px-3.5 h-10 inline-flex items-center text-xs font-semibold text-[#CBD5E1] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                  className="text-[13px] font-medium text-[#A1A1B5] hover:text-[#F8FAFC] transition-colors whitespace-nowrap shrink-0 link-kinetic"
                 >
                   Login
                 </Link>
-                <Link
-                  href="/signup"
-                  className="btn-shimmer inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold whitespace-nowrap shrink-0"
-                >
-                  Get Started <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+                <MagneticButton>
+                  <Link
+                    href="/signup"
+                    className="btn-shimmer inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-[#F8FAFC] text-[#070916] hover:bg-[#36D9FF] text-xs font-bold tracking-wide transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Get Started <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                </MagneticButton>
               </>
             )}
           </div>
@@ -195,15 +218,15 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="lg:hidden p-2 rounded-xl border border-white/[0.1] bg-[#151C32] text-[#F8FAFC] cursor-pointer shrink-0"
+            className="lg:hidden p-2.5 rounded-full border border-white/[0.12] bg-[#0C1024] text-[#F8FAFC] cursor-pointer shrink-0"
             aria-label="Open menu"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      {/* Mobile & Tablet Nav Drawer */}
+      {/* Mobile & Tablet Slide-Out Navigation Drawer (NO Leaderboard) */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -211,45 +234,48 @@ export default function Home() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/75"
+              className="fixed inset-0 bg-black/80"
               onClick={() => setMobileMenuOpen(false)}
             />
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ duration: 0.24, ease: MA_EASE }}
-              className="relative ml-auto w-72 max-w-[85vw] h-full bg-[#101528] border-l border-white/[0.08] p-5 flex flex-col gap-6 shadow-2xl"
+              transition={{ duration: 0.28, ease: MA_EASE }}
+              className="relative ml-auto w-76 max-w-[85vw] h-full bg-[#0C1024] border-l border-white/[0.08] p-6 flex flex-col gap-8 shadow-2xl"
             >
               <div className="flex items-center justify-between">
-                <span className="font-heading font-bold text-base text-white">StudyMate AI</span>
+                <MomentumLogo size="sm" showWordmark={false} />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white cursor-pointer"
+                  className="p-2 rounded-full border border-white/[0.1] text-[#A1A1B5] hover:text-white cursor-pointer"
                   aria-label="Close menu"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <nav className="flex flex-col gap-1">
-                {NAV_LINKS.map((item) => (
-                  <Link
+              <nav className="flex flex-col gap-2">
+                {PUBLIC_NAV_LINKS.map((item) => (
+                  <a
                     key={item.label}
                     href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white"
+                    onClick={() => {
+                      setActiveNav(item.href);
+                      setMobileMenuOpen(false);
+                    }}
+                    className="py-3 border-b border-white/[0.06] font-heading text-xl font-semibold text-[#F8FAFC] hover:text-[#36D9FF] transition-colors"
                   >
                     {item.label}
-                  </Link>
+                  </a>
                 ))}
               </nav>
-              <div className="mt-auto space-y-2.5">
+              <div className="mt-auto flex flex-col gap-3">
                 {isLoggedIn ? (
                   <Link
                     href="/dashboard"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="w-full h-11 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-sm font-semibold flex items-center justify-center gap-2"
+                    className="h-11 rounded-full bg-[#F8FAFC] text-[#070916] font-bold text-xs flex items-center justify-center gap-2"
                   >
                     Open Workspace <ArrowRight className="w-4 h-4" />
                   </Link>
@@ -258,16 +284,16 @@ export default function Home() {
                     <Link
                       href="/login"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="w-full h-11 rounded-xl border border-white/[0.12] bg-[#151C32] text-white text-sm font-semibold flex items-center justify-center"
+                      className="h-11 rounded-full border border-white/[0.14] text-[#F8FAFC] font-semibold text-xs flex items-center justify-center"
                     >
                       Login
                     </Link>
                     <Link
                       href="/signup"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="w-full h-11 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-sm font-semibold flex items-center justify-center gap-2"
+                      className="h-11 rounded-full bg-[#F8FAFC] text-[#070916] font-bold text-xs flex items-center justify-center gap-2"
                     >
-                      Get Started <ArrowRight className="w-4 h-4" />
+                      Get Started <ArrowUpRight className="w-4 h-4" />
                     </Link>
                   </>
                 )}
@@ -277,392 +303,471 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* Hero Section */}
-      <section className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 pt-12 sm:pt-20 pb-16 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: MA_EASE }}
-          className="lg:col-span-6 space-y-6 text-center lg:text-left"
-        >
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 text-xs font-medium text-[#C4B5FD]">
-            <Zap className="w-3.5 h-3.5 text-[#22D3EE]" />
-            <span>AI Exam Prep · 1v1 Battles · Daily Planner</span>
-          </div>
-
-          <h1 className="font-heading text-4xl sm:text-5xl xl:text-[3.5rem] font-extrabold tracking-tight leading-[1.08] text-[#F8FAFC]">
-            Study Smarter.{' '}
-            <span className="gradient-text-kinetic">Compete Harder.</span>{' '}
-            Achieve More.
-          </h1>
-
-          <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed max-w-xl mx-auto lg:mx-0">
-            Turn your preparation into an exciting competition. Challenge your friends,
-            practice with AI-powered questions, and become better every day.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3.5 justify-center lg:justify-start pt-1">
-            <Link
-              href={isLoggedIn ? '/dashboard' : '/signup'}
-              className="btn-shimmer inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white font-semibold text-sm sm:text-base shadow-[0_10px_30px_rgba(139,92,246,0.32)]"
+      {/* ================================================================== */}
+      {/*  HERO — Monumental 3D Metallic "M" Stage (Asymmetric Editorial)    */}
+      {/* ================================================================== */}
+      <section className="relative z-10 max-w-[1380px] mx-auto w-full px-6 sm:px-10 pt-8 sm:pt-12 lg:pt-10 pb-14 lg:pb-20 min-h-[calc(100vh-76px)] flex flex-col justify-between">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center my-auto">
+          <div className="lg:col-span-7 space-y-6 order-2 lg:order-1">
+            <motion.div
+              initial={{ opacity: 0, x: -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.45, ease: MA_EASE }}
+              className="flex items-center gap-3 text-[11px] font-display uppercase tracking-[0.26em] text-[#A1A1B5]"
             >
-              Start Learning Free
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href={isLoggedIn ? '/studymate/challenges' : '/signup'}
-              className="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl border border-white/[0.12] bg-[#151C32] hover:bg-[#1C2540] hover:border-[#22D3EE]/40 text-[#F8FAFC] font-semibold text-sm sm:text-base transition-colors"
-            >
-              <Swords className="w-4 h-4 text-[#22D3EE]" />
-              Challenge a Friend
-            </Link>
-          </div>
+              <span className="w-8 h-px bg-[#36D9FF]" />
+              <span>Momentum · Interactive Learning</span>
+            </motion.div>
 
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-5 pt-3 text-xs text-[#94A3B8]">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
-              English &amp; Hindi Questions
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
-              Real-Time 1v1 Sync
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
-              Unified Daily Planner
-            </span>
-          </div>
-        </motion.div>
-
-        {/* Custom CSS Product Composition (No Stock Images) */}
-        <motion.div
-          initial={{ opacity: 0, y: 24, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.5, delay: 0.08, ease: MA_EASE }}
-          className="lg:col-span-6 relative max-w-xl w-full mx-auto lg:max-w-none"
-        >
-          {/* Floating Achievement Badge */}
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#F59E0B]/35 bg-[#151C32] text-xs font-semibold text-[#F59E0B] shadow-xl absolute -top-4 right-4 z-20 animate-float">
-            <Flame className="w-3.5 h-3.5" /> 14-Day Streak
-          </div>
-
-          {/* Floating Timer Chip */}
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#22D3EE]/35 bg-[#151C32] text-xs font-display font-bold text-[#22D3EE] shadow-xl absolute -bottom-4 left-4 z-20 animate-float-delayed">
-            <Clock className="w-3.5 h-3.5" /> 00:24 · Live Battle
-          </div>
-
-          {/* Main Dashboard Preview Window */}
-          <div className="glass-surface-elevated rounded-3xl p-5 sm:p-6 space-y-5 relative overflow-hidden">
-            <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.08]">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]/80" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]/80" />
-                <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E]/80" />
-              </div>
-              <span className="font-display text-[11px] font-medium text-[#94A3B8]">
-                Live Arena Preview
+            <h1 className="font-heading text-[2.6rem] sm:text-6xl xl:text-[4.65rem] font-extrabold leading-[1.01] tracking-[-0.04em] text-[#F8FAFC]">
+              <SplitTextReveal text="Your Growth" delay={0.05} />
+              <br />
+              <span className="gradient-text-kinetic">
+                <SplitTextReveal text="Has No Limits." delay={0.22} />
               </span>
-            </div>
+            </h1>
 
-            {/* Sample Question Card */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#101528] p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-2.5 py-1 rounded-full bg-[#8B5CF6]/15 border border-[#8B5CF6]/30 text-[11px] font-semibold text-[#C4B5FD]">
-                  GATE CSE · Algorithms
-                </span>
-                <span className="font-display text-xs font-bold text-[#F59E0B]">
-                  HARD · +30 XP
-                </span>
-              </div>
-              <p className="text-sm font-medium text-[#F8FAFC] leading-relaxed">
-                Which algorithm finds shortest paths in a graph with negative edge weights
-                and detects negative cycles?
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className="px-3 py-2 rounded-xl border border-white/[0.08] bg-[#151C32] text-[#94A3B8]">
-                  A. Dijkstra&apos;s Algorithm
-                </div>
-                <div className="px-3 py-2 rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/12 text-[#22C55E] font-semibold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  B. Bellman-Ford
-                </div>
-              </div>
-            </div>
+            <motion.p
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.4, ease: MA_EASE }}
+              className="font-display text-lg sm:text-xl font-medium text-[#F8FAFC]/90 max-w-2xl leading-snug"
+            >
+              Learn together. Challenge your limits. Build your momentum.
+            </motion.p>
 
-            {/* Compact Leaderboard + Progress Preview */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="rounded-2xl border border-white/[0.08] bg-[#101528] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">
-                    Top Standings
-                  </span>
-                  <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
-                </div>
-                {PREVIEW_LEADERS.map((p) => (
-                  <div key={p.rank} className="flex items-center justify-between text-xs gap-2">
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="font-display font-bold text-[#C4B5FD] w-4">
-                        #{p.rank}
-                      </span>
-                      <span className="text-[#F8FAFC] truncate">{p.name}</span>
-                    </span>
-                    <span className="font-display font-semibold text-[#22D3EE] shrink-0">
-                      {p.xp.toLocaleString()} XP
-                    </span>
-                  </div>
-                ))}
-              </div>
+            <motion.p
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.5, ease: MA_EASE }}
+              className="text-sm sm:text-base text-[#A1A1B5] max-w-xl leading-relaxed"
+            >
+              An intelligent learning platform where preparation becomes a competition and every
+              challenge takes you closer to your goals.
+            </motion.p>
 
-              <div className="rounded-2xl border border-white/[0.08] bg-[#101528] p-3.5 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">
-                    Daily Progress
-                  </span>
-                  <Award className="w-3.5 h-3.5 text-[#8B5CF6]" />
-                </div>
-                <AnimatedProgressBar
-                  value={84}
-                  max={100}
-                  tone="fuchsia"
-                  label="Accuracy Rate"
-                  sublabel="84%"
-                  heightClass="h-2"
-                />
-                <AnimatedProgressBar
-                  value={68}
-                  max={100}
-                  tone="emerald"
-                  label="Daily Focus Goal"
-                  sublabel="5 / 7"
-                  heightClass="h-2"
-                />
-              </div>
-            </div>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.6, ease: MA_EASE }}
+              className="pt-3 flex flex-wrap items-center gap-5"
+            >
+              <MagneticButton>
+                <Link
+                  href={isLoggedIn ? '/dashboard' : '/signup'}
+                  className="btn-shimmer inline-flex items-center justify-center gap-2.5 px-7 h-12 rounded-full bg-[#F8FAFC] text-[#070916] hover:bg-[#36D9FF] text-sm font-bold transition-colors"
+                >
+                  Start Your Journey
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </MagneticButton>
+
+              <a
+                href="#features"
+                className="group inline-flex items-center gap-2 text-sm font-semibold text-[#F8FAFC] hover:text-[#36D9FF] transition-colors link-kinetic"
+              >
+                Explore Momentum
+                <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </a>
+            </motion.div>
           </div>
-        </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.9, delay: 0.12, ease: MA_EASE }}
+            className="lg:col-span-5 order-1 lg:order-2 h-[300px] sm:h-[380px] lg:h-[520px] xl:h-[580px] w-full relative"
+          >
+            <MomentumScene variant="hero" />
+          </motion.div>
+        </div>
+
+        {/* Architectural Bottom Spec Rail */}
+        <div className="pt-8 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-[11px] font-display uppercase tracking-[0.22em] text-[#A1A1B5]">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+            <span>01 / Adaptive Practice</span>
+            <span>02 / Real-Time 1v1 Battles</span>
+            <span>03 / Daily Consistency</span>
+          </div>
+          <a href="#features" className="text-[#36D9FF] hover:text-white transition-colors">
+            Scroll ↓
+          </a>
+        </div>
       </section>
 
-      {/* Metrics Strip */}
-      <SectionReveal className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 pb-14">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-          {[
-            { label: 'Exam Templates', value: 10, suffix: '+', color: 'text-[#C4B5FD]' },
-            { label: 'Difficulty Tiers', value: 3, suffix: ' Modes', color: 'text-[#22D3EE]' },
-            { label: 'Question Languages', value: 2, suffix: ' EN/HI', color: 'text-[#22C55E]' },
-            { label: 'XP Per Hard Q', value: 30, suffix: ' pts', color: 'text-[#F59E0B]' },
-          ].map((stat) => (
-            <GlassCard key={stat.label} className="p-5 text-center">
-              <p className={`text-2xl sm:text-3xl font-bold ${stat.color}`}>
-                <AnimatedCounter value={stat.value} suffix={stat.suffix} />
+      {/* ================================================================== */}
+      {/*  FEATURES — Distinct Editorial Compositions (NO identical cards!)  */}
+      {/* ================================================================== */}
+      <section
+        id="features"
+        className="relative z-10 border-t border-white/[0.08] bg-[#0C1024]/50"
+      >
+        <div className="max-w-[1380px] mx-auto px-6 sm:px-10 py-24 sm:py-32 space-y-28 sm:space-y-36">
+          {/* Intro Statement */}
+          <RevealSection className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <div className="lg:col-span-7 space-y-4">
+              <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#36D9FF]">
+                Platform Architecture
               </p>
-              <p className="text-xs text-[#94A3B8] mt-1">{stat.label}</p>
-            </GlassCard>
-          ))}
-        </div>
-      </SectionReveal>
+              <h2 className="font-heading text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.06] text-[#F8FAFC]">
+                Built for learners who refuse static worksheets.
+              </h2>
+            </div>
+            <p className="lg:col-span-5 text-sm sm:text-base text-[#A1A1B5] leading-relaxed lg:pb-1">
+              Every tool inside Momentum shares one rhythm — plan the day, practice deliberately,
+              challenge friends live, and measure real improvement over time.
+            </p>
+          </RevealSection>
 
-      {/* Features Section */}
-      <section id="features" className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 py-16 space-y-12">
-        <SectionReveal className="text-center space-y-3 max-w-2xl mx-auto">
-          <span className="inline-block px-3 py-1 rounded-full bg-[#8B5CF6]/12 border border-[#8B5CF6]/30 text-xs font-semibold text-[#C4B5FD]">
-            Platform Features
-          </span>
-          <h2 className="font-heading text-3xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight">
-            Built for Focused, Competitive Preparation
-          </h2>
-          <p className="text-sm sm:text-base text-[#94A3B8]">
-            Everything you need to plan your day, practice smartly, and race friends toward
-            higher exam scores.
-          </p>
-        </SectionReveal>
+          {/* Feature Band 01 — Asymmetric AI Learning Split + 3D Tilt Study Sheet */}
+          <RevealSection className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <span className="font-display text-6xl sm:text-7xl font-bold text-[#9146FF]/25 leading-none block">
+                01
+              </span>
+              <h3 className="font-heading text-2xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight">
+                AI-powered learning
+              </h3>
+              <p className="text-sm sm:text-base text-[#A1A1B5] leading-relaxed">
+                Ask difficult questions, simplify dense concepts, generate worked examples, or
+                build a focused revision plan. Your study notes persist automatically across every
+                device and session.
+              </p>
+              <div className="pt-2 border-t border-white/[0.08] flex flex-wrap gap-x-6 gap-y-2 text-xs font-display text-[#A1A1B5]">
+                <span>Persistent Notes</span>
+                <span>•</span>
+                <span>EN ⇄ हिन्दी Switch</span>
+                <span>•</span>
+                <span>Structured Breakdowns</span>
+              </div>
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {FEATURES.map((feat, i) => {
-            const Icon = feat.icon;
-            return (
-              <SectionReveal key={feat.title} delay={i * 0.05}>
-                <GlassCard hoverLift className="p-6 h-full space-y-4">
-                  <div
-                    className={`w-11 h-11 rounded-xl border flex items-center justify-center ${feat.accent}`}
-                  >
-                    <Icon className="w-5 h-5" />
+            <div className="lg:col-span-7" data-parallax-y="22">
+              <TiltSurface
+                maxTilt={5}
+                className="border border-white/[0.09] bg-gradient-to-br from-[#111633] via-[#0C1024] to-[#070916] p-7 sm:p-10"
+              >
+                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4 mb-6 text-xs font-display uppercase tracking-[0.2em] text-[#A1A1B5]">
+                  <span>Study Brief · Active Session</span>
+                  <span className="text-[#36D9FF]">Saved</span>
+                </div>
+                <div className="space-y-5">
+                  <div>
+                    <p className="text-xs font-display text-[#9146FF] uppercase tracking-wider mb-1">
+                      Core Principle
+                    </p>
+                    <p className="font-heading text-lg sm:text-xl font-semibold text-[#F8FAFC]">
+                      Compare Dijkstra and Bellman-Ford edge relaxation constraints.
+                    </p>
                   </div>
-                  <h3 className="font-heading text-lg font-bold text-[#F8FAFC]">{feat.title}</h3>
-                  <p className="text-sm text-[#94A3B8] leading-relaxed">{feat.desc}</p>
-                </GlassCard>
-              </SectionReveal>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section id="how-it-works" className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 py-16 space-y-12">
-        <SectionReveal className="text-center space-y-3 max-w-2xl mx-auto">
-          <span className="inline-block px-3 py-1 rounded-full bg-[#22D3EE]/12 border border-[#22D3EE]/30 text-xs font-semibold text-[#22D3EE]">
-            How It Works
-          </span>
-          <h2 className="font-heading text-3xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight">
-            From Setup to Battle in Four Steps
-          </h2>
-        </SectionReveal>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {STEPS.map((s, i) => {
-            const Icon = s.icon;
-            return (
-              <SectionReveal key={s.step} delay={i * 0.06}>
-                <GlassCard hoverLift className="p-6 h-full flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-2xl font-bold text-[#8B5CF6]">
-                      {s.step}
-                    </span>
-                    <div className="w-9 h-9 rounded-lg bg-[#1C2540] border border-white/[0.08] flex items-center justify-center text-[#22D3EE]">
-                      <Icon className="w-4 h-4" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-white/[0.06] text-xs sm:text-sm">
+                    <div className="space-y-1.5">
+                      <p className="font-display font-bold text-[#36D9FF]">Dijkstra</p>
+                      <p className="text-[#A1A1B5] leading-relaxed">
+                        Greedy priority queue; requires non-negative edge weights. Optimal at{' '}
+                        <span className="font-mono text-[#F8FAFC]">O((V+E) log V)</span>.
+                      </p>
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="font-display font-bold text-[#9146FF]">Bellman-Ford</p>
+                      <p className="text-[#A1A1B5] leading-relaxed">
+                        Relaxes every edge <span className="font-mono text-[#F8FAFC]">V − 1</span>{' '}
+                        times; handles negative weights and flags negative cycles.
+                      </p>
                     </div>
                   </div>
-                  <div>
-                    <h3 className="font-heading text-base font-bold text-[#F8FAFC]">{s.title}</h3>
-                    <p className="text-xs text-[#94A3B8] leading-relaxed mt-1.5">{s.desc}</p>
-                  </div>
-                </GlassCard>
-              </SectionReveal>
-            );
-          })}
+                </div>
+              </TiltSurface>
+            </div>
+          </RevealSection>
+
+          {/* Feature Band 02 — Full-Width Dark Violet Battle Track (Distinct visual rhythm!) */}
+          <RevealSection className="relative overflow-hidden border-y border-white/[0.1] bg-gradient-to-r from-[#21123F]/60 via-[#0C1024] to-[#09182E]/70 px-6 sm:px-12 py-12 sm:py-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div className="lg:col-span-6 space-y-6 order-2 lg:order-1">
+                <div className="space-y-4">
+                  {[
+                    { label: 'Question Synchronization', pct: '100%', bar: 'w-full from-[#36D9FF] to-[#397BFF]' },
+                    { label: 'Server-Verified Scoring', pct: '100%', bar: 'w-full from-[#397BFF] to-[#9146FF]' },
+                    { label: 'Live Presence & Messaging', pct: 'Active', bar: 'w-4/5 from-[#9146FF] to-[#36D9FF]' },
+                  ].map((item) => (
+                    <div key={item.label} className="space-y-2">
+                      <div className="flex items-center justify-between text-xs font-display tracking-wide">
+                        <span className="text-[#F8FAFC]">{item.label}</span>
+                        <span className="text-[#36D9FF] tabular-nums">{item.pct}</span>
+                      </div>
+                      <div className="h-[3px] w-full bg-white/[0.08] overflow-hidden">
+                        <div className={`h-full bg-gradient-to-r ${item.bar}`} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs font-display uppercase tracking-[0.2em] text-[#A1A1B5]">
+                  Identical question IDs · Shared countdown clock · Zero client-side tampering
+                </p>
+              </div>
+
+              <div className="lg:col-span-6 space-y-4 order-1 lg:order-2 lg:pl-8">
+                <span className="font-display text-6xl sm:text-7xl font-bold text-[#36D9FF]/25 leading-none block">
+                  02
+                </span>
+                <h3 className="font-heading text-2xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight">
+                  Real-time friend battles
+                </h3>
+                <p className="text-sm sm:text-base text-[#A1A1B5] leading-relaxed">
+                  Turn solo revision into a live head-to-head race. Invite a friend, answer the
+                  exact same sequence independently, lock your choice, and compare explanations the
+                  moment the final timer clears.
+                </p>
+              </div>
+            </div>
+          </RevealSection>
+
+          {/* Feature Bands 03–05 — Open Hairline-Ruled Editorial Columns (NO boxes!) */}
+          <RevealSection className="grid grid-cols-1 md:grid-cols-3 gap-10 lg:gap-14">
+            {[
+              {
+                num: '03',
+                title: 'Smart question generation',
+                desc: 'Original MCQs, multi-select, true/false, and numerical prompts created on demand for your exact exam, subject, and topic — validated before delivery.',
+                accent: 'bg-[#36D9FF]',
+              },
+              {
+                num: '04',
+                title: 'Adaptive difficulty',
+                desc: 'Stay comfortable with Easy fundamentals, push deeper with Medium and Hard, or toggle Progressive Mode to escalate automatically as your accuracy rises.',
+                accent: 'bg-[#397BFF]',
+              },
+              {
+                num: '05',
+                title: 'Performance tracking',
+                desc: 'Pair daily planning and midnight-resetting habit streaks with completion heatmaps, past read-only logs, weak-topic diagnostics, and battle history.',
+                accent: 'bg-[#9146FF]',
+              },
+            ].map((item) => (
+              <div key={item.num} className="pt-6 border-t border-white/[0.14] space-y-4 group">
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-sm font-bold tracking-[0.2em] text-[#A1A1B5]">
+                    {item.num}
+                  </span>
+                  <span className={`w-6 h-[2px] ${item.accent} transition-all duration-300 group-hover:w-12`} />
+                </div>
+                <h3 className="font-heading text-xl font-bold text-[#F8FAFC] tracking-tight">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-[#A1A1B5] leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </RevealSection>
         </div>
       </section>
 
-      {/* Why StudyMate AI (Unified Workspace) */}
-      <section id="why" className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 py-16">
-        <SectionReveal className="glass-surface-elevated rounded-3xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
-          <div className="space-y-5">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#6366F1]/15 border border-[#6366F1]/30 text-xs font-semibold text-[#C4B5FD]">
-              Why StudyMate AI
-            </span>
-            <h2 className="font-heading text-2xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight leading-tight">
-              One Unified Workspace for Daily Consistency &amp; Exam Mastery
-            </h2>
-            <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
-              Most apps split your schedule, quizzes, notes, and friends into disconnected
-              tools. StudyMate AI combines them under one clean roof so every hour compounds.
+      {/* ================================================================== */}
+      {/*  HOW IT WORKS — Scroll-Driven Sticky 3D Storytelling               */}
+      {/* ================================================================== */}
+      <section
+        id="how-it-works"
+        className="relative z-10 border-t border-white/[0.08] bg-[#070916]"
+      >
+        <div className="max-w-[1380px] mx-auto px-6 sm:px-10 py-24 sm:py-32">
+          <RevealSection className="mb-14 lg:mb-20 max-w-2xl space-y-4">
+            <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#9146FF]">
+              How It Works
             </p>
-            <div className="space-y-3 pt-1">
-              {[
-                { icon: Calendar, text: 'Daily planner with midnight habit resets & read-only past review' },
-                { icon: MessageSquare, text: 'Direct real-time chat with online status, audio & video calls' },
-                { icon: Shield, text: 'Authoritative server-side scoring so every battle is fair' },
-              ].map((row) => {
-                const Icon = row.icon;
+            <h2 className="font-heading text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#F8FAFC] leading-[1.06]">
+              Four steps from intention to measurable progress.
+            </h2>
+          </RevealSection>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+            {/* Sticky Morphing 3D Emblem Stage */}
+            <div className="hidden lg:flex lg:col-span-6 lg:sticky lg:top-24 h-[480px] xl:h-[520px] flex-col justify-between border border-white/[0.08] bg-gradient-to-b from-[#0C1024] to-[#070916] p-6">
+              <div className="flex items-center justify-between text-xs font-display uppercase tracking-[0.24em] text-[#A1A1B5]">
+                <span>Step {STORY_STEPS[activeStep].num} / 04</span>
+                <span className="text-[#36D9FF]">{STORY_STEPS[activeStep].title}</span>
+              </div>
+              <div className="flex-1 min-h-0">
+                <MomentumScene variant="step" stepIndex={activeStep} />
+              </div>
+              <div className="grid grid-cols-4 gap-2 pt-3 border-t border-white/[0.07]">
+                {STORY_STEPS.map((st, idx) => (
+                  <button
+                    key={st.num}
+                    type="button"
+                    onClick={() => {
+                      setActiveStep(idx);
+                      stepRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }}
+                    className={`h-[3px] transition-all cursor-pointer ${
+                      idx === activeStep ? 'bg-[#36D9FF]' : idx < activeStep ? 'bg-[#9146FF]/60' : 'bg-white/[0.1]'
+                    }`}
+                    aria-label={`Jump to step ${idx + 1}: ${st.title}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Scrolling Storytelling Chapters */}
+            <div className="lg:col-span-6 space-y-8 lg:space-y-0">
+              {STORY_STEPS.map((step, idx) => {
+                const isActive = idx === activeStep;
                 return (
-                  <div key={row.text} className="flex items-start gap-3 text-sm text-[#CBD5E1]">
-                    <span className="w-8 h-8 rounded-lg bg-[#8B5CF6]/15 border border-[#8B5CF6]/30 flex items-center justify-center text-[#C4B5FD] shrink-0">
-                      <Icon className="w-4 h-4" />
+                  <div
+                    key={step.num}
+                    ref={(el) => {
+                      stepRefs.current[idx] = el;
+                    }}
+                    className={`lg:min-h-[34vh] py-8 lg:py-12 border-t border-white/[0.1] flex flex-col justify-center transition-opacity duration-300 ${
+                      isActive ? 'opacity-100' : 'lg:opacity-55 lg:hover:opacity-90'
+                    }`}
+                    onMouseEnter={() => setActiveStep(idx)}
+                  >
+                    <div className="flex items-center gap-4 mb-4">
+                      <span
+                        className={`font-display text-sm font-bold tracking-[0.24em] ${
+                          isActive ? 'text-[#36D9FF]' : 'text-[#A1A1B5]'
+                        }`}
+                      >
+                        STEP {step.num}
+                      </span>
+                      <span className="h-px flex-1 bg-white/[0.08]" />
+                    </div>
+                    <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#F8FAFC] tracking-tight mb-3">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm sm:text-base text-[#A1A1B5] leading-relaxed mb-4 max-w-lg">
+                      {step.body}
+                    </p>
+                    <span className="text-[11px] font-display uppercase tracking-[0.18em] text-[#9146FF]">
+                      {step.meta}
                     </span>
-                    <span className="pt-1">{row.text}</span>
                   </div>
                 );
               })}
             </div>
           </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
-            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
-              <Sparkles className="w-5 h-5 text-[#C4B5FD]" />
-              <p className="font-heading font-bold text-sm text-white">Study Tutor</p>
-              <p className="text-xs text-[#94A3B8]">
-                Persistent notes, explanations, and revision plans saved across sessions.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
-              <Swords className="w-5 h-5 text-[#22D3EE]" />
-              <p className="font-heading font-bold text-sm text-white">Fair 1v1 Matches</p>
-              <p className="text-xs text-[#94A3B8]">
-                Shared question sets, server clocks, and speed bonuses for both players.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
-              <Flame className="w-5 h-5 text-[#F59E0B]" />
-              <p className="font-heading font-bold text-sm text-white">Habit Streaks</p>
-              <p className="text-xs text-[#94A3B8]">
-                Keep momentum strong with daily rollover tracking and consistency charts.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
-              <Trophy className="w-5 h-5 text-[#22C55E]" />
-              <p className="font-heading font-bold text-sm text-white">Badges &amp; XP</p>
-              <p className="text-xs text-[#94A3B8]">
-                Level up your profile and compete weekly against friends or globally.
-              </p>
-            </div>
-          </div>
-        </SectionReveal>
+        </div>
       </section>
 
-      {/* Final CTA */}
-      <SectionReveal className="relative z-10 max-w-5xl mx-auto w-full px-5 sm:px-8 pt-6 pb-20">
-        <div
-          className="rounded-3xl border border-[#8B5CF6]/30 p-8 sm:p-14 text-center space-y-6"
-          style={{
-            background:
-              'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(139,92,246,0.22), rgba(21,28,50,0.95) 65%)',
-          }}
-        >
-          <h2 className="font-heading text-3xl sm:text-5xl font-extrabold text-[#F8FAFC] tracking-tight leading-tight">
-            Your Next Victory Starts With One Question.
-          </h2>
-          <p className="text-sm sm:text-base text-[#94A3B8] max-w-xl mx-auto">
-            Sign up in seconds, verify with email OTP, and launch your first solo session or
-            friend battle today.
-          </p>
-          <Link
-            href={isLoggedIn ? '/dashboard' : '/signup'}
-            className="btn-shimmer inline-flex items-center justify-center gap-2 px-8 h-12 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-sm sm:text-base font-semibold shadow-[0_12px_32px_rgba(139,92,246,0.35)]"
-          >
-            Start Your Journey
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </SectionReveal>
+      {/* ================================================================== */}
+      {/*  ABOUT — Clean Typographic Manifesto                               */}
+      {/* ================================================================== */}
+      <section
+        id="about"
+        className="relative z-10 border-t border-white/[0.08] bg-[#0C1024]/60"
+      >
+        <div className="max-w-[1380px] mx-auto px-6 sm:px-10 py-24 sm:py-32 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <RevealSection className="lg:col-span-4 space-y-3">
+            <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#397BFF]">
+              About Momentum
+            </p>
+            <h2 className="font-heading text-2xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight leading-tight">
+              One workspace. Zero fragmented apps.
+            </h2>
+          </RevealSection>
 
-      {/* Modern Footer */}
-      <footer className="relative z-10 mt-auto border-t border-white/[0.08] bg-[#101528]/90 px-5 sm:px-8 py-12">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] flex items-center justify-center font-heading font-bold text-xs text-white">
-                S
+          <RevealSection delay={0.08} className="lg:col-span-8 space-y-8">
+            <p className="font-heading text-lg sm:text-2xl font-normal text-[#F8FAFC]/90 leading-relaxed">
+              Students lose hours switching between planners, scattered PDFs, quiz apps, and chat
+              threads. Momentum unites daily planning, habit streaks, live 1v1 competitions, direct
+              messaging, audio/video calls, and bilingual AI tutoring inside one focused environment.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-white/[0.1] text-sm">
+              <div>
+                <p className="font-display font-bold text-[#F8FAFC] mb-1">Daily Discipline</p>
+                <p className="text-[#A1A1B5] text-xs leading-relaxed">
+                  Past plans stay read-only while habits reset cleanly each new day.
+                </p>
               </div>
-              <span className="font-heading font-bold text-sm text-[#F8FAFC]">StudyMate AI</span>
+              <div>
+                <p className="font-display font-bold text-[#F8FAFC] mb-1">Verified Fairness</p>
+                <p className="text-[#A1A1B5] text-xs leading-relaxed">
+                  Shared question sets and server-timed grading keep every match honest.
+                </p>
+              </div>
+              <div>
+                <p className="font-display font-bold text-[#F8FAFC] mb-1">Private Standings</p>
+                <p className="text-[#A1A1B5] text-xs leading-relaxed">
+                  Rankings and peer stats live strictly inside your authenticated workspace.
+                </p>
+              </div>
             </div>
-            <p className="text-xs text-[#94A3B8] leading-relaxed max-w-xs">
-              Smart daily planning, exam quizzes in English &amp; Hindi, live 1v1 battles, and
-              study messaging inside one unified Momentum platform.
+          </RevealSection>
+        </div>
+      </section>
+
+      {/* ================================================================== */}
+      {/*  FINAL CLOSING SECTION                                             */}
+      {/* ================================================================== */}
+      <section
+        className="relative z-10 border-t border-white/[0.08] overflow-hidden"
+        style={{
+          background:
+            'radial-gradient(ellipse 75% 65% at 50% 100%, rgba(145,70,255,0.22) 0%, rgba(33,18,63,0.45) 38%, #070916 74%)',
+        }}
+      >
+        <RevealSection className="max-w-[1100px] mx-auto px-6 sm:px-10 py-28 sm:py-36 text-center space-y-8">
+          <p className="text-[11px] font-display uppercase tracking-[0.28em] text-[#36D9FF]">
+            Ready When You Are
+          </p>
+          <h2 className="font-heading text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-[-0.035em] leading-[1.02] text-[#F8FAFC]">
+            Don&apos;t Just Prepare.
+            <br />
+            <span className="gradient-text-kinetic">Make Progress.</span>
+          </h2>
+          <div className="pt-2">
+            <MagneticButton strength={0.28}>
+              <Link
+                href={isLoggedIn ? '/dashboard' : '/signup'}
+                className="btn-shimmer inline-flex items-center justify-center gap-2.5 px-9 h-13 rounded-full bg-[#F8FAFC] text-[#070916] hover:bg-[#36D9FF] text-sm sm:text-base font-bold transition-colors"
+              >
+                Experience Momentum
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </MagneticButton>
+          </div>
+        </RevealSection>
+      </section>
+
+      {/* Minimal Architectural Footer — NO public Leaderboard link */}
+      <footer className="relative z-10 mt-auto border-t border-white/[0.08] bg-[#070916] px-6 sm:px-10 py-14">
+        <div className="max-w-[1380px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          <div className="space-y-4">
+            <MomentumLogo size="sm" showWordmark />
+            <p className="text-xs text-[#A1A1B5] leading-relaxed max-w-xs">
+              Learn together. Challenge your limits. Build your momentum.
             </p>
           </div>
 
-          <div className="space-y-2.5 text-xs">
-            <p className="font-heading font-semibold text-[#F8FAFC]">Product</p>
-            <div className="flex flex-col gap-2 text-[#94A3B8]">
+          <div className="space-y-3 text-xs">
+            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#F8FAFC]">
+              Explore
+            </p>
+            <div className="flex flex-col gap-2 text-[#A1A1B5]">
+              <a href="#home" className="hover:text-white transition-colors">Home</a>
+              <a href="#features" className="hover:text-white transition-colors">Features</a>
+              <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
+              <a href="#about" className="hover:text-white transition-colors">About</a>
+            </div>
+          </div>
+
+          <div className="space-y-3 text-xs">
+            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#F8FAFC]">
+              Workspace
+            </p>
+            <div className="flex flex-col gap-2 text-[#A1A1B5]">
               <Link href="/dashboard" className="hover:text-white transition-colors">Dashboard</Link>
               <Link href="/studymate/solo" className="hover:text-white transition-colors">Solo Practice</Link>
               <Link href="/studymate/challenges" className="hover:text-white transition-colors">Quiz Battles</Link>
-              <Link href="/leaderboard" className="hover:text-white transition-colors">Leaderboard</Link>
+              <Link href="/studymate/ai" className="hover:text-white transition-colors">AI Assistant</Link>
             </div>
           </div>
 
-          <div className="space-y-2.5 text-xs">
-            <p className="font-heading font-semibold text-[#F8FAFC]">Platform</p>
-            <div className="flex flex-col gap-2 text-[#94A3B8]">
-              <a href="#features" className="hover:text-white transition-colors">Features</a>
-              <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
-              <a href="#why" className="hover:text-white transition-colors">About</a>
-              <Link href="/studymate/ai" className="hover:text-white transition-colors">AI Study Assistant</Link>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 text-xs">
-            <p className="font-heading font-semibold text-[#F8FAFC]">Account &amp; Legal</p>
-            <div className="flex flex-col gap-2 text-[#94A3B8]">
+          <div className="space-y-3 text-xs">
+            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#F8FAFC]">
+              Account
+            </p>
+            <div className="flex flex-col gap-2 text-[#A1A1B5]">
               <Link href="/login" className="hover:text-white transition-colors">Login</Link>
               <Link href="/signup" className="hover:text-white transition-colors">Create Account</Link>
               <Link href="/forgot-password" className="hover:text-white transition-colors">Reset Password</Link>
@@ -677,9 +782,9 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto mt-10 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
-          <p>&copy; {new Date().getFullYear()} StudyMate AI · Momentum. All rights reserved.</p>
-          <p>Built for focused learning &amp; fair competition.</p>
+        <div className="max-w-[1380px] mx-auto mt-12 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#A1A1B5]/70">
+          <p>&copy; {new Date().getFullYear()} Momentum. All rights reserved.</p>
+          <p>Focused learning · Verified competition</p>
         </div>
       </footer>
 
@@ -691,56 +796,54 @@ export default function Home() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/75"
+              className="fixed inset-0 bg-black/80"
               onClick={() => setLegalOpen(false)}
             />
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 10 }}
-              transition={{ duration: 0.2, ease: MA_EASE }}
-              className="relative z-10 w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#151C32] p-6 shadow-2xl space-y-4"
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.22, ease: MA_EASE }}
+              className="relative z-10 w-full max-w-lg border border-white/[0.12] bg-[#0C1024] p-7 shadow-2xl space-y-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-heading text-base font-bold text-[#F8FAFC]">
                     Privacy &amp; Terms
                   </h3>
-                  <p className="text-xs text-[#94A3B8]">
-                    StudyMate AI · Momentum Platform Summary
-                  </p>
+                  <p className="text-xs text-[#A1A1B5]">Momentum Platform Summary</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLegalOpen(false)}
-                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white cursor-pointer"
+                  className="p-1.5 text-[#A1A1B5] hover:text-white cursor-pointer"
                   aria-label="Close privacy and terms"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="space-y-3 text-xs text-[#CBD5E1] leading-relaxed">
+              <div className="space-y-3 text-xs text-[#A1A1B5] leading-relaxed">
                 <p>
-                  <strong className="text-white">Your Data:</strong> Passwords are hashed and
-                  authentication uses signed sessions. Your tasks, habits, quiz attempts, and AI
-                  study notes are stored solely for your account workspace.
+                  <strong className="text-[#F8FAFC]">Your Data:</strong> Passwords are hashed and
+                  sessions are authenticated securely. Tasks, habits, quiz attempts, and AI study
+                  notes belong solely to your account.
                 </p>
                 <p>
-                  <strong className="text-white">AI-Generated Questions:</strong> Practice
-                  questions and explanations are generated for learning and exam preparation and
-                  are not official previous-year examination papers.
+                  <strong className="text-[#F8FAFC]">Generated Questions:</strong> Practice quizzes
+                  and explanations are original study material and are not official previous-year
+                  examination papers.
                 </p>
                 <p>
-                  <strong className="text-white">Fair Play &amp; Messaging:</strong> Multiplayer
-                  quiz battle scoring and timers are verified on the server. Respect fellow
-                  students in friend messages and calls.
+                  <strong className="text-[#F8FAFC]">Fair Play &amp; Privacy:</strong> Battle
+                  scores and timers are server-verified. Leaderboards and friend statistics are
+                  visible only inside authenticated sessions.
                 </p>
               </div>
               <div className="flex justify-end pt-2">
                 <button
                   type="button"
                   onClick={() => setLegalOpen(false)}
-                  className="px-4 h-9 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold cursor-pointer"
+                  className="px-5 h-9 rounded-full bg-[#F8FAFC] text-[#070916] hover:bg-[#36D9FF] text-xs font-bold cursor-pointer transition-colors"
                 >
                   Got it
                 </button>

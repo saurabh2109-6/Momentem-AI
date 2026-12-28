@@ -24,9 +24,9 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Momentum · StudyMate AI — Smart Planner & Competitive Study Arena",
+  title: "Momentum — Learn Together. Challenge Your Limits.",
   description:
-    "Plan your day, practice with AI-generated exam questions in English & Hindi, compete in real-time 1v1 quiz battles, and chat with friends in one unified platform.",
+    "An intelligent learning platform where daily discipline meets real-time competitive quiz battles, adaptive practice, and connected study.",
 };
 
 export default function RootLayout({
@@ -41,7 +41,7 @@ export default function RootLayout({
       style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[#080B18] text-[#F8FAFC] flex flex-col font-sans overflow-x-clip">
+      <body className="min-h-full bg-[#070916] text-[#F8FAFC] flex flex-col font-sans overflow-x-clip">
         <LanguageProvider>
           {children}
           <RealtimeChallengeBanner />

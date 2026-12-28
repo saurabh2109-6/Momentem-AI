@@ -372,9 +372,9 @@ export default function LiveBattleArenaPage() {
       {/* Scoreboard Header */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 items-center">
         {me && (
-          <SpotlightCard className="p-4 border-[#8B5CF6]/40 flex items-center justify-between">
+          <SpotlightCard className="p-4 border-[#9146FF]/40 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#1C2540] border border-white/10 flex items-center justify-center font-bold text-white ">
+              <div className="w-10 h-10 rounded-xl bg-[#141B38] border border-white/10 flex items-center justify-center font-bold text-white ">
                 {me.displayName.charAt(0).toUpperCase()}
               </div>
               <div>
@@ -418,7 +418,7 @@ export default function LiveBattleArenaPage() {
         {opponent && (
           <SpotlightCard
             className="p-4 flex items-center justify-between"
-            spotlightColor="rgba(34,211,238,0.2)"
+            spotlightColor="rgba(54,217,255,0.2)"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center font-bold text-white">
@@ -467,7 +467,7 @@ export default function LiveBattleArenaPage() {
             whileTap={{ scale: me?.isReady ? 1 : 0.98 }}
             onClick={handleReady}
             disabled={Boolean(me?.isReady)}
-            className="btn-shimmer px-7 py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+            className="btn-shimmer px-7 py-3 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
           >
             {me?.isReady ? 'Waiting for Opponent...' : 'I am Ready — Start Battle'}
           </motion.button>
@@ -484,7 +484,7 @@ export default function LiveBattleArenaPage() {
               className="space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-full bg-[#8B5CF6]/12 border border-[#8B5CF6]/30 text-[#C4B5FD] font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-[#9146FF]/12 border border-[#9146FF]/30 text-[#C4B5FD] font-bold">
                   {q.topicName} &middot; {q.questionType}
                 </span>
                 {hasSubmittedCurrent && (
@@ -538,14 +538,14 @@ export default function LiveBattleArenaPage() {
                         }}
                         className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 text-sm cursor-pointer disabled:cursor-not-allowed ${
                           isSelected
-                            ? 'bg-[#8B5CF6]/15 border-[#8B5CF6] text-white font-semibold'
+                            ? 'bg-[#9146FF]/15 border-[#9146FF] text-white font-semibold'
                             : 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.07]'
                         }`}
                       >
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
                             isSelected
-                              ? 'bg-[#1C2540] border border-white/10 text-white'
+                              ? 'bg-[#141B38] border border-white/10 text-white'
                               : 'bg-white/10 text-slate-300'
                           }`}
                         >
@@ -567,7 +567,7 @@ export default function LiveBattleArenaPage() {
               whileTap={{ scale: hasSubmittedCurrent || submitting ? 1 : 0.98 }}
               disabled={hasSubmittedCurrent || submitting || selectedAnswer === null}
               onClick={handleSubmitAnswer}
-              className="btn-shimmer px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+              className="btn-shimmer px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold disabled:opacity-45 cursor-pointer"
             >
               {hasSubmittedCurrent
                 ? 'Answer Locked'

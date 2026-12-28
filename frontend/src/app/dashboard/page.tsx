@@ -319,6 +319,22 @@ export default function DashboardPage() {
 
   // Analytics state
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [momentumSummary, setMomentumSummary] = useState<{
+    totalQuestionsSolved: number;
+    totalWins: number;
+    averageAccuracy: number;
+    currentStreak: number;
+    recentBattles: Array<{
+      id: string;
+      examName?: string;
+      subjectName?: string;
+      status?: string;
+      isWinner?: boolean;
+      opponentName?: string;
+      title?: string;
+    }>;
+    recommendedTopics: Array<string | { topicName?: string; accuracy?: number }>;
+  } | null>(null);
 
   // Chat state
   const [activeFriendId, setActiveFriendId] = useState<string | null>(null);
@@ -587,6 +603,23 @@ export default function DashboardPage() {
     };
 
     loadAll();
+    api
+      .get('/studymate/dashboard')
+      .then((res) => {
+        const d = res.data;
+        if (!d) return;
+        setMomentumSummary({
+          totalQuestionsSolved: d.statistics?.totalQuestionsSolved ?? 0,
+          totalWins: d.statistics?.totalWins ?? 0,
+          averageAccuracy: d.statistics?.averageAccuracy ?? 0,
+          currentStreak: d.statistics?.currentStreak ?? 0,
+          recentBattles: Array.isArray(d.recentBattles) ? d.recentBattles.slice(0, 3) : [],
+          recommendedTopics: Array.isArray(d.recommendedTopics)
+            ? d.recommendedTopics.slice(0, 3)
+            : [],
+        });
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1502,7 +1535,7 @@ export default function DashboardPage() {
   const bestActiveStreak = habits.length > 0 ? Math.max(...habits.map((h) => h.currentStreak || 0)) : 0;
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#080B18] text-[#F8FAFC] overflow-x-clip">
+    <div className="relative isolate flex min-h-screen bg-[#070916] text-[#F8FAFC] overflow-x-clip">
       <AuroraBackground variant="app" />
       {/* ONE Unified Navigation Sidebar — identical on every single page of Momentum */}
       <UnifiedSidebar
@@ -1516,7 +1549,7 @@ export default function DashboardPage() {
 
       {/* Main Workspace content — single clean window scroll (no nested scrollbars) */}
       <main className="relative z-10 flex-1 flex flex-col min-w-0">
-        <header className="h-[64px] border-b border-white/[0.08] px-4 sm:px-7 flex items-center justify-between sticky top-0 bg-[#101528]/92 backdrop-blur-md z-20">
+        <header className="h-[64px] border-b border-white/[0.08] px-4 sm:px-7 flex items-center justify-between sticky top-0 bg-[#0C1024]/92 backdrop-blur-md z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1535,7 +1568,7 @@ export default function DashboardPage() {
               {activeView === 'analytics' && 'Analytics'}
               {activeView === 'ai' && 'Planner Assistant'}
             </h2>
-            <p className="text-xs text-[#94A3B8] hidden sm:block truncate">
+            <p className="text-xs text-[#A1A1B5] hidden sm:block truncate">
               {activeView === 'overview' && 'Your daily habits and schedule at a glance'}
               {activeView === 'calendar' && 'Plan upcoming days and review past progress'}
               {activeView === 'chat' && 'Chat and call with your friends'}
@@ -1563,7 +1596,7 @@ export default function DashboardPage() {
                   className="w-8 h-8 rounded-full object-cover ring-2 ring-primary/30"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center font-bold text-xs text-white uppercase shadow-inner">
+                <div className="w-8 h-8 rounded-full bg-[#141B38] border border-white/10 flex items-center justify-center font-bold text-xs text-white uppercase shadow-inner">
                   {(profileDisplayName || profileName || 'U').charAt(0)}
                 </div>
               )}
@@ -1655,7 +1688,7 @@ export default function DashboardPage() {
                     type="date"
                     value={selectedDate}
                     onChange={(e) => handleSelectDate(e.target.value)}
-                    className="h-8 px-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-semibold text-white focus:outline-none focus:border-[#8B5CF6]"
+                    className="h-8 px-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[11px] font-semibold text-white focus:outline-none focus:border-[#9146FF]"
                     title="Jump to any past or future date"
                   />
                   <span className="text-xs font-bold text-white bg-white/[0.06] border border-white/10 px-3.5 py-1.5 rounded-xl">
@@ -1693,7 +1726,7 @@ export default function DashboardPage() {
                         </span>
                         <span
                           className={`text-[7px] sm:text-[9px] font-semibold uppercase whitespace-nowrap ${
-                            isSelected ? 'text-white/75' : 'text-[#94A3B8]'
+                            isSelected ? 'text-white/75' : 'text-[#A1A1B5]'
                           }`}
                         >
                           {d.monthShort}
@@ -1741,48 +1774,48 @@ export default function DashboardPage() {
                   transition={{ duration: 0.25 }}
                   className="space-y-6"
                 >
-                  {/* Midnight Aurora Welcome Hero & Daily Snapshot (NO exam/topic selector on dashboard) */}
-                  <div className="rounded-3xl border border-white/[0.08] bg-gradient-to-br from-[#1C2540]/92 via-[#151C32] to-[#101528] p-5 sm:p-6 shadow-[0_14px_38px_rgba(4,6,16,0.45)] space-y-5">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#22D3EE]">
-                          Momentum &amp; StudyMate AI
+                  {/* Momentum Architectural Workspace Header (NO exam/topic selector on dashboard) */}
+                  <div className="border-b border-white/[0.1] pb-7 space-y-6">
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+                      <div className="space-y-2 min-w-0">
+                        <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#36D9FF]">
+                          Momentum Workspace
                         </p>
-                        <h3 className="font-heading text-xl sm:text-2xl font-bold text-[#F8FAFC] tracking-tight truncate">
-                          Welcome back, {(profileDisplayName || profileName || 'Student').split(' ')[0]}!
+                        <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#F8FAFC] tracking-tight truncate">
+                          Welcome back, {(profileDisplayName || profileName || 'Student').split(' ')[0]}.
                         </h3>
-                        <p className="text-xs sm:text-sm text-[#94A3B8]">
-                          Ready to make today count? Stay consistent on daily goals or challenge friends live.
+                        <p className="text-xs sm:text-sm text-[#A1A1B5]">
+                          Track daily momentum, keep streaks alive, and step into your next quiz or battle.
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                         <Link
                           href="/studymate/solo"
-                          className="btn-shimmer inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold shadow-[0_6px_18px_rgba(139,92,246,0.28)]"
+                          className="btn-shimmer inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#F8FAFC] text-[#070916] hover:bg-[#36D9FF] text-xs font-bold transition-colors"
                         >
                           <GraduationCap className="w-3.5 h-3.5" />
-                          Solo Quiz
+                          Solo Practice
                         </Link>
                         <Link
                           href="/studymate/challenges"
-                          className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-[#1C2540] hover:bg-[#243052] border border-white/[0.1] text-[#F8FAFC] text-xs font-semibold transition-colors"
+                          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-white/[0.14] bg-[#0C1024] hover:border-[#36D9FF]/50 text-[#F8FAFC] text-xs font-semibold transition-colors"
                         >
-                          <Swords className="w-3.5 h-3.5 text-[#22D3EE]" />
+                          <Swords className="w-3.5 h-3.5 text-[#36D9FF]" />
                           Quiz Battle
                         </Link>
                         <Link
                           href="/studymate/ai"
-                          className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-[#1C2540] hover:bg-[#243052] border border-white/[0.1] text-[#F8FAFC] text-xs font-semibold transition-colors"
+                          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-white/[0.14] bg-[#0C1024] hover:border-[#9146FF]/55 text-[#F8FAFC] text-xs font-semibold transition-colors"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-[#C4B5FD]" />
-                          AI Tutor
+                          <Sparkles className="w-3.5 h-3.5 text-[#9146FF]" />
+                          AI Assistant
                         </Link>
                         <Link
                           href="/leaderboard"
-                          className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-[#1C2540] hover:bg-[#243052] border border-white/[0.1] text-[#F8FAFC] text-xs font-semibold transition-colors"
+                          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-white/[0.14] bg-[#0C1024] hover:border-white/30 text-[#F8FAFC] text-xs font-semibold transition-colors"
                         >
-                          <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
-                          Ranks
+                          <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                          Leaderboard
                         </Link>
                       </div>
                     </div>
@@ -1791,42 +1824,109 @@ export default function DashboardPage() {
                       value={todayPct}
                       max={100}
                       tone="primary"
-                      heightClass="h-2"
-                      label="Today's Focus Progress"
-                      sublabel={`${todayDoneCount} / ${todayGoalsAll.length} tasks completed (${todayPct}%)`}
+                      heightClass="h-[3px]"
+                      label="Daily Focus Progress"
+                      sublabel={`${todayDoneCount} / ${todayGoalsAll.length} completed · ${todayPct}%`}
                       delay={0.05}
                     />
 
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {/* Ruled Editorial KPI Strip (real backend Momentum + Planner stats) */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 pt-1">
                       <StatCard
-                        label="Today's Tasks"
-                        value={<AnimatedCounter value={todayDoneCount} suffix={`/${todayGoalsAll.length}`} />}
+                        label="Total Questions"
+                        value={<AnimatedCounter value={momentumSummary?.totalQuestionsSolved ?? 0} />}
                         icon={CheckCircle2}
-                        accent="emerald"
-                        className="p-4 bg-[#101528]/80"
-                      />
-                      <StatCard
-                        label="Best Habit Streak"
-                        value={<AnimatedCounter value={bestActiveStreak} suffix="d" />}
-                        icon={Flame}
-                        accent="amber"
-                        className="p-4 bg-[#101528]/80"
-                      />
-                      <StatCard
-                        label="Success Rate"
-                        value={<AnimatedCounter value={analytics?.goalStats.successRate ?? todayPct} suffix="%" />}
-                        icon={TrendingUp}
                         accent="cyan"
-                        className="p-4 bg-[#101528]/80"
                       />
                       <StatCard
-                        label="Active Friends"
-                        value={<AnimatedCounter value={friendsList.filter((f) => f.isOnline).length} suffix={`/${friendsList.length}`} />}
-                        icon={Users}
+                        label="Battle Wins"
+                        value={<AnimatedCounter value={momentumSummary?.totalWins ?? 0} />}
+                        icon={Trophy}
+                        accent="amber"
+                      />
+                      <StatCard
+                        label="Accuracy"
+                        value={
+                          <AnimatedCounter
+                            value={momentumSummary?.averageAccuracy ?? (analytics?.goalStats.successRate ?? todayPct)}
+                            suffix="%"
+                          />
+                        }
+                        icon={TrendingUp}
+                        accent="indigo"
+                      />
+                      <StatCard
+                        label="Current Streak"
+                        value={<AnimatedCounter value={Math.max(bestActiveStreak, momentumSummary?.currentStreak ?? 0)} suffix="d" />}
+                        icon={Flame}
                         accent="violet"
-                        className="p-4 bg-[#101528]/80"
                       />
                     </div>
+
+                    {/* Varied Asymmetric Summary Row: Recent Battles & Recommended Topics */}
+                    {momentumSummary &&
+                      (momentumSummary.recentBattles.length > 0 ||
+                        momentumSummary.recommendedTopics.length > 0) && (
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-3 border-t border-white/[0.06]">
+                          <div className="lg:col-span-7 space-y-2.5">
+                            <div className="flex items-center justify-between text-[11px] font-display uppercase tracking-[0.18em] text-[#A1A1B5]">
+                              <span>Recent Battles</span>
+                              <Link href="/studymate/challenges" className="text-[#36D9FF] hover:underline">
+                                Open Arena →
+                              </Link>
+                            </div>
+                            {momentumSummary.recentBattles.length === 0 ? (
+                              <p className="text-xs text-[#A1A1B5]">
+                                No battles yet — challenge a friend to start your record.
+                              </p>
+                            ) : (
+                              <div className="divide-y divide-white/[0.06]">
+                                {momentumSummary.recentBattles.map((b) => (
+                                  <Link
+                                    key={b.id}
+                                    href={
+                                      b.status === 'COMPLETED'
+                                        ? `/studymate/battles/${b.id}/results`
+                                        : `/studymate/battles/${b.id}`
+                                    }
+                                    className="py-2 flex items-center justify-between gap-3 text-xs hover:text-[#36D9FF] transition-colors"
+                                  >
+                                    <span className="truncate font-medium text-[#F8FAFC]">
+                                      {b.title || `${b.examName || 'Battle'}${b.subjectName ? ` · ${b.subjectName}` : ''}`}
+                                    </span>
+                                    <span className="shrink-0 font-display text-[10px] uppercase tracking-wider text-[#A1A1B5]">
+                                      {b.status === 'COMPLETED' ? 'Results →' : b.status || 'Live'}
+                                    </span>
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="lg:col-span-5 space-y-2.5 lg:border-l lg:border-white/[0.07] lg:pl-6">
+                            <p className="text-[11px] font-display uppercase tracking-[0.18em] text-[#A1A1B5]">
+                              Recommended Focus
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {momentumSummary.recommendedTopics.map((topic, i) => {
+                                const label =
+                                  typeof topic === 'string'
+                                    ? topic
+                                    : topic?.topicName || 'Core Review';
+                                return (
+                                  <Link
+                                    key={`${label}-${i}`}
+                                    href={`/studymate/ai?topic=${encodeURIComponent(label)}`}
+                                    className="px-3 py-1.5 border border-white/[0.1] bg-[#0C1024] hover:border-[#36D9FF]/45 text-[11px] text-[#F8FAFC] transition-colors"
+                                  >
+                                    {label}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      )}
                   </div>
 
                   {/* Habit Streaks grid */}
@@ -1849,7 +1949,7 @@ export default function DashboardPage() {
                           </span>
                         )}
                         {selectedDate > todayKey && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22D3EE]/12 border border-[#22D3EE]/30 text-slate-200">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#36D9FF]/12 border border-[#36D9FF]/30 text-slate-200">
                             Upcoming
                           </span>
                         )}
@@ -1879,7 +1979,7 @@ export default function DashboardPage() {
                         </div>
                         <button
                           onClick={() => setIsAddingHabit(true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
                         >
                           <Plus className="w-3.5 h-3.5" /> Create Habit
                         </button>
@@ -1973,7 +2073,7 @@ export default function DashboardPage() {
                       {!isPastSelectedDate && (
                         <button
                           onClick={() => setActiveView('calendar')}
-                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-xs text-white font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-xs text-white font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity flex items-center gap-1.5"
                         >
                           <Plus className="w-3.5 h-3.5" /> Add Task
                         </button>
@@ -2098,7 +2198,7 @@ export default function DashboardPage() {
                             </div>
                             <button
                               onClick={() => setActiveView('calendar')}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
                             >
                               <Plus className="w-3.5 h-3.5" /> Schedule Task
                             </button>
@@ -2497,7 +2597,7 @@ export default function DashboardPage() {
                                 setNewGoalDate(todayKey);
                               }
                             }}
-                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] transition-colors text-white"
+                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] transition-colors text-white"
                           />
                           <p className="text-[10px] text-muted-foreground">
                             Tasks can only be added for present or future dates.
@@ -2512,7 +2612,7 @@ export default function DashboardPage() {
                             required
                             value={newGoalTitle}
                             onChange={(e) => setNewGoalTitle(e.target.value)}
-                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] transition-colors text-white"
+                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] transition-colors text-white"
                             placeholder="e.g. Code auth forms"
                           />
                         </div>
@@ -2524,7 +2624,7 @@ export default function DashboardPage() {
                             type="text"
                             value={newGoalDescription}
                             onChange={(e) => setNewGoalDescription(e.target.value)}
-                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] transition-colors text-white"
+                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] transition-colors text-white"
                             placeholder="Optional notes"
                           />
                         </div>
@@ -2537,7 +2637,7 @@ export default function DashboardPage() {
                               type="time"
                               value={newGoalTime}
                               onChange={(e) => setNewGoalTime(e.target.value)}
-                              className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] transition-colors text-white"
+                              className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] transition-colors text-white"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2549,7 +2649,7 @@ export default function DashboardPage() {
                               min={5}
                               value={newGoalEstimated}
                               onChange={(e) => setNewGoalEstimated(Number(e.target.value))}
-                              className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] transition-colors text-white"
+                              className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] transition-colors text-white"
                             />
                           </div>
                         </div>
@@ -2560,7 +2660,7 @@ export default function DashboardPage() {
                           <select
                             value={newGoalPriority}
                             onChange={(e) => setNewGoalPriority(e.target.value as any)}
-                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] transition-colors text-white"
+                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] transition-colors text-white"
                           >
                             <option value="LOW" className="bg-background text-foreground">Low</option>
                             <option value="MEDIUM" className="bg-background text-foreground">Medium</option>
@@ -2576,7 +2676,7 @@ export default function DashboardPage() {
                             type="text"
                             value={newGoalCategory}
                             onChange={(e) => setNewGoalCategory(e.target.value)}
-                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] transition-colors text-white"
+                            className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] transition-colors text-white"
                             placeholder="Work, Health, Study"
                           />
                         </div>
@@ -2671,7 +2771,7 @@ export default function DashboardPage() {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search by username, display name, or friend code..."
-                            className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-[#8B5CF6] text-white"
+                            className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-[#9146FF] text-white"
                           />
                         </div>
                         <button
@@ -2793,7 +2893,7 @@ export default function DashboardPage() {
                                     setCommentInputs((prev) => ({ ...prev, [act.id]: e.target.value }))
                                   }
                                   placeholder="Type an encouraging note..."
-                                  className="flex-1 h-8 px-3 rounded-lg bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-[#8B5CF6] text-white"
+                                  className="flex-1 h-8 px-3 rounded-lg bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-[#9146FF] text-white"
                                 />
                                 <button
                                   onClick={() => handleAddSocialComment(act.id)}
@@ -2848,7 +2948,7 @@ export default function DashboardPage() {
                           value={searchCode}
                           onChange={(e) => setSearchCode(e.target.value)}
                           placeholder="MOMENTUM-XXXXXX"
-                          className="flex-1 h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-mono focus:outline-none focus:border-[#8B5CF6] text-white text-center"
+                          className="flex-1 h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-mono focus:outline-none focus:border-[#9146FF] text-white text-center"
                         />
                         <button
                           type="submit"
@@ -2924,26 +3024,26 @@ export default function DashboardPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.16, ease: 'easeOut' }}
-                  className="rounded-xl border border-white/[0.08] bg-[#151C32] overflow-hidden flex flex-col lg:flex-row h-[min(700px,calc(100vh-145px))] min-h-[520px]"
+                  className="rounded-xl border border-white/[0.08] bg-[#0F142B] overflow-hidden flex flex-col lg:flex-row h-[min(700px,calc(100vh-145px))] min-h-[520px]"
                 >
                   {/* Contacts Rail */}
-                  <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#101528] flex flex-col max-h-52 lg:max-h-none">
+                  <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#0C1024] flex flex-col max-h-52 lg:max-h-none">
                     <div className="p-3.5 border-b border-white/[0.06] space-y-2.5">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-semibold text-white">Chats</h3>
-                        <span className="text-[11px] font-medium text-[#94A3B8]">
+                        <span className="text-[11px] font-medium text-[#A1A1B5]">
                           {friendsList.filter((f) => f.isOnline).length} online
                         </span>
                       </div>
                       {friendsList.length > 0 && (
                         <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Search className="w-3.5 h-3.5 text-[#A1A1B5] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             type="text"
                             value={chatSearch}
                             onChange={(e) => setChatSearch(e.target.value)}
                             placeholder="Search..."
-                            className="w-full h-8 pl-8 pr-3 rounded-lg bg-[#1C2540] border border-white/[0.07] text-xs text-white placeholder-[#94A3B8]/70 focus:outline-none focus:border-[#8B5CF6] transition-colors"
+                            className="w-full h-8 pl-8 pr-3 rounded-lg bg-[#141B38] border border-white/[0.07] text-xs text-white placeholder-[#A1A1B5]/70 focus:outline-none focus:border-[#9146FF] transition-colors"
                           />
                         </div>
                       )}
@@ -2952,7 +3052,7 @@ export default function DashboardPage() {
                     <div className="flex-1 overflow-y-auto scrollbar-thin p-2 space-y-0.5">
                       {friendsList.length === 0 ? (
                         <div className="p-4 text-center space-y-2">
-                          <p className="text-xs text-[#94A3B8]">
+                          <p className="text-xs text-[#A1A1B5]">
                             Add friends to start messaging.
                           </p>
                           <button
@@ -2993,11 +3093,11 @@ export default function DashboardPage() {
                                 }`}
                               >
                                 <div className="relative shrink-0">
-                                  <div className="w-9 h-9 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center font-semibold text-xs text-[#F8FAFC]">
+                                  <div className="w-9 h-9 rounded-full bg-[#141B38] border border-white/10 flex items-center justify-center font-semibold text-xs text-[#F8FAFC]">
                                     {f.displayName.charAt(0).toUpperCase()}
                                   </div>
                                   <span
-                                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#101528] ${
+                                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0C1024] ${
                                       isOnline ? 'bg-emerald-500' : 'bg-slate-500'
                                     }`}
                                     title={statusLabel}
@@ -3007,7 +3107,7 @@ export default function DashboardPage() {
                                   <p className="text-[13px] font-medium truncate">{f.displayName}</p>
                                   <p
                                     className={`text-[11px] truncate ${
-                                      isOnline ? 'text-emerald-400' : 'text-[#94A3B8]'
+                                      isOnline ? 'text-emerald-400' : 'text-[#A1A1B5]'
                                     }`}
                                   >
                                     {statusLabel}
@@ -3021,17 +3121,17 @@ export default function DashboardPage() {
                   </aside>
 
                   {/* Conversation Area */}
-                  <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#151C32]">
+                  <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#0F142B]">
                     {/* Conversation Header */}
-                    <div className="px-4 sm:px-5 py-3 border-b border-white/[0.07] bg-[#151C32] flex items-center justify-between gap-3 shrink-0">
+                    <div className="px-4 sm:px-5 py-3 border-b border-white/[0.07] bg-[#0F142B] flex items-center justify-between gap-3 shrink-0">
                       {activeFriend ? (
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="relative shrink-0">
-                            <div className="w-9 h-9 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center font-semibold text-xs text-white">
+                            <div className="w-9 h-9 rounded-full bg-[#141B38] border border-white/10 flex items-center justify-center font-semibold text-xs text-white">
                               {activeFriend.displayName.charAt(0).toUpperCase()}
                             </div>
                             <span
-                              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#151C32] ${
+                              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0F142B] ${
                                 activeFriend.isOnline ? 'bg-emerald-500' : 'bg-slate-500'
                               }`}
                             />
@@ -3042,7 +3142,7 @@ export default function DashboardPage() {
                             </p>
                             <p
                               className={`text-[11px] ${
-                                activeFriend.isOnline ? 'text-emerald-400' : 'text-[#94A3B8]'
+                                activeFriend.isOnline ? 'text-emerald-400' : 'text-[#A1A1B5]'
                               }`}
                             >
                               {activeFriend.isOnline
@@ -3054,7 +3154,7 @@ export default function DashboardPage() {
                           </div>
                         </div>
                       ) : (
-                        <p className="text-sm text-[#94A3B8]">Select a conversation</p>
+                        <p className="text-sm text-[#A1A1B5]">Select a conversation</p>
                       )}
 
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -3107,7 +3207,7 @@ export default function DashboardPage() {
                               loadRoomMessages(activeRoom, false);
                               fetchFriendsData().catch(() => {});
                             }}
-                            className="p-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                            className="p-2 rounded-lg text-[#A1A1B5] hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
                             title="Refresh"
                             aria-label="Sync messages"
                           >
@@ -3118,19 +3218,19 @@ export default function DashboardPage() {
                     </div>
 
                     {/* Messages Stream */}
-                    <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 sm:px-6 py-4 bg-[#101528]">
+                    <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 sm:px-6 py-4 bg-[#0C1024]">
                       <div className="flex flex-col justify-end min-h-full">
                         {!activeRoom ? (
                           <div className="my-auto py-12 text-center space-y-1.5">
                             <p className="text-sm font-medium text-[#F8FAFC]">No chat selected</p>
-                            <p className="text-xs text-[#94A3B8]">
+                            <p className="text-xs text-[#A1A1B5]">
                               Pick a friend on the left to start talking.
                             </p>
                           </div>
                         ) : roomMessages.length === 0 ? (
                           <div className="my-auto py-12 text-center space-y-1">
                             <p className="text-sm font-medium text-[#F8FAFC]">Say hello</p>
-                            <p className="text-xs text-[#94A3B8]">
+                            <p className="text-xs text-[#A1A1B5]">
                               No messages with {activeFriend?.displayName || 'this friend'} yet.
                             </p>
                           </div>
@@ -3170,7 +3270,7 @@ export default function DashboardPage() {
                                 <div key={msg.id} className={sameAsPrev && !showDateDivider ? 'mt-1' : 'mt-3'}>
                                   {showDateDivider && (
                                     <div className="flex justify-center my-4">
-                                      <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] text-[11px] font-medium text-[#94A3B8]">
+                                      <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] text-[11px] font-medium text-[#A1A1B5]">
                                         {dateLabel}
                                       </span>
                                     </div>
@@ -3189,7 +3289,7 @@ export default function DashboardPage() {
                                     {!isMe && (
                                       <div className="w-7 shrink-0">
                                         {!sameAsNext && (
-                                          <div className="w-7 h-7 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center text-[10px] font-semibold text-[#F8FAFC]">
+                                          <div className="w-7 h-7 rounded-full bg-[#141B38] border border-white/10 flex items-center justify-center text-[10px] font-semibold text-[#F8FAFC]">
                                             {(activeFriend?.displayName || 'F').charAt(0).toUpperCase()}
                                           </div>
                                         )}
@@ -3203,7 +3303,7 @@ export default function DashboardPage() {
                                         onClick={() => handleDeleteChatMessage(msg.id)}
                                         title="Delete message"
                                         aria-label="Delete message"
-                                        className="p-1.5 rounded-lg text-[#94A3B8] sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer disabled:opacity-40"
+                                        className="p-1.5 rounded-lg text-[#A1A1B5] sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer disabled:opacity-40"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -3214,10 +3314,10 @@ export default function DashboardPage() {
                                         isPending ? 'opacity-70' : 'opacity-100'
                                       } ${
                                         isMe
-                                          ? `bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white rounded-2xl ${
+                                          ? `bg-gradient-to-r from-[#9146FF] to-[#397BFF] text-white rounded-2xl ${
                                               sameAsNext ? '' : 'rounded-br-sm'
                                             }`
-                                          : `bg-[#1C2540] text-[#F8FAFC] rounded-2xl ${
+                                          : `bg-[#141B38] text-[#F8FAFC] rounded-2xl ${
                                               sameAsNext ? '' : 'rounded-bl-sm'
                                             }`
                                       }`}
@@ -3225,7 +3325,7 @@ export default function DashboardPage() {
                                       <p className="break-words whitespace-pre-wrap">{msg.text}</p>
                                       <div
                                         className={`mt-0.5 flex items-center justify-end gap-1 text-[10px] ${
-                                          isMe ? 'text-violet-100/80' : 'text-[#94A3B8]'
+                                          isMe ? 'text-violet-100/80' : 'text-[#A1A1B5]'
                                         }`}
                                       >
                                         {isPending ? <span>Sending...</span> : <span>{timeLabel}</span>}
@@ -3244,7 +3344,7 @@ export default function DashboardPage() {
                     {/* Composer */}
                     <form
                       onSubmit={handleSendChatMessage}
-                      className="px-4 py-3 border-t border-white/[0.07] bg-[#151C32] flex items-center gap-2 shrink-0"
+                      className="px-4 py-3 border-t border-white/[0.07] bg-[#0F142B] flex items-center gap-2 shrink-0"
                     >
                       <input
                         type="text"
@@ -3256,12 +3356,12 @@ export default function DashboardPage() {
                             ? `Message ${activeFriend?.displayName || 'friend'}...`
                             : 'Select a friend to message...'
                         }
-                        className="flex-1 h-10 px-3.5 rounded-lg bg-[#1C2540] border border-white/[0.08] text-sm text-white placeholder-[#94A3B8]/70 focus:outline-none focus:border-[#8B5CF6] disabled:opacity-50 transition-colors"
+                        className="flex-1 h-10 px-3.5 rounded-lg bg-[#141B38] border border-white/[0.08] text-sm text-white placeholder-[#A1A1B5]/70 focus:outline-none focus:border-[#9146FF] disabled:opacity-50 transition-colors"
                       />
                       <button
                         type="submit"
                         disabled={!activeRoom || !messageText.trim()}
-                        className="h-10 px-4 rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
+                        className="h-10 px-4 rounded-lg bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
                         aria-label="Send message"
                       >
                         <Send className="w-3.5 h-3.5" />
@@ -3457,7 +3557,7 @@ export default function DashboardPage() {
                         disabled={isSendingAi}
                         onChange={(e) => setAiChatText(e.target.value)}
                         placeholder="Ask about your schedule, burnout risk, or habit streaks..."
-                        className="flex-1 h-10 px-4 rounded-xl bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-[#8B5CF6] text-white disabled:opacity-50"
+                        className="flex-1 h-10 px-4 rounded-xl bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-[#9146FF] text-white disabled:opacity-50"
                       />
                       <button
                         type="submit"
@@ -3481,7 +3581,7 @@ export default function DashboardPage() {
                       <button
                         onClick={handleOptimizeSchedule}
                         disabled={isOptimizing}
-                        className="w-full h-10 bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity shadow-md disabled:opacity-50"
+                        className="w-full h-10 bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity shadow-md disabled:opacity-50"
                       >
                         {isOptimizing ? (
                           <>
@@ -3524,7 +3624,7 @@ export default function DashboardPage() {
                     type="text"
                     value={editingGoal.title}
                     onChange={(e) => setEditingGoal({ ...editingGoal, title: e.target.value })}
-                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                     placeholder="Task title"
                   />
                 </div>
@@ -3536,7 +3636,7 @@ export default function DashboardPage() {
                     type="text"
                     value={editingGoal.description || ''}
                     onChange={(e) => setEditingGoal({ ...editingGoal, description: e.target.value })}
-                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                     placeholder="Brief description"
                   />
                 </div>
@@ -3565,7 +3665,7 @@ export default function DashboardPage() {
                         );
                         setEditingGoal({ ...editingGoal, startAt: nextDt.toISOString() });
                       }}
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                     />
                   </div>
                   <div className="space-y-1">
@@ -3577,13 +3677,13 @@ export default function DashboardPage() {
                       onChange={(e) =>
                         setEditingGoal({ ...editingGoal, status: e.target.value as any })
                       }
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                     >
-                      <option value="TODO" className="bg-[#101528]">TODO</option>
-                      <option value="IN_PROGRESS" className="bg-[#101528]">IN_PROGRESS</option>
-                      <option value="COMPLETED" className="bg-[#101528]">COMPLETED</option>
-                      <option value="MISSED" className="bg-[#101528]">MISSED</option>
-                      <option value="ARCHIVED" className="bg-[#101528]">ARCHIVED</option>
+                      <option value="TODO" className="bg-[#0C1024]">TODO</option>
+                      <option value="IN_PROGRESS" className="bg-[#0C1024]">IN_PROGRESS</option>
+                      <option value="COMPLETED" className="bg-[#0C1024]">COMPLETED</option>
+                      <option value="MISSED" className="bg-[#0C1024]">MISSED</option>
+                      <option value="ARCHIVED" className="bg-[#0C1024]">ARCHIVED</option>
                     </select>
                   </div>
                 </div>
@@ -3597,12 +3697,12 @@ export default function DashboardPage() {
                       onChange={(e) =>
                         setEditingGoal({ ...editingGoal, priority: e.target.value as any })
                       }
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                     >
-                      <option value="LOW" className="bg-[#101528]">LOW</option>
-                      <option value="MEDIUM" className="bg-[#101528]">MEDIUM</option>
-                      <option value="HIGH" className="bg-[#101528]">HIGH</option>
-                      <option value="URGENT" className="bg-[#101528]">URGENT</option>
+                      <option value="LOW" className="bg-[#0C1024]">LOW</option>
+                      <option value="MEDIUM" className="bg-[#0C1024]">MEDIUM</option>
+                      <option value="HIGH" className="bg-[#0C1024]">HIGH</option>
+                      <option value="URGENT" className="bg-[#0C1024]">URGENT</option>
                     </select>
                   </div>
                   <div className="space-y-1">
@@ -3615,7 +3715,7 @@ export default function DashboardPage() {
                       onChange={(e) =>
                         setEditingGoal({ ...editingGoal, estimatedTime: Number(e.target.value) })
                       }
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                     />
                   </div>
                 </div>
@@ -3659,7 +3759,7 @@ export default function DashboardPage() {
                   type="text"
                   value={newHabitName}
                   onChange={(e) => setNewHabitName(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                  className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                   placeholder="e.g. Drink 3L Water"
                 />
               </div>
@@ -3706,7 +3806,7 @@ export default function DashboardPage() {
                     type="text"
                     value={editingHabit.name}
                     onChange={(e) => setEditingHabit({ ...editingHabit, name: e.target.value })}
-                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                    className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4 pt-1 text-xs text-muted-foreground">
@@ -3850,7 +3950,7 @@ export default function DashboardPage() {
                       type="text"
                       value={profileDisplayName}
                       onChange={(e) => setProfileDisplayName(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                       placeholder="e.g. Saurabh Chakarvarti"
                     />
                   </div>
@@ -3863,7 +3963,7 @@ export default function DashboardPage() {
                       type="text"
                       value={profileName}
                       onChange={(e) => setProfileName(e.target.value.toLowerCase().replace(/\s+/g, ''))}
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                       placeholder="e.g. saurabh_c"
                     />
                   </div>
@@ -3877,7 +3977,7 @@ export default function DashboardPage() {
                       maxLength={160}
                       value={profileBio}
                       onChange={(e) => setProfileBio(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                       placeholder="Short status or focus bio"
                     />
                   </div>
@@ -3912,7 +4012,7 @@ export default function DashboardPage() {
                       type="password"
                       value={oldPassword}
                       onChange={(e) => setOldPassword(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                       placeholder="••••••••"
                     />
                   </div>
@@ -3924,7 +4024,7 @@ export default function DashboardPage() {
                       type="password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                       placeholder="Minimum 8 characters"
                     />
                   </div>
@@ -3936,7 +4036,7 @@ export default function DashboardPage() {
                       type="password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#8B5CF6] text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#9146FF] text-white"
                       placeholder="••••••••"
                     />
                   </div>

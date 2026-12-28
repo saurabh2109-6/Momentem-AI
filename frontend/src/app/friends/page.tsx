@@ -199,7 +199,7 @@ export default function FriendsPage() {
           <button
             type="submit"
             disabled={searching}
-            className="px-5 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+            className="px-5 h-10 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold flex items-center justify-center gap-1.5"
           >
             <Search className="w-3.5 h-3.5" />
             {searching ? 'Searching...' : 'Search Users'}
@@ -302,7 +302,7 @@ export default function FriendsPage() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-[#6366F1] flex items-center justify-center font-bold text-white shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-[#397BFF] flex items-center justify-center font-bold text-white shrink-0">
                     {f.displayName.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -386,7 +386,7 @@ export default function FriendsPage() {
 
               <Link
                 href={`/studymate/challenges?friendId=${encodeURIComponent(f.userId)}`}
-                className="w-full h-9 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95"
+                className="w-full h-9 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95"
               >
                 <Swords className="w-3.5 h-3.5" />
                 Challenge {f.displayName} to 1v1 Battle

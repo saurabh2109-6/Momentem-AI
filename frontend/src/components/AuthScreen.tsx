@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mail,
@@ -8,7 +9,6 @@ import {
   User,
   Calendar,
   ArrowRight,
-  Sparkles,
   ShieldCheck,
   Loader2,
   ArrowLeft,
@@ -17,20 +17,28 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Swords,
-  Flame,
-  Trophy,
-  Zap,
-  GraduationCap,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '@/utils/api';
+import { MomentumLogo } from '@/components/MomentumLogo';
 import {
   AuroraBackground,
   AnimatedProgressBar,
-  SpotlightCard,
+  MA_EASE,
 } from '@/components/ui/MotionPrimitives';
+
+const MomentumScene = dynamic(
+  () => import('@/components/three/MomentumScene').then((m) => m.MomentumScene),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full min-h-[280px] flex items-center justify-center">
+        <MomentumLogo size="xl" animated />
+      </div>
+    ),
+  },
+);
 
 export type AuthMode =
   | 'login'
@@ -477,9 +485,9 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           otpCode: !isOtpVerified ? otpCode : undefined,
         });
         saveSessionData(res.data.accessToken, res.data.user, res.data.refreshToken);
-        setSuccess('Registration complete! Taking you to StudyMate & Dashboard...');
+        setSuccess('Registration complete! Taking you to Momentum...');
         setTimeout(() => {
-          router.replace('/studymate');
+          router.replace('/dashboard');
         }, 700);
       } catch (err: unknown) {
         const msg = extractApiError(err, 'Registration failed. Please check your details.');
@@ -628,242 +636,113 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       : 'fuchsia';
 
   return (
-    <div className="relative isolate min-h-screen flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-6 overflow-x-hidden bg-[#080B18]">
+    <div className="relative isolate min-h-screen flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-6 overflow-x-hidden bg-[#070916]">
       <AuroraBackground variant="auth" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-aurora-grid opacity-45 mask-radial-fade z-0"
-      />
 
-      {/* Top Navigation Bar */}
+      {/* Top Navigation Bar — Logo Mark ONLY in top-left corner */}
       <motion.div
-        initial={{ opacity: 0, y: -12 }}
+        initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-20 max-w-6xl w-full mx-auto flex items-center justify-between gap-4 mb-6"
+        transition={{ duration: 0.4, ease: MA_EASE }}
+        className="relative z-20 max-w-7xl w-full mx-auto flex items-center justify-between gap-4 mb-4"
       >
-        <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6] via-[#6366F1] to-[#22D3EE] font-heading font-black text-white shadow-[0_6px_20px_rgba(139,92,246,0.38)] group-hover:scale-105 transition-transform">
-            S
-          </span>
-          <div className="leading-tight">
-            <span className="block font-heading text-sm font-extrabold tracking-tight text-[#F8FAFC]">
-              StudyMate AI
-            </span>
-            <span className="block text-[10px] text-[#94A3B8]">
-              Momentum Planner &amp; Quiz Arena
-            </span>
-          </div>
+        <Link href="/" aria-label="Momentum home" className="inline-flex items-center">
+          <MomentumLogo size="md" showWordmark={false} animated />
         </Link>
 
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.08] transition-all group"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            Home
-          </Link>
-        </div>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-white/[0.12] bg-[#0C1024] text-xs font-medium text-[#A1A1B5] hover:text-[#F8FAFC] hover:border-[#36D9FF]/45 transition-colors group"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+          Home
+        </Link>
       </motion.div>
 
-      {/* Main Split Showcase + Auth Container */}
-      <div className="relative z-10 max-w-6xl w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center my-auto py-4">
-        {/* Left Animated Product & Gaming Showcase (Desktop) */}
+      {/* Split 3D Momentum Experience + Clean Architectural Auth Surface */}
+      <div className="relative z-10 max-w-7xl w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center my-auto py-4">
+        {/* Left: Genuine 3D Momentum Emblem & Tagline */}
         <motion.div
-          initial={{ opacity: 0, x: -20 }}
+          initial={{ opacity: 0, x: -16 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="hidden lg:flex lg:col-span-6 flex-col space-y-6 pr-2"
+          transition={{ duration: 0.5, ease: MA_EASE }}
+          className="hidden lg:flex lg:col-span-6 flex-col justify-between min-h-[540px] pr-4"
         >
-          <div className="inline-flex w-fit items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#8B5CF6]/12 border border-[#8B5CF6]/25 text-xs font-semibold text-[#C4B5FD] backdrop-blur-md">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-            </span>
-            <span>AI Quizzes · Live 1v1 Battles · XP System</span>
+          <div className="flex-1 min-h-[380px] w-full relative">
+            <MomentumScene variant="auth" />
           </div>
 
-          <h1 className="text-4xl xl:text-5xl font-extrabold tracking-tight leading-[1.08] text-white">
-            Plan your day.
-            <br />
-            <span className="gradient-text-kinetic">Dominate every exam.</span>
-          </h1>
-
-          <p className="text-sm xl:text-base text-slate-400 leading-relaxed max-w-lg">
-            One unified workspace combining daily progress bars, streak gamification,
-            AI-generated quizzes, real-time Socket.IO battles, and end-to-end encrypted friend chat.
-          </p>
-
-          {/* Animated Floating Gaming & XP Showcase Cards */}
-          <div className="relative space-y-3.5 pt-2">
-            {/* Live XP Level Progress Card */}
-            <SpotlightCard
-              className="p-4 animate-float"
-              spotlightColor="rgba(139, 92, 246, 0.22)"
-            >
-              <div className="flex items-center justify-between gap-3 mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6]/25 to-[#6366F1]/25 border border-[#8B5CF6]/40 flex items-center justify-center text-slate-200">
-                    <Zap className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                      Level 12 · Arena Scholar
-                      <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[9px] font-bold">
-                        TOP 5%
-                      </span>
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      Earn XP from daily goals, Solo quizzes &amp; battle victories
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 text-xs font-bold text-orange-300 bg-orange-500/10 border border-orange-400/25 px-2.5 py-1 rounded-full shrink-0">
-                  <Flame className="w-3.5 h-3.5" /> 14d
-                </div>
-              </div>
-              <AnimatedProgressBar
-                value={82}
-                max={100}
-                tone="primary"
-                label="Season XP Progress"
-                sublabel="2,420 / 2,500 XP"
-                delay={0.25}
-              />
-            </SpotlightCard>
-
-            {/* Live 1v1 Battle Arena Card */}
-            <SpotlightCard
-              className="p-4 ml-6 animate-float-delayed"
-              spotlightColor="rgba(34, 211, 238, 0.2)"
-            >
-              <div className="flex items-center justify-between text-xs mb-2.5">
-                <span className="inline-flex items-center gap-1.5 font-bold text-slate-200">
-                  <Swords className="w-3.5 h-3.5" /> Live 1v1 Quiz Battle
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
-                  ● Synced Clock
-                </span>
-              </div>
-              <div className="grid grid-cols-3 items-center gap-2 text-center">
-                <div className="p-2 rounded-xl bg-white/[0.04] border border-white/10">
-                  <p className="text-[10px] text-slate-400">You</p>
-                  <p className="text-sm font-extrabold font-mono text-[#C4B5FD]">145 pts</p>
-                </div>
-                <span className="text-[11px] font-black tracking-widest text-fuchsia-300">
-                  VS
-                </span>
-                <div className="p-2 rounded-xl bg-white/[0.04] border border-white/10">
-                  <p className="text-[10px] text-slate-400">Rival</p>
-                  <p className="text-sm font-extrabold font-mono text-slate-200">120 pts</p>
-                </div>
-              </div>
-              <div className="mt-3">
-                <AnimatedProgressBar
-                  value={68}
-                  max={100}
-                  tone="cyan"
-                  heightClass="h-1.5"
-                  label="Question 7 / 10"
-                  sublabel="12s left"
-                  delay={0.45}
-                />
-              </div>
-            </SpotlightCard>
-          </div>
-
-          {/* Mini Feature Badges */}
-          <div className="flex flex-wrap gap-2 pt-1">
-            {[
-              { icon: GraduationCap, text: '10+ Exam Presets' },
-              { icon: Trophy, text: 'Global Leaderboards' },
-              { icon: ShieldCheck, text: 'OTP + JWT Secured' },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <span
-                  key={item.text}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] font-medium text-slate-300"
-                >
-                  <Icon className="w-3.5 h-3.5 text-primary" />
-                  {item.text}
-                </span>
-              );
-            })}
+          <div className="space-y-3 border-t border-white/[0.08] pt-6">
+            <p className="font-display text-[11px] uppercase tracking-[0.26em] text-[#36D9FF]">
+              Momentum
+            </p>
+            <h1 className="font-heading text-3xl xl:text-4xl font-bold tracking-tight leading-tight text-[#F8FAFC]">
+              Learn together. Challenge your limits.
+            </h1>
+            <p className="text-sm text-[#A1A1B5] max-w-md leading-relaxed">
+              Plan daily focus, compete in synchronized 1v1 quizzes, track real growth, and keep
+              every study session under one roof.
+            </p>
           </div>
         </motion.div>
 
-        {/* Right Glassmorphic Animated Auth Card */}
+        {/* Right: Minimalist Form Panel */}
         <motion.div
-          initial={{ opacity: 0, y: 14, scale: 0.99 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, ease: MA_EASE }}
           className={`w-full mx-auto lg:col-span-6 transition-all duration-300 ${
             mode === 'register' ? 'max-w-xl' : 'max-w-md lg:ml-auto lg:mr-0'
           }`}
         >
-          {/* Mobile Back Link */}
-          <Link
-            href="/"
-            className="sm:hidden inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-white transition-colors mb-4 group"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            Back to home
-          </Link>
+          <div className="border border-white/[0.1] bg-[#0C1024]/92 p-6 sm:p-8 shadow-[0_24px_64px_rgba(3,5,14,0.65)] relative overflow-hidden">
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#36D9FF] via-[#397BFF] to-[#9146FF]" />
 
-          <div className="glass-surface-elevated p-6 sm:p-8 rounded-3xl relative overflow-hidden">
-            {/* Clean Midnight Aurora Top Accent Line (zero-blur) */}
-            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#8B5CF6] to-[#22D3EE]" />
-
-            {/* Mode Tabs (Sign In / Register) with Framer Motion sliding pill */}
-            <div className="relative grid grid-cols-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10 mb-6">
+            {/* Mode Switcher */}
+            <div className="relative grid grid-cols-2 border-b border-white/[0.08] mb-7">
               {(
                 [
                   { id: 'login', label: 'Sign In', active: mode !== 'register' },
-                  { id: 'register', label: 'Register', active: mode === 'register' },
+                  { id: 'register', label: 'Create Account', active: mode === 'register' },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => handleModeChange(tab.id)}
-                  className={`relative py-2.5 rounded-xl text-xs font-bold transition-colors z-10 ${
-                    tab.active ? 'text-white' : 'text-slate-400 hover:text-white'
+                  className={`relative pb-3 text-xs font-display font-bold uppercase tracking-[0.16em] transition-colors cursor-pointer ${
+                    tab.active ? 'text-[#F8FAFC]' : 'text-[#A1A1B5] hover:text-[#F8FAFC]'
                   }`}
                 >
+                  {tab.label}
                   {tab.active && (
                     <motion.span
-                      layoutId="auth-mode-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5]  -z-10"
+                      layoutId="auth-mode-underline"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-x-0 -bottom-px h-[2px] bg-[#36D9FF]"
                     />
                   )}
-                  {tab.label}
                 </button>
               ))}
             </div>
 
-          {/* Icon Header */}
-          <div className="text-center space-y-1.5 mb-6">
-            <div className="inline-flex w-11 h-11 rounded-2xl bg-gradient-to-br from-[#8B5CF6] via-[#6366F1] to-[#22D3EE] items-center justify-center font-heading font-extrabold text-lg text-white shadow-[0_6px_20px_rgba(139,92,246,0.35)] mb-1">
-              S
-            </div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-white">
-              {mode === 'login' && 'Welcome Back'}
-              {mode === 'register' && 'Create Your Account'}
+          {/* Heading */}
+          <div className="space-y-1.5 mb-6">
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-[#F8FAFC]">
+              {mode === 'login' && 'Welcome back'}
+              {mode === 'register' && 'Create your account'}
               {mode === 'otp-request' && 'OTP Sign In'}
               {mode === 'otp-verify' && 'Verify OTP Code'}
-              {mode === 'forgot' && 'Forgot Password'}
-              {mode === 'reset' && 'Reset Password'}
+              {mode === 'forgot' && 'Forgot password'}
+              {mode === 'reset' && 'Reset password'}
             </h2>
-            <p className="text-xs text-muted-foreground px-4">
-              {mode === 'login' && 'Log in to access Momentum Planner & StudyMate AI'}
-              {mode === 'register' && 'Complete your profile details and verify your email via OTP'}
-              {mode === 'otp-request' && 'Enter your registered email address for instant OTP sign in'}
+            <p className="text-xs text-[#A1A1B5]">
+              {mode === 'login' && 'Sign in to continue to your Momentum workspace.'}
+              {mode === 'register' && 'Complete your profile details and verify your email via OTP.'}
+              {mode === 'otp-request' && 'Enter your registered email address for instant OTP sign in.'}
               {mode === 'otp-verify' && `Enter the 6-digit verification code sent to ${email}`}
-              {mode === 'forgot' && 'Enter your registered email to receive a password reset OTP'}
-              {mode === 'reset' && `Enter the 6-digit reset code sent to ${email} and choose a new password`}
+              {mode === 'forgot' && 'Enter your registered email to receive a password reset code.'}
+              {mode === 'reset' && `Enter the 6-digit reset code sent to ${email} and choose a new password.`}
             </p>
           </div>
 
@@ -911,7 +790,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         maxLength={50}
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Saurabh"
                       />
                     </div>
@@ -930,7 +809,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         maxLength={50}
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Chakarvarti"
                       />
                     </div>
@@ -951,7 +830,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         max={120}
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="e.g. 22"
                       />
                     </div>
@@ -982,7 +861,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                           disabled={isOtpVerified}
                           value={email}
                           onChange={(e) => handleEmailInputChange(e.target.value)}
-                          className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20 disabled:opacity-70"
+                          className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20 disabled:opacity-70"
                           placeholder="you@gmail.com"
                         />
                       </div>
@@ -1077,7 +956,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                               }}
                               onChange={(e) => handleOtpInputChange(e.target.value, index)}
                               onKeyDown={(e) => handleOtpKeyDown(e, index)}
-                              className="w-full h-10 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-center text-white focus:outline-none focus:border-[#8B5CF6] transition-colors font-mono focus:ring-2 focus:ring-primary/20 disabled:opacity-40"
+                              className="w-full h-10 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-center text-white focus:outline-none focus:border-[#9146FF] transition-colors font-mono focus:ring-2 focus:ring-primary/20 disabled:opacity-40"
                               placeholder="•"
                             />
                           ))}
@@ -1125,7 +1004,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
+                    className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
                     placeholder={mode === 'login' ? 'email@example.com or username' : 'you@gmail.com'}
                   />
                 </div>
@@ -1151,7 +1030,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       }}
                       onChange={(e) => handleOtpInputChange(e.target.value, index)}
                       onKeyDown={(e) => handleOtpKeyDown(e, index)}
-                      className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-lg font-bold text-center text-white focus:outline-none focus:border-[#8B5CF6] transition-colors font-mono"
+                      className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-lg font-bold text-center text-white focus:outline-none focus:border-[#9146FF] transition-colors font-mono"
                     />
                   ))}
                 </div>
@@ -1188,7 +1067,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       minLength={8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-10 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
+                      className="w-full h-10 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
                       placeholder="Minimum 8 characters"
                     />
                     <button
@@ -1228,7 +1107,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         minLength={8}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Re-enter your password"
                       />
                     </div>
@@ -1294,7 +1173,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.985 }}
               disabled={isLoading || ((mode === 'otp-verify' || mode === 'reset') && otpCode.length !== 6)}
-              className="btn-shimmer w-full h-11 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-sm font-bold flex items-center justify-center gap-1.5 transition-shadow hover:shadow-[0_0_24px_rgba(139,92,246,0.4)] disabled:opacity-50 disabled:cursor-not-allowed mt-4 cursor-pointer"
+              className="btn-shimmer w-full h-11 rounded-full bg-[#F8FAFC] hover:bg-[#36D9FF] text-[#070916] text-sm font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-4 cursor-pointer"
             >
               {isLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1313,14 +1192,14 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           </form>
 
           {/* Interactive Mode Switching Footer */}
-          <div className="mt-6 pt-5 border-t border-white/5 text-center text-xs text-muted-foreground space-y-2.5">
+          <div className="mt-6 pt-5 border-t border-white/[0.08] text-center text-xs text-[#A1A1B5] space-y-2.5">
             {mode === 'login' && (
               <p>
-                New to Momentum &amp; StudyMate AI?{' '}
+                New to Momentum?{' '}
                 <button
                   type="button"
                   onClick={() => handleModeChange('register')}
-                  className="text-primary hover:underline font-bold"
+                  className="text-[#36D9FF] hover:underline font-bold cursor-pointer"
                 >
                   Create an account
                 </button>
@@ -1380,23 +1259,19 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           </div>
         </div>
 
-        {/* Security Footer Badges */}
-        <div className="flex justify-center items-center gap-6 mt-6 text-[10px] text-slate-400">
+        {/* Minimal Security Notice */}
+        <div className="flex justify-center items-center gap-6 mt-5 text-[11px] text-[#A1A1B5]">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>End-to-End Encrypted</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
-            <span>Momentum AI Study Engine</span>
+            <ShieldCheck className="w-3.5 h-3.5 text-[#36D9FF]" />
+            <span>Authenticated Sessions · Email OTP Verified</span>
           </div>
         </div>
         </motion.div>
       </div>
 
       {/* Subtle Footer */}
-      <div className="relative z-10 max-w-6xl w-full mx-auto pt-4 text-center text-[11px] text-[#94A3B8]">
-        Momentum — Daily Planner, AI Study &amp; Quiz Arena
+      <div className="relative z-10 max-w-7xl w-full mx-auto pt-4 text-center text-[11px] text-[#A1A1B5]/70">
+        Momentum — Learn together. Challenge your limits.
       </div>
     </div>
   );
