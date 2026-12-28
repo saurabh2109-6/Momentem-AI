@@ -1,23 +1,32 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Sora, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { RealtimeChallengeBanner } from "@/components/RealtimeChallengeBanner";
 import { ChatCallOverlay } from "@/components/ChatCallOverlay";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const sora = Sora({
+  variable: "--font-sora",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Momentum | Daily Planner, AI Study & Quiz Arena",
-  description: "Plan your day, study with structured AI notes & quizzes, compete in real-time 1v1 battles, and chat securely inside one unified platform.",
+  title: "Momentum · StudyMate AI — Smart Planner & Competitive Study Arena",
+  description:
+    "Plan your day, practice with AI-generated exam questions in English & Hindi, compete in real-time 1v1 quiz battles, and chat with friends in one unified platform.",
 };
 
 export default function RootLayout({
@@ -28,11 +37,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
-      style={{ colorScheme: 'dark' }}
+      className={`${sora.variable} ${inter.variable} ${spaceGrotesk.variable} dark h-full antialiased`}
+      style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-background text-foreground flex flex-col font-sans">
+      <body className="min-h-full bg-[#080B18] text-[#F8FAFC] flex flex-col font-sans overflow-x-clip">
         <LanguageProvider>
           {children}
           <RealtimeChallengeBanner />

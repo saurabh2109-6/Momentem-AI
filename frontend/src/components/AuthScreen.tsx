@@ -120,7 +120,7 @@ function validateEmailClient(rawEmail: string): { valid: boolean; message?: stri
 function extractApiError(err: unknown, fallback: string): string {
   const e = err as { response?: { data?: { message?: string | string[] }; status?: number } } | null;
   if (!e?.response) {
-    return 'Backend server is offline. Please make sure the server is running on port 3001.';
+    return 'Unable to reach the server right now. Please check your connection and try again.';
   }
   const msg = e.response.data?.message;
   if (Array.isArray(msg)) {
@@ -628,11 +628,11 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       : 'fuchsia';
 
   return (
-    <div className="relative isolate min-h-screen flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-6 overflow-x-hidden bg-[#0c0c0e]">
+    <div className="relative isolate min-h-screen flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-6 overflow-x-hidden bg-[#080B18]">
       <AuroraBackground variant="auth" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-dot-matrix opacity-25 mask-radial-fade z-0"
+        className="pointer-events-none absolute inset-0 bg-aurora-grid opacity-45 mask-radial-fade z-0"
       />
 
       {/* Top Navigation Bar */}
@@ -643,15 +643,15 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
         className="relative z-20 max-w-6xl w-full mx-auto flex items-center justify-between gap-4 mb-6"
       >
         <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-sky-400 font-black text-white  animate-pulse-glow group-hover:scale-105 transition-transform">
-            M
+          <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6] via-[#6366F1] to-[#22D3EE] font-heading font-black text-white shadow-[0_6px_20px_rgba(139,92,246,0.38)] group-hover:scale-105 transition-transform">
+            S
           </span>
           <div className="leading-tight">
-            <span className="block text-sm font-extrabold tracking-tight text-white">
-              MOMENTUM
+            <span className="block font-heading text-sm font-extrabold tracking-tight text-[#F8FAFC]">
+              StudyMate AI
             </span>
-            <span className="block text-[10px] text-slate-400">
-              Planner &amp; AI Study
+            <span className="block text-[10px] text-[#94A3B8]">
+              Momentum Planner &amp; Quiz Arena
             </span>
           </div>
         </Link>
@@ -676,7 +676,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           className="hidden lg:flex lg:col-span-6 flex-col space-y-6 pr-2"
         >
-          <div className="inline-flex w-fit items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25 text-xs font-semibold text-blue-200 backdrop-blur-md">
+          <div className="inline-flex w-fit items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#8B5CF6]/12 border border-[#8B5CF6]/25 text-xs font-semibold text-[#C4B5FD] backdrop-blur-md">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
@@ -699,12 +699,12 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           <div className="relative space-y-3.5 pt-2">
             {/* Live XP Level Progress Card */}
             <SpotlightCard
-              className="p-4 animate-float-slow"
-              spotlightColor="rgba(168, 85, 247, 0.25)"
+              className="p-4 animate-float"
+              spotlightColor="rgba(139, 92, 246, 0.22)"
             >
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500/30 to-indigo-500/30 border border-purple-400/40 flex items-center justify-center text-zinc-300">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6]/25 to-[#6366F1]/25 border border-[#8B5CF6]/40 flex items-center justify-center text-slate-200">
                     <Zap className="w-4 h-4" />
                   </div>
                   <div>
@@ -736,10 +736,10 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
             {/* Live 1v1 Battle Arena Card */}
             <SpotlightCard
               className="p-4 ml-6 animate-float-delayed"
-              spotlightColor="rgba(56, 189, 248, 0.24)"
+              spotlightColor="rgba(34, 211, 238, 0.2)"
             >
               <div className="flex items-center justify-between text-xs mb-2.5">
-                <span className="inline-flex items-center gap-1.5 font-bold text-zinc-300">
+                <span className="inline-flex items-center gap-1.5 font-bold text-slate-200">
                   <Swords className="w-3.5 h-3.5" /> Live 1v1 Quiz Battle
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
@@ -749,14 +749,14 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               <div className="grid grid-cols-3 items-center gap-2 text-center">
                 <div className="p-2 rounded-xl bg-white/[0.04] border border-white/10">
                   <p className="text-[10px] text-slate-400">You</p>
-                  <p className="text-sm font-extrabold font-mono text-blue-400">145 pts</p>
+                  <p className="text-sm font-extrabold font-mono text-[#C4B5FD]">145 pts</p>
                 </div>
                 <span className="text-[11px] font-black tracking-widest text-fuchsia-300">
                   VS
                 </span>
                 <div className="p-2 rounded-xl bg-white/[0.04] border border-white/10">
                   <p className="text-[10px] text-slate-400">Rival</p>
-                  <p className="text-sm font-extrabold font-mono text-zinc-300">120 pts</p>
+                  <p className="text-sm font-extrabold font-mono text-slate-200">120 pts</p>
                 </div>
               </div>
               <div className="mt-3">
@@ -813,10 +813,8 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           </Link>
 
           <div className="glass-surface-elevated p-6 sm:p-8 rounded-3xl relative overflow-hidden">
-            {/* Animated Top Beam Highlight */}
-            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-indigo-400 via-purple-400 to-transparent animate-gradient-x" />
-            <div className="absolute -top-12 -right-12 w-36 h-36 bg-primary/20 rounded-full blur-[50px] pointer-events-none" />
-            <div className="absolute -bottom-12 -left-12 w-36 h-36 bg-sky-500/15 rounded-full blur-[50px] pointer-events-none" />
+            {/* Clean Midnight Aurora Top Accent Line (zero-blur) */}
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#8B5CF6] to-[#22D3EE]" />
 
             {/* Mode Tabs (Sign In / Register) with Framer Motion sliding pill */}
             <div className="relative grid grid-cols-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10 mb-6">
@@ -838,7 +836,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     <motion.span
                       layoutId="auth-mode-pill"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8]  -z-10"
+                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5]  -z-10"
                     />
                   )}
                   {tab.label}
@@ -848,8 +846,8 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
 
           {/* Icon Header */}
           <div className="text-center space-y-1.5 mb-6">
-            <div className="inline-flex w-11 h-11 rounded-2xl bg-zinc-800 border border-white/10 items-center justify-center font-bold text-lg text-white shadow-lg shadow-primary/20 mb-1">
-              M
+            <div className="inline-flex w-11 h-11 rounded-2xl bg-gradient-to-br from-[#8B5CF6] via-[#6366F1] to-[#22D3EE] items-center justify-center font-heading font-extrabold text-lg text-white shadow-[0_6px_20px_rgba(139,92,246,0.35)] mb-1">
+              S
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight text-white">
               {mode === 'login' && 'Welcome Back'}
@@ -913,7 +911,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         maxLength={50}
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Saurabh"
                       />
                     </div>
@@ -932,7 +930,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         maxLength={50}
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Chakarvarti"
                       />
                     </div>
@@ -953,7 +951,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         max={120}
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="e.g. 22"
                       />
                     </div>
@@ -984,7 +982,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                           disabled={isOtpVerified}
                           value={email}
                           onChange={(e) => handleEmailInputChange(e.target.value)}
-                          className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary/20 disabled:opacity-70"
+                          className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20 disabled:opacity-70"
                           placeholder="you@gmail.com"
                         />
                       </div>
@@ -1079,7 +1077,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                               }}
                               onChange={(e) => handleOtpInputChange(e.target.value, index)}
                               onKeyDown={(e) => handleOtpKeyDown(e, index)}
-                              className="w-full h-10 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-center text-white focus:outline-none focus:border-primary transition-colors font-mono focus:ring-2 focus:ring-primary/20 disabled:opacity-40"
+                              className="w-full h-10 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-center text-white focus:outline-none focus:border-[#8B5CF6] transition-colors font-mono focus:ring-2 focus:ring-primary/20 disabled:opacity-40"
                               placeholder="•"
                             />
                           ))}
@@ -1127,7 +1125,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary/20"
+                    className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
                     placeholder={mode === 'login' ? 'email@example.com or username' : 'you@gmail.com'}
                   />
                 </div>
@@ -1153,7 +1151,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       }}
                       onChange={(e) => handleOtpInputChange(e.target.value, index)}
                       onKeyDown={(e) => handleOtpKeyDown(e, index)}
-                      className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-lg font-bold text-center text-white focus:outline-none focus:border-primary transition-colors font-mono"
+                      className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-lg font-bold text-center text-white focus:outline-none focus:border-[#8B5CF6] transition-colors font-mono"
                     />
                   ))}
                 </div>
@@ -1190,7 +1188,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       minLength={8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-10 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary/20"
+                      className="w-full h-10 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
                       placeholder="Minimum 8 characters"
                     />
                     <button
@@ -1230,7 +1228,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         minLength={8}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#8B5CF6] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Re-enter your password"
                       />
                     </div>
@@ -1296,7 +1294,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.985 }}
               disabled={isLoading || ((mode === 'otp-verify' || mode === 'reset') && otpCode.length !== 6)}
-              className="btn-shimmer w-full h-11 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] animate-gradient-x text-white text-sm font-bold flex items-center justify-center gap-1.5 transition-shadow hover:shadow-[0_0_28px_rgba(124,92,255,0.45)] disabled:opacity-50 disabled:cursor-not-allowed  mt-4 cursor-pointer"
+              className="btn-shimmer w-full h-11 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-sm font-bold flex items-center justify-center gap-1.5 transition-shadow hover:shadow-[0_0_24px_rgba(139,92,246,0.4)] disabled:opacity-50 disabled:cursor-not-allowed mt-4 cursor-pointer"
             >
               {isLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1397,7 +1395,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       </div>
 
       {/* Subtle Footer */}
-      <div className="relative z-10 max-w-6xl w-full mx-auto pt-4 text-center text-[11px] text-slate-500">
+      <div className="relative z-10 max-w-6xl w-full mx-auto pt-4 text-center text-[11px] text-[#94A3B8]">
         Momentum — Daily Planner, AI Study &amp; Quiz Arena
       </div>
     </div>

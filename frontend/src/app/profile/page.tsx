@@ -113,7 +113,7 @@ export default function ProfilePage() {
         {/* Summary & Stats Card */}
         <div className="space-y-5">
           <div className="glass-panel rounded-2xl p-6 border border-white/10 text-center space-y-3">
-            <div className="w-20 h-20 rounded-2xl bg-[#2563eb] mx-auto flex items-center justify-center text-2xl font-extrabold text-white">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] mx-auto flex items-center justify-center text-2xl font-extrabold text-white">
               {profile.displayName.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -137,7 +137,7 @@ export default function ProfilePage() {
 
           <div className="glass-panel rounded-2xl p-5 border border-white/10 grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
-              <p className="text-slate-400 flex items-center gap-1"><Zap className="w-3.5 h-3.5 text-purple-400" /> Level &amp; XP</p>
+              <p className="text-slate-400 flex items-center gap-1"><Zap className="w-3.5 h-3.5 text-[#C4B5FD]" /> Level &amp; XP</p>
               <p className="text-base font-extrabold text-white mt-1">Lv.{s.level} &middot; {s.xp}</p>
             </div>
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
@@ -174,7 +174,7 @@ export default function ProfilePage() {
           </h2>
 
           {message && (
-            <div className="p-3 rounded-xl bg-primary/15 border border-primary/30 text-xs text-blue-200">
+            <div className="p-3 rounded-xl bg-primary/15 border border-primary/30 text-xs text-[#C4B5FD]">
               {message}
             </div>
           )}
@@ -261,7 +261,7 @@ export default function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Profile Changes

@@ -13,7 +13,12 @@ import {
 } from 'framer-motion';
 
 /* -------------------------------------------------------------------------- */
-/*  AuroraBackground: Clean neutral obsidian canvas (no neon orbs/grids)      */
+/*  Midnight Aurora easing curve (single shared motion language app-wide)     */
+/* -------------------------------------------------------------------------- */
+export const MA_EASE = [0.22, 1, 0.36, 1] as const;
+
+/* -------------------------------------------------------------------------- */
+/*  AuroraBackground: Refined, zero-blur radial Midnight Aurora wash          */
 /* -------------------------------------------------------------------------- */
 
 interface AuroraBackgroundProps {
@@ -22,18 +27,45 @@ interface AuroraBackgroundProps {
 }
 
 export function AuroraBackground({ variant = 'app', className = '' }: AuroraBackgroundProps) {
+  const isHero = variant === 'hero';
+  const isAuth = variant === 'auth';
+
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none select-none ${
+      className={`pointer-events-none select-none overflow-hidden ${
         variant === 'app' ? 'fixed inset-0 z-0' : 'absolute inset-0 z-0'
-      } bg-[#0c0c0e] ${className}`}
-    />
+      } bg-[#080B18] ${className}`}
+    >
+      {/* Tasteful static radial gradients (zero blur filter = smooth 60-120fps) */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: isHero
+            ? 'radial-gradient(ellipse 70% 50% at 22% 0%, rgba(139,92,246,0.22) 0%, rgba(99,102,241,0.08) 45%, transparent 72%), radial-gradient(ellipse 55% 45% at 88% 12%, rgba(34,211,238,0.14) 0%, transparent 65%), radial-gradient(ellipse 60% 45% at 50% 100%, rgba(99,102,241,0.12) 0%, transparent 70%)'
+            : isAuth
+            ? 'radial-gradient(ellipse 65% 55% at 15% 8%, rgba(139,92,246,0.2) 0%, transparent 65%), radial-gradient(ellipse 55% 50% at 90% 92%, rgba(34,211,238,0.12) 0%, transparent 65%)'
+            : 'radial-gradient(ellipse 60% 42% at 50% -10%, rgba(99,102,241,0.13) 0%, transparent 68%), radial-gradient(ellipse 40% 35% at 95% 95%, rgba(34,211,238,0.07) 0%, transparent 70%)',
+        }}
+      />
+
+      {/* Subtle architectural grid on hero & auth only */}
+      {(isHero || isAuth) && (
+        <div
+          className={`absolute inset-0 bg-aurora-grid mask-radial-fade ${
+            isHero ? 'opacity-65' : 'opacity-45'
+          }`}
+        />
+      )}
+
+      {/* Fine top specular horizon hairline */}
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#8B5CF6]/45 to-transparent" />
+    </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/*  SpotlightCard: Clean flat matte surface (crisp hairline border)           */
+/*  SpotlightCard / GlassCard: Midnight Aurora #151C32 elevated surface       */
 /* -------------------------------------------------------------------------- */
 
 interface SpotlightCardProps extends Omit<HTMLMotionProps<'div'>, 'children'> {
@@ -56,39 +88,41 @@ export function SpotlightCard({
   return (
     <motion.div
       {...props}
-      whileHover={hoverLift && !prefersReducedMotion ? { y: -1 } : undefined}
-      transition={{ duration: 0.16, ease: 'easeOut' }}
-      className={`relative rounded-xl border border-white/[0.08] bg-[#141417] transition-colors hover:border-white/[0.14] ${className}`}
+      whileHover={hoverLift && !prefersReducedMotion ? { y: -2 } : undefined}
+      transition={{ duration: 0.2, ease: MA_EASE }}
+      className={`group relative rounded-2xl border border-white/[0.08] bg-[#151C32] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_10px_28px_rgba(4,6,16,0.38)] transition-colors hover:border-[#8B5CF6]/35 ${className}`}
     >
       {children}
     </motion.div>
   );
 }
 
+export const GlassCard = SpotlightCard;
+
 /* -------------------------------------------------------------------------- */
-/*  AnimatedProgressBar: Crisp restrained solid progress bar                  */
+/*  AnimatedProgressBar: Crisp Midnight Aurora gradient progress meter        */
 /* -------------------------------------------------------------------------- */
 
 const PROGRESS_TONES = {
   primary: {
-    bar: 'bg-[#2563eb]',
-    text: 'text-blue-400',
+    bar: 'bg-gradient-to-r from-[#8B5CF6] to-[#6366F1]',
+    text: 'text-[#C4B5FD]',
   },
   emerald: {
-    bar: 'bg-emerald-500',
-    text: 'text-emerald-400',
+    bar: 'bg-gradient-to-r from-[#22C55E] to-[#22D3EE]',
+    text: 'text-[#22C55E]',
   },
   amber: {
-    bar: 'bg-amber-500',
-    text: 'text-amber-400',
+    bar: 'bg-gradient-to-r from-[#F59E0B] to-amber-300',
+    text: 'text-[#F59E0B]',
   },
   fuchsia: {
-    bar: 'bg-zinc-200',
-    text: 'text-zinc-300',
+    bar: 'bg-gradient-to-r from-[#8B5CF6] via-[#6366F1] to-[#22D3EE]',
+    text: 'text-[#22D3EE]',
   },
   cyan: {
-    bar: 'bg-sky-500',
-    text: 'text-sky-400',
+    bar: 'bg-gradient-to-r from-[#6366F1] to-[#22D3EE]',
+    text: 'text-[#22D3EE]',
   },
 } as const;
 
@@ -108,11 +142,11 @@ export function AnimatedProgressBar({
   value,
   max = 100,
   tone = 'primary',
-  heightClass = 'h-1.5',
+  heightClass = 'h-2',
   label,
   sublabel,
   showPercent = false,
-  delay = 0.04,
+  delay = 0.05,
   className = '',
 }: AnimatedProgressBarProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -124,8 +158,8 @@ export function AnimatedProgressBar({
     <div className={`w-full ${className}`}>
       {(label || sublabel || showPercent) && (
         <div className="flex items-center justify-between gap-2 mb-1.5 text-[11px]">
-          <span className="font-medium text-zinc-400 truncate">{label}</span>
-          <span className={`font-mono font-medium shrink-0 ${palette.text}`}>
+          <span className="font-medium text-[#94A3B8] truncate">{label}</span>
+          <span className={`font-display font-semibold shrink-0 tabular-nums ${palette.text}`}>
             {sublabel ?? (showPercent ? `${Math.round(pct)}%` : '')}
           </span>
         </div>
@@ -135,15 +169,13 @@ export function AnimatedProgressBar({
         aria-valuenow={Math.round(pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className={`relative w-full ${heightClass} rounded-full bg-white/[0.07] overflow-hidden`}
+        className={`relative w-full ${heightClass} rounded-full bg-[#080B18]/70 border border-white/[0.06] overflow-hidden`}
       >
         <motion.div
           initial={prefersReducedMotion ? { width: `${pct}%` } : { width: 0 }}
           animate={{ width: `${pct}%` }}
           transition={
-            prefersReducedMotion
-              ? { duration: 0 }
-              : { duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }
+            prefersReducedMotion ? { duration: 0 } : { duration: 0.65, delay, ease: MA_EASE }
           }
           className={`h-full rounded-full ${palette.bar}`}
         />
@@ -153,7 +185,7 @@ export function AnimatedProgressBar({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  AnimatedCounter: Smooth subtle count-up metric                            */
+/*  AnimatedCounter: Crisp Space Grotesk tabular count-up metric              */
 /* -------------------------------------------------------------------------- */
 
 interface AnimatedCounterProps {
@@ -166,7 +198,7 @@ interface AnimatedCounterProps {
 
 export function AnimatedCounter({
   value,
-  durationMs = 550,
+  durationMs = 650,
   suffix = '',
   prefix = '',
   className = '',
@@ -202,7 +234,7 @@ export function AnimatedCounter({
   }, [value, durationMs, prefersReducedMotion]);
 
   return (
-    <span className={className}>
+    <span className={`font-display tabular-nums ${className}`}>
       {prefix}
       {display.toLocaleString()}
       {suffix}
@@ -211,7 +243,7 @@ export function AnimatedCounter({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  RevealSection / Stagger / PageTransition                                  */
+/*  RevealSection / SectionReveal / Stagger / PageTransition                  */
 /* -------------------------------------------------------------------------- */
 
 interface RevealSectionProps extends HTMLMotionProps<'div'> {
@@ -228,10 +260,10 @@ export function RevealSection({ children, delay = 0, className = '', ...props }:
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.1 }}
-      transition={{ duration: 0.3, delay, ease: [0.22, 1, 0.36, 1] }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.36, delay, ease: MA_EASE }}
       className={className}
       {...props}
     >
@@ -240,11 +272,13 @@ export function RevealSection({ children, delay = 0, className = '', ...props }:
   );
 }
 
+export const SectionReveal = RevealSection;
+
 export function StaggerContainer({
   children,
   className = '',
-  delayChildren = 0.02,
-  staggerChildren = 0.04,
+  delayChildren = 0.03,
+  staggerChildren = 0.05,
 }: {
   children: ReactNode;
   className?: string;
@@ -285,11 +319,11 @@ export function StaggerItem({
         prefersReducedMotion
           ? { hidden: { opacity: 1 }, visible: { opacity: 1 } }
           : {
-              hidden: { opacity: 0, y: 10 },
+              hidden: { opacity: 0, y: 12 },
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+                transition: { duration: 0.3, ease: MA_EASE },
               },
             }
       }
@@ -312,9 +346,9 @@ export function PageTransition({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 4 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18, ease: 'easeOut' }}
+      transition={{ duration: 0.22, ease: MA_EASE }}
       className={className}
     >
       {children}

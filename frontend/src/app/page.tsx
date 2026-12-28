@@ -1,640 +1,678 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Calendar,
-  MessageSquare,
-  TrendingUp,
-  Sparkles,
-  Users,
-  Clock,
-  ArrowRight,
-  Lock,
-  Activity,
-  Swords,
-  GraduationCap,
-  Trophy,
-  Flame,
-  Zap,
-  Globe,
-} from 'lucide-react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  AuroraBackground,
+  ArrowRight,
+  Award,
+  BarChart3,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Flame,
+  GraduationCap,
+  Menu,
+  MessageSquare,
+  Shield,
+  Sparkles,
+  Swords,
+  Target,
+  Trophy,
+  Users,
+  X,
+  Zap,
+} from 'lucide-react';
+import {
   AnimatedCounter,
   AnimatedProgressBar,
-  RevealSection,
-  SpotlightCard,
+  AuroraBackground,
+  GlassCard,
+  MA_EASE,
+  SectionReveal,
 } from '@/components/ui/MotionPrimitives';
 
-type PreviewTab = 'planner' | 'studymate' | 'battle' | 'chat' | 'analytics' | 'ai';
+const NAV_LINKS = [
+  { label: 'Home', href: '#home' },
+  { label: 'Features', href: '#features' },
+  { label: 'How It Works', href: '#how-it-works' },
+  { label: 'Leaderboard', href: '/leaderboard' },
+  { label: 'About', href: '#why' },
+];
+
+const FEATURES = [
+  {
+    icon: Sparkles,
+    title: 'AI-Powered Questions',
+    desc: 'Generate fresh, exam-relevant MCQs, numericals, and conceptual problems in English or Hindi tailored to your exact syllabus.',
+    accent: 'text-[#C4B5FD] bg-[#8B5CF6]/15 border-[#8B5CF6]/30',
+  },
+  {
+    icon: Swords,
+    title: 'Real-Time Quiz Battles',
+    desc: 'Face off 1v1 on identical questions with synchronized server clocks, live progress tracking, and instant speed bonuses.',
+    accent: 'text-[#22D3EE] bg-[#22D3EE]/12 border-[#22D3EE]/30',
+  },
+  {
+    icon: Users,
+    title: 'Challenge Your Friends',
+    desc: 'Send instant battle invitations, see who is online right now, chat directly, and connect over voice or video calls.',
+    accent: 'text-[#C4B5FD] bg-[#6366F1]/15 border-[#6366F1]/30',
+  },
+  {
+    icon: Target,
+    title: 'Three Difficulty Levels',
+    desc: 'Choose Easy, Medium, or Hard — or enable Progressive Mode to automatically adapt difficulty as your accuracy climbs.',
+    accent: 'text-[#22C55E] bg-[#22C55E]/12 border-[#22C55E]/30',
+  },
+  {
+    icon: BarChart3,
+    title: 'Performance Analytics',
+    desc: 'Track accuracy trends, daily focus completion, habit streaks, weak topics, and burnout signals in one clean overview.',
+    accent: 'text-[#F59E0B] bg-[#F59E0B]/12 border-[#F59E0B]/30',
+  },
+  {
+    icon: Trophy,
+    title: 'Global Leaderboards',
+    desc: 'Earn XP on every question, unlock achievement badges, and climb Global, Friends, Weekly, and Monthly rankings.',
+    accent: 'text-[#22D3EE] bg-[#6366F1]/15 border-[#22D3EE]/25',
+  },
+];
+
+const STEPS = [
+  {
+    step: '01',
+    title: 'Select your exam',
+    desc: 'Enter any course or exam — UPSC, GATE, JEE, NEET, SSC, Banking, or university semesters.',
+    icon: GraduationCap,
+  },
+  {
+    step: '02',
+    title: 'Choose your topic',
+    desc: 'Pick subjects, specific topics, difficulty tier, question count, and English or Hindi.',
+    icon: BookOpen,
+  },
+  {
+    step: '03',
+    title: 'Challenge your friend',
+    desc: 'Invite a friend from your searchable popup list and launch a synchronized battle room.',
+    icon: Swords,
+  },
+  {
+    step: '04',
+    title: 'Compete and improve',
+    desc: 'Review detailed explanations, earn XP, keep your streak alive, and climb the board.',
+    icon: Trophy,
+  },
+];
+
+const PREVIEW_LEADERS = [
+  { rank: 1, name: 'Aarav Mehta', xp: 4820, acc: 94 },
+  { rank: 2, name: 'Ananya Verma', xp: 4410, acc: 91 },
+  { rank: 3, name: 'Rohan Kulkarni', xp: 4195, acc: 89 },
+];
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<PreviewTab>('studymate');
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
-    Promise.resolve().then(() => {
-      setIsLoggedIn(Boolean(localStorage.getItem('momentum_token')));
-    });
+    setIsLoggedIn(Boolean(localStorage.getItem('momentum_token')));
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const tabs: ReadonlyArray<{ id: PreviewTab; label: string; icon: typeof Calendar }> = [
-    { id: 'planner', label: 'Dynamic Planner', icon: Calendar },
-    { id: 'studymate', label: 'StudyMate Quizzes', icon: GraduationCap },
-    { id: 'battle', label: '1v1 Live Battles', icon: Swords },
-    { id: 'chat', label: 'E2EE Chat', icon: MessageSquare },
-    { id: 'analytics', label: 'Analytics', icon: TrendingUp },
-    { id: 'ai', label: 'AI Engine', icon: Sparkles },
-  ];
-
-  const mockData: Record<
-    PreviewTab,
-    { title: string; description: string; visual: React.ReactNode }
-  > = {
-    planner: {
-      title: 'Your Day, Optimized.',
-      description:
-        'Schedule auto-arranged based on priorities and energy levels. Integrate habits, daily objectives, and past review analytics seamlessly.',
-      visual: (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <div className="flex items-center gap-3">
-              <div className="w-1.5 h-8 rounded-full bg-indigo-400" />
-              <div>
-                <p className="text-sm font-semibold text-white">Polity Deep Revision</p>
-                <p className="text-xs text-slate-400">09:00 AM - 10:30 AM</p>
-              </div>
-            </div>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 font-bold">
-              High
-            </span>
-          </div>
-          <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <div className="flex items-center gap-3">
-              <div className="w-1.5 h-8 rounded-full bg-emerald-400" />
-              <div>
-                <p className="text-sm font-semibold text-white">Cardio &amp; Mindfulness</p>
-                <p className="text-xs text-slate-400">11:00 AM - 12:00 PM</p>
-              </div>
-            </div>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-              Done
-            </span>
-          </div>
-          <AnimatedProgressBar
-            value={72}
-            max={100}
-            tone="emerald"
-            label="Daily Completion"
-            sublabel="5 / 7 tasks"
-            delay={0.05}
-          />
-        </div>
-      ),
-    },
-    studymate: {
-      title: 'AI Exam Prep Engine.',
-      description:
-        'Pick UPSC CSE, GATE CSE, JEE, NEET, SSC, Banking, or University Semesters and practice structured original AI questions in English & Hindi.',
-      visual: (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
-            <div>
-              <p className="text-xs text-blue-400 font-bold">GATE CSE · Algorithms</p>
-              <p className="text-sm font-semibold text-white mt-0.5">
-                Dynamic Programming &amp; Shortest Paths
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-[11px] font-bold">
-              HARD · +30 XP
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 font-medium">
-              ✓ MCQ &amp; Numericals
-            </div>
-            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-zinc-300 font-medium">
-              ✓ English ⇄ Hindi Questions
-            </div>
-          </div>
-          <AnimatedProgressBar
-            value={86}
-            max={100}
-            tone="primary"
-            label="Quiz Mastery XP"
-            sublabel="Lv.12 · 2,420 XP"
-            delay={0.05}
-          />
-        </div>
-      ),
-    },
-    battle: {
-      title: 'Real-Time 1v1 Quiz Battles.',
-      description:
-        'Challenge accepted friends over Socket.IO with identical AI questions, synchronized timers, and live speed-bonus leaderboards.',
-      visual: (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
-            <div>
-              <p className="text-[11px] text-slate-400">Player A</p>
-              <p className="text-sm font-bold text-white">@saurabh · 145 pts</p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/30 text-fuchsia-300 text-xs font-black">
-              VS
-            </span>
-            <div className="text-right">
-              <p className="text-[11px] text-slate-400">Player B</p>
-              <p className="text-sm font-bold text-emerald-300">@aarav · Ready</p>
-            </div>
-          </div>
-          <AnimatedProgressBar
-            value={60}
-            max={100}
-            tone="fuchsia"
-            label="Question 6 / 10 · Server Clock Synced"
-            sublabel="12s left"
-            delay={0.05}
-          />
-        </div>
-      ),
-    },
-    chat: {
-      title: 'Absolute Privacy.',
-      description:
-        'Secure communication using the Double Ratchet Protocol. End-to-end encrypted messaging, voice notes, and media sharing.',
-      visual: (
-        <div className="space-y-3">
-          <div className="flex justify-start">
-            <div className="max-w-[82%] p-3 rounded-2xl rounded-tl-sm bg-white/[0.05] border border-white/10 text-xs text-slate-200">
-              <p className="text-[11px] text-blue-400 font-bold mb-1">Sarah Jenkins</p>
-              <p>Did you check today&apos;s Polity revision sprint? Ready for a 1v1?</p>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <div className="max-w-[82%] p-3 rounded-2xl rounded-tr-sm bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs">
-              <p>Just locked it in. Send the battle invite!</p>
-              <span className="text-[10px] text-white/75 block mt-1 text-right">
-                E2EE Secured
-              </span>
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    analytics: {
-      title: 'Track, Predict, Succeed.',
-      description:
-        'Visual progress bars, consistency scores, streak counters, and burnout detection built from your real activity.',
-      visual: (
-        <div className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-center">
-              <p className="text-2xl font-extrabold text-blue-400">94%</p>
-              <p className="text-[11px] text-slate-400">Consistency Score</p>
-            </div>
-            <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-center">
-              <p className="text-2xl font-extrabold text-emerald-300">12 Days</p>
-              <p className="text-[11px] text-slate-400">Longest Streak</p>
-            </div>
-          </div>
-          <AnimatedProgressBar
-            value={25}
-            max={100}
-            tone="emerald"
-            label="Burnout Risk Index"
-            sublabel="Low · Optimal"
-            delay={0.05}
-          />
-        </div>
-      ),
-    },
-    ai: {
-      title: 'AI-Powered Productivity.',
-      description:
-        'Goal recommendations, schedule optimization, topic explanations, and tailored revision plans powered directly by Momentum AI.',
-      visual: (
-        <div className="space-y-3">
-          <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/25 flex gap-3 items-start">
-            <Sparkles className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs font-bold text-white">AI Optimization Suggestion</p>
-              <p className="text-xs text-slate-300 mt-1">
-                Scheduling &quot;Algorithms &amp; DP&quot; at 09:30 AM boosts your accuracy by an
-                estimated 18%.
-              </p>
-            </div>
-          </div>
-          <AnimatedProgressBar
-            value={91}
-            max={100}
-            tone="cyan"
-            label="Predicted Readiness"
-            sublabel="91% Ready"
-            delay={0.05}
-          />
-        </div>
-      ),
-    },
-  };
-
-  const features = [
-    {
-      title: 'Intuitive Planning Engine',
-      desc: 'Organize tasks with Daily, Weekly, and Past-Day read-only review timelines, priorities, and animated progress bars.',
-      icon: Calendar,
-      tone: 'text-blue-400 bg-blue-500/12 border-blue-500/25',
-      spotlight: 'rgba(99, 102, 241, 0.22)',
-      href: '/dashboard',
-      cta: 'Open Planner',
-      span: 'lg:col-span-2',
-    },
-    {
-      title: '1v1 Multiplayer Battles',
-      desc: 'Compete live over Socket.IO with identical AI questions, synchronized server clocks, and speed bonuses.',
-      icon: Swords,
-      tone: 'text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-400/25',
-      spotlight: 'rgba(217, 70, 239, 0.22)',
-      href: '/studymate/challenges',
-      cta: 'Challenge Friends',
-      span: 'lg:col-span-1',
-    },
-    {
-      title: 'AI Exam Question Engine',
-      desc: 'Prepare for UPSC, GATE, JEE, NEET, SSC, Banking, and University exams with validated AI questions in English & Hindi.',
-      icon: GraduationCap,
-      tone: 'text-zinc-300 bg-sky-500/15 border-sky-400/25',
-      spotlight: 'rgba(56, 189, 248, 0.22)',
-      href: '/studymate/solo',
-      cta: 'Start Solo Quiz',
-      span: 'lg:col-span-1',
-    },
-    {
-      title: 'XP, Streaks & Leaderboards',
-      desc: 'Earn XP, climb Global/Friends/Weekly/Monthly rankings, maintain study streaks, and unlock achievement badges.',
-      icon: Trophy,
-      tone: 'text-amber-300 bg-amber-500/15 border-amber-400/25',
-      spotlight: 'rgba(245, 158, 11, 0.22)',
-      href: '/leaderboard',
-      cta: 'View Standings',
-      span: 'lg:col-span-2',
-    },
-    {
-      title: 'End-to-End Encrypted Chat',
-      desc: 'Chat securely with friends using the Double Ratchet Protocol with locally encrypted messages and media.',
-      icon: Lock,
-      tone: 'text-zinc-300 bg-white/[0.06] border-white/[0.1]',
-      spotlight: 'rgba(168, 85, 247, 0.22)',
-      href: '/friends',
-      cta: 'Open Network',
-      span: 'lg:col-span-1',
-    },
-    {
-      title: 'AI Study Tutor',
-      desc: 'Simplify difficult concepts, create revision notes, analyze mistakes, and build exam plans on demand.',
-      icon: Sparkles,
-      tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/25',
-      spotlight: 'rgba(16, 185, 129, 0.22)',
-      href: '/studymate/ai',
-      cta: 'Study with AI',
-      span: 'lg:col-span-1',
-    },
-    {
-      title: 'Consistency Analytics',
-      desc: 'Monitor streaks, productivity percentages, completion trends, and burnout risk indicators in real time.',
-      icon: Activity,
-      tone: 'text-pink-300 bg-pink-500/15 border-pink-400/25',
-      spotlight: 'rgba(236, 72, 153, 0.2)',
-      href: '/dashboard',
-      cta: 'View Analytics',
-      span: 'lg:col-span-1',
-    },
-  ];
-
   return (
-    <div className="relative isolate flex flex-col flex-1 overflow-x-hidden bg-[#0c0c0e]">
+    <div id="home" className="relative isolate min-h-screen flex flex-col bg-[#080B18] text-[#F8FAFC] overflow-x-clip">
       <AuroraBackground variant="hero" />
 
-      {/* Navigation Header */}
-      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#040714]/94">
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center font-black text-white  animate-pulse-glow group-hover:scale-105 transition-transform">
-              M
+      {/* Floating Sticky Navbar */}
+      <header
+        className={`sticky top-0 z-50 transition-all duration-300 ${
+          scrolled
+            ? 'bg-[#080B18]/90 backdrop-blur-md border-b border-white/[0.08] shadow-[0_8px_28px_rgba(4,6,16,0.45)]'
+            : 'bg-transparent border-b border-transparent'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 h-[72px] flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] flex items-center justify-center font-heading font-extrabold text-sm text-white shadow-[0_6px_18px_rgba(139,92,246,0.35)] group-hover:scale-105 transition-transform">
+              S
             </div>
-            <span className="font-extrabold text-lg sm:text-xl tracking-tight text-white">
-              MOMENTUM
-            </span>
+            <div className="leading-none">
+              <span className="font-heading font-bold text-base tracking-tight text-[#F8FAFC] block">
+                StudyMate AI
+              </span>
+              <span className="text-[10px] font-medium text-[#94A3B8]">
+                by Momentum
+              </span>
+            </div>
           </Link>
 
-          <div className="flex items-center gap-2.5 sm:gap-3.5">
+          <nav className="hidden md:flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#101528]/70 px-2 py-1.5">
+            {NAV_LINKS.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="hidden md:flex items-center gap-2.5 shrink-0">
             {isLoggedIn ? (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/studymate"
-                  className="btn-shimmer px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-xs sm:text-sm  flex items-center gap-1.5"
-                >
-                  <GraduationCap className="w-4 h-4" />
-                  StudyMate AI
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className="px-4 py-2 rounded-xl bg-white text-slate-950 font-semibold text-xs sm:text-sm hover:bg-white/90 transition-colors flex items-center gap-1.5"
-                >
-                  Planner
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+              <Link
+                href="/dashboard"
+                className="btn-shimmer inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold"
+              >
+                Open Workspace <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             ) : (
               <>
                 <Link
-                  href="/auth"
-                  className="text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition-colors px-2"
+                  href="/login"
+                  className="px-3.5 h-10 inline-flex items-center text-xs font-semibold text-[#CBD5E1] hover:text-white transition-colors"
                 >
-                  Sign In
+                  Login
                 </Link>
                 <Link
-                  href="/auth?mode=register"
-                  className="btn-shimmer px-4 py-2 rounded-xl bg-white text-slate-950 font-bold text-xs sm:text-sm hover:bg-slate-100 transition-all shadow-lg hover:shadow-white/10"
+                  href="/signup"
+                  className="btn-shimmer inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold"
                 >
-                  Get Started
+                  Get Started <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="md:hidden p-2 rounded-xl border border-white/[0.1] bg-[#151C32] text-[#F8FAFC] cursor-pointer"
+            aria-label="Open menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
         </div>
       </header>
 
+      {/* Mobile Nav Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 md:hidden flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/75"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.24, ease: MA_EASE }}
+              className="relative ml-auto w-72 max-w-[85vw] h-full bg-[#101528] border-l border-white/[0.08] p-5 flex flex-col gap-6 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-heading font-bold text-base text-white">StudyMate AI</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <nav className="flex flex-col gap-1">
+                {NAV_LINKS.map((item) => (
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+              <div className="mt-auto space-y-2.5">
+                {isLoggedIn ? (
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full h-11 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-sm font-semibold flex items-center justify-center gap-2"
+                  >
+                    Open Workspace <ArrowRight className="w-4 h-4" />
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full h-11 rounded-xl border border-white/[0.12] bg-[#151C32] text-white text-sm font-semibold flex items-center justify-center"
+                    >
+                      Login
+                    </Link>
+                    <Link
+                      href="/signup"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full h-11 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-sm font-semibold flex items-center justify-center gap-2"
+                    >
+                      Get Started <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Hero Section */}
-      <section className="relative z-10 pt-16 sm:pt-24 pb-16 px-5 sm:px-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-10">
+      <section className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 pt-12 sm:pt-20 pb-16 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-6 text-center lg:text-left space-y-6"
+          transition={{ duration: 0.45, ease: MA_EASE }}
+          className="lg:col-span-6 space-y-6 text-center lg:text-left"
         >
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.05] border border-white/10 text-xs text-slate-200 backdrop-blur-md shadow-inner">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-400" />
-            </span>
-            <span>Momentum — Planner, AI Study &amp; Live Battles</span>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 text-xs font-medium text-[#C4B5FD]">
+            <Zap className="w-3.5 h-3.5 text-[#22D3EE]" />
+            <span>AI Exam Prep · 1v1 Battles · Daily Planner</span>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.07] text-white">
-            Plan your day.
-            <br />
-            <span className="gradient-text-kinetic">Master your exams.</span>
+          <h1 className="font-heading text-4xl sm:text-5xl xl:text-[3.5rem] font-extrabold tracking-tight leading-[1.08] text-[#F8FAFC]">
+            Study Smarter.{' '}
+            <span className="gradient-text-kinetic">Compete Harder.</span>{' '}
+            Achieve More.
           </h1>
 
-          <p className="text-base sm:text-lg text-slate-400 leading-relaxed max-w-xl mx-auto lg:mx-0">
-            Combine adaptive daily planning, progress tracking, and encrypted chat with
-            AI-powered quizzes, XP gaming progression, leaderboards, and live 1v1 friend
-            battles.
+          <p className="text-base sm:text-lg text-[#94A3B8] leading-relaxed max-w-xl mx-auto lg:mx-0">
+            Turn your preparation into an exciting competition. Challenge your friends,
+            practice with AI-powered questions, and become better every day.
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-3.5 justify-center lg:justify-start pt-2">
+          <div className="flex flex-col sm:flex-row gap-3.5 justify-center lg:justify-start pt-1">
             <Link
-              href={isLoggedIn ? '/studymate' : '/auth?mode=register'}
-              className="btn-shimmer whitespace-nowrap px-7 py-3.5 rounded-2xl bg-[#2563eb] hover:bg-[#1d4ed8] animate-gradient-x text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_36px_rgba(99,102,241,0.38)] hover:scale-[1.02] transition-transform group"
+              href={isLoggedIn ? '/dashboard' : '/signup'}
+              className="btn-shimmer inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white font-semibold text-sm sm:text-base shadow-[0_10px_30px_rgba(139,92,246,0.32)]"
             >
-              {isLoggedIn ? 'Launch StudyMate AI' : 'Start Studying Free'}
-              <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
-            </Link>
-            <Link
-              href={isLoggedIn ? '/dashboard' : '#features'}
-              className="whitespace-nowrap px-7 py-3.5 rounded-2xl bg-white/[0.05] border border-white/15 text-white font-semibold text-sm sm:text-base hover:bg-white/[0.1] hover:border-white/25 transition-all flex items-center justify-center gap-2 backdrop-blur-md"
-            >
-              {isLoggedIn ? 'Open Daily Planner' : 'Explore Features'}
-            </Link>
-          </div>
-        </motion.div>
-
-        {/* Interactive Animated Showcase Window */}
-        <motion.div
-          initial={{ opacity: 0, y: 24, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-6 w-full max-w-xl mx-auto lg:max-w-none relative"
-        >
-          {/* Floating Glow Badges */}
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-surface-elevated text-[11px] font-bold text-orange-300 absolute -top-4 -right-3 z-20 animate-float">
-            <Flame className="w-3.5 h-3.5" /> 14-Day Streak
-          </div>
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-surface-elevated text-[11px] font-bold text-zinc-300 absolute -bottom-4 -left-3 z-20 animate-float-delayed">
-            <Zap className="w-3.5 h-3.5" /> +30 XP Earned
-          </div>
-
-          <div className="glass-surface-elevated p-5 sm:p-6 rounded-3xl relative overflow-hidden">
-            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-indigo-400 via-purple-400 to-transparent animate-gradient-x" />
-
-            {/* Window chrome */}
-            <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-5">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-rose-500/80" />
-                <div className="w-3 h-3 rounded-full bg-amber-400/80" />
-                <div className="w-3 h-3 rounded-full bg-emerald-400/80" />
-              </div>
-              <span className="text-[11px] text-slate-400 font-mono">arena.momentum.app</span>
-            </div>
-
-            {/* Sliding layoutId Tab Pills */}
-            <div className="flex gap-1.5 border-b border-white/[0.08] pb-3.5 mb-5 overflow-x-auto no-scrollbar">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors z-10 cursor-pointer ${
-                      isActive ? 'text-white' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="hero-preview-tab"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] shadow-md shadow-indigo-500/30 -z-10"
-                      />
-                    )}
-                    <Icon className="w-3.5 h-3.5" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Animated Preview Body */}
-            <div className="min-h-[210px] flex flex-col justify-between">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeTab}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                  className="space-y-4"
-                >
-                  <div>
-                    <h3 className="text-lg font-bold text-white">{mockData[activeTab].title}</h3>
-                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                      {mockData[activeTab].description}
-                    </p>
-                  </div>
-                  <div className="bg-black/30 rounded-2xl p-4 border border-white/[0.08]">
-                    {mockData[activeTab].visual}
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </div>
-        </motion.div>
-      </section>
-
-      {/* Animated Stats Strip */}
-      <RevealSection className="relative z-10 px-5 sm:px-6 max-w-7xl mx-auto w-full pb-12">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          {[
-            { label: 'Pre-Seeded Exams', value: 10, suffix: '+', icon: GraduationCap, tone: 'text-blue-400' },
-            { label: 'Question Languages', value: 2, suffix: ' EN/HI', icon: Globe, tone: 'text-zinc-300' },
-            { label: 'Max Battle Players', value: 2, suffix: ' Live', icon: Swords, tone: 'text-fuchsia-300' },
-            { label: 'XP Per Hard Answer', value: 30, suffix: ' pts', icon: Zap, tone: 'text-amber-300' },
-          ].map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <SpotlightCard key={stat.label} className="p-4 sm:p-5 text-center">
-                <Icon className={`w-5 h-5 mx-auto mb-2 ${stat.tone}`} />
-                <p className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
-                  <AnimatedCounter value={stat.value} suffix={stat.suffix} />
-                </p>
-                <p className="text-[11px] sm:text-xs text-slate-400 mt-1">{stat.label}</p>
-              </SpotlightCard>
-            );
-          })}
-        </div>
-      </RevealSection>
-
-      {/* Bento Features Grid */}
-      <section id="features" className="relative z-10 py-16 px-5 sm:px-6 max-w-7xl mx-auto w-full space-y-12">
-        <RevealSection className="text-center space-y-3">
-          <span className="inline-block px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/25 text-xs font-bold text-blue-400">
-            Unified Ecosystem
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
-            Designed for <span className="gradient-text-kinetic">Peak Performance</span>
-          </h2>
-          <p className="text-slate-400 max-w-2xl mx-auto text-sm sm:text-base">
-            Daily planning, gamified XP systems, AI-generated exams, and real-time multiplayer
-            battles — built into one cohesive animated workspace.
-          </p>
-        </RevealSection>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {features.map((feat, idx) => {
-            const Icon = feat.icon;
-            return (
-              <RevealSection key={feat.title} delay={idx * 0.05} className={feat.span}>
-                <SpotlightCard
-                  spotlightColor={feat.spotlight}
-                  className="p-6 h-full flex flex-col justify-between"
-                >
-                  <div className="space-y-4">
-                    <div
-                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center group-hover:scale-110 transition-transform duration-300 ${feat.tone}`}
-                    >
-                      <Icon className="w-6 h-6" />
-                    </div>
-                    <h3 className="text-xl font-bold text-white">{feat.title}</h3>
-                    <p className="text-sm text-slate-400 leading-relaxed">{feat.desc}</p>
-                  </div>
-                  <Link
-                    href={isLoggedIn ? feat.href : '/auth?mode=register'}
-                    className="pt-6 inline-flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-white transition-colors group/link"
-                  >
-                    {feat.cta}
-                    <ArrowRight className="w-3.5 h-3.5 group-hover/link:translate-x-1 transition-transform" />
-                  </Link>
-                </SpotlightCard>
-              </RevealSection>
-            );
-          })}
-        </div>
-
-        {/* Extra Highlight Row */}
-        <RevealSection className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-          <SpotlightCard className="p-6 flex items-start gap-4" spotlightColor="rgba(250,204,21,0.16)">
-            <div className="w-11 h-11 rounded-2xl bg-yellow-500/15 border border-yellow-400/25 flex items-center justify-center text-yellow-300 shrink-0">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-white">Social Accountability</h3>
-              <p className="text-sm text-slate-400 mt-1">
-                Connect via Friend Codes or usernames, track online status, and compare streaks on
-                friends leaderboards.
-              </p>
-            </div>
-          </SpotlightCard>
-          <SpotlightCard className="p-6 flex items-start gap-4" spotlightColor="rgba(59,130,246,0.18)">
-            <div className="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-400/25 flex items-center justify-center text-blue-300 shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-white">Past-Day Archives &amp; Smart Reminders</h3>
-              <p className="text-sm text-slate-400 mt-1">
-                Keep completed tasks visible until midnight rollover, then review past planning
-                progress percentages anytime.
-              </p>
-            </div>
-          </SpotlightCard>
-        </RevealSection>
-      </section>
-
-      {/* Bottom CTA Banner */}
-      <RevealSection className="relative z-10 px-5 sm:px-6 max-w-7xl mx-auto w-full pb-20">
-        <div className="relative overflow-hidden rounded-3xl glass-surface-elevated p-8 sm:p-12 text-center space-y-5">
-          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-purple-400 via-sky-400 to-transparent animate-gradient-x" />
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Ready to build unstoppable momentum?
-          </h2>
-          <p className="text-sm sm:text-base text-slate-400 max-w-xl mx-auto">
-            Create your account in seconds, verify with email OTP, and unlock your daily planner
-            plus live StudyMate AI battles.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Link
-              href={isLoggedIn ? '/studymate' : '/auth?mode=register'}
-              className="btn-shimmer px-7 py-3.5 rounded-2xl bg-[#2563eb] hover:bg-[#1d4ed8] animate-gradient-x text-white font-bold text-sm  inline-flex items-center gap-2"
-            >
-              {isLoggedIn ? 'Enter Workspace' : 'Create Free Account'}
+              Start Learning Free
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
-              href="/auth"
-              className="px-7 py-3.5 rounded-2xl bg-white/[0.06] border border-white/15 text-white font-semibold text-sm hover:bg-white/[0.12] transition-colors"
+              href={isLoggedIn ? '/studymate/challenges' : '/signup'}
+              className="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl border border-white/[0.12] bg-[#151C32] hover:bg-[#1C2540] hover:border-[#22D3EE]/40 text-[#F8FAFC] font-semibold text-sm sm:text-base transition-colors"
             >
-              Sign In
+              <Swords className="w-4 h-4 text-[#22D3EE]" />
+              Challenge a Friend
             </Link>
           </div>
-        </div>
-      </RevealSection>
 
-      {/* Footer */}
-      <footer className="relative z-10 mt-auto border-t border-white/[0.08] py-10 px-6 bg-[#040714]/95">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-500 to-sky-400 flex items-center justify-center font-black text-xs text-white">
-              M
-            </div>
-            <span className="font-extrabold tracking-tight text-white text-sm">
-              MOMENTUM
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-5 pt-3 text-xs text-[#94A3B8]">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
+              English &amp; Hindi Questions
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
+              Real-Time 1v1 Sync
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
+              Unified Daily Planner
             </span>
           </div>
-          <p className="text-xs text-slate-400">
-            © {new Date().getFullYear()} Momentum. Built to production-grade standards.
+        </motion.div>
+
+        {/* Custom CSS Product Composition (No Stock Images) */}
+        <motion.div
+          initial={{ opacity: 0, y: 24, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.5, delay: 0.08, ease: MA_EASE }}
+          className="lg:col-span-6 relative max-w-xl w-full mx-auto lg:max-w-none"
+        >
+          {/* Floating Achievement Badge */}
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#F59E0B]/35 bg-[#151C32] text-xs font-semibold text-[#F59E0B] shadow-xl absolute -top-4 right-4 z-20 animate-float">
+            <Flame className="w-3.5 h-3.5" /> 14-Day Streak
+          </div>
+
+          {/* Floating Timer Chip */}
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#22D3EE]/35 bg-[#151C32] text-xs font-display font-bold text-[#22D3EE] shadow-xl absolute -bottom-4 left-4 z-20 animate-float-delayed">
+            <Clock className="w-3.5 h-3.5" /> 00:24 · Live Battle
+          </div>
+
+          {/* Main Dashboard Preview Window */}
+          <div className="glass-surface-elevated rounded-3xl p-5 sm:p-6 space-y-5 relative overflow-hidden">
+            <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.08]">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]/80" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]/80" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E]/80" />
+              </div>
+              <span className="font-display text-[11px] font-medium text-[#94A3B8]">
+                Live Arena Preview
+              </span>
+            </div>
+
+            {/* Sample Question Card */}
+            <div className="rounded-2xl border border-white/[0.08] bg-[#101528] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-[#8B5CF6]/15 border border-[#8B5CF6]/30 text-[11px] font-semibold text-[#C4B5FD]">
+                  GATE CSE · Algorithms
+                </span>
+                <span className="font-display text-xs font-bold text-[#F59E0B]">
+                  HARD · +30 XP
+                </span>
+              </div>
+              <p className="text-sm font-medium text-[#F8FAFC] leading-relaxed">
+                Which algorithm finds shortest paths in a graph with negative edge weights
+                and detects negative cycles?
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <div className="px-3 py-2 rounded-xl border border-white/[0.08] bg-[#151C32] text-[#94A3B8]">
+                  A. Dijkstra&apos;s Algorithm
+                </div>
+                <div className="px-3 py-2 rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/12 text-[#22C55E] font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  B. Bellman-Ford
+                </div>
+              </div>
+            </div>
+
+            {/* Compact Leaderboard + Progress Preview */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#101528] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">
+                    Top Standings
+                  </span>
+                  <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
+                </div>
+                {PREVIEW_LEADERS.map((p) => (
+                  <div key={p.rank} className="flex items-center justify-between text-xs gap-2">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="font-display font-bold text-[#C4B5FD] w-4">
+                        #{p.rank}
+                      </span>
+                      <span className="text-[#F8FAFC] truncate">{p.name}</span>
+                    </span>
+                    <span className="font-display font-semibold text-[#22D3EE] shrink-0">
+                      {p.xp.toLocaleString()} XP
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.08] bg-[#101528] p-3.5 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">
+                    Daily Progress
+                  </span>
+                  <Award className="w-3.5 h-3.5 text-[#8B5CF6]" />
+                </div>
+                <AnimatedProgressBar
+                  value={84}
+                  max={100}
+                  tone="fuchsia"
+                  label="Accuracy Rate"
+                  sublabel="84%"
+                  heightClass="h-2"
+                />
+                <AnimatedProgressBar
+                  value={68}
+                  max={100}
+                  tone="emerald"
+                  label="Daily Focus Goal"
+                  sublabel="5 / 7"
+                  heightClass="h-2"
+                />
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Metrics Strip */}
+      <SectionReveal className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 pb-14">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+          {[
+            { label: 'Exam Templates', value: 10, suffix: '+', color: 'text-[#C4B5FD]' },
+            { label: 'Difficulty Tiers', value: 3, suffix: ' Modes', color: 'text-[#22D3EE]' },
+            { label: 'Question Languages', value: 2, suffix: ' EN/HI', color: 'text-[#22C55E]' },
+            { label: 'XP Per Hard Q', value: 30, suffix: ' pts', color: 'text-[#F59E0B]' },
+          ].map((stat) => (
+            <GlassCard key={stat.label} className="p-5 text-center">
+              <p className={`text-2xl sm:text-3xl font-bold ${stat.color}`}>
+                <AnimatedCounter value={stat.value} suffix={stat.suffix} />
+              </p>
+              <p className="text-xs text-[#94A3B8] mt-1">{stat.label}</p>
+            </GlassCard>
+          ))}
+        </div>
+      </SectionReveal>
+
+      {/* Features Section */}
+      <section id="features" className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 py-16 space-y-12">
+        <SectionReveal className="text-center space-y-3 max-w-2xl mx-auto">
+          <span className="inline-block px-3 py-1 rounded-full bg-[#8B5CF6]/12 border border-[#8B5CF6]/30 text-xs font-semibold text-[#C4B5FD]">
+            Platform Features
+          </span>
+          <h2 className="font-heading text-3xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight">
+            Built for Focused, Competitive Preparation
+          </h2>
+          <p className="text-sm sm:text-base text-[#94A3B8]">
+            Everything you need to plan your day, practice smartly, and race friends toward
+            higher exam scores.
           </p>
+        </SectionReveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {FEATURES.map((feat, i) => {
+            const Icon = feat.icon;
+            return (
+              <SectionReveal key={feat.title} delay={i * 0.05}>
+                <GlassCard hoverLift className="p-6 h-full space-y-4">
+                  <div
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center ${feat.accent}`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-heading text-lg font-bold text-[#F8FAFC]">{feat.title}</h3>
+                  <p className="text-sm text-[#94A3B8] leading-relaxed">{feat.desc}</p>
+                </GlassCard>
+              </SectionReveal>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* How It Works */}
+      <section id="how-it-works" className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 py-16 space-y-12">
+        <SectionReveal className="text-center space-y-3 max-w-2xl mx-auto">
+          <span className="inline-block px-3 py-1 rounded-full bg-[#22D3EE]/12 border border-[#22D3EE]/30 text-xs font-semibold text-[#22D3EE]">
+            How It Works
+          </span>
+          <h2 className="font-heading text-3xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight">
+            From Setup to Battle in Four Steps
+          </h2>
+        </SectionReveal>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {STEPS.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <SectionReveal key={s.step} delay={i * 0.06}>
+                <GlassCard hoverLift className="p-6 h-full flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-2xl font-bold text-[#8B5CF6]">
+                      {s.step}
+                    </span>
+                    <div className="w-9 h-9 rounded-lg bg-[#1C2540] border border-white/[0.08] flex items-center justify-center text-[#22D3EE]">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="font-heading text-base font-bold text-[#F8FAFC]">{s.title}</h3>
+                    <p className="text-xs text-[#94A3B8] leading-relaxed mt-1.5">{s.desc}</p>
+                  </div>
+                </GlassCard>
+              </SectionReveal>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Why StudyMate AI (Unified Workspace) */}
+      <section id="why" className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8 py-16">
+        <SectionReveal className="glass-surface-elevated rounded-3xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+          <div className="space-y-5">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#6366F1]/15 border border-[#6366F1]/30 text-xs font-semibold text-[#C4B5FD]">
+              Why StudyMate AI
+            </span>
+            <h2 className="font-heading text-2xl sm:text-4xl font-bold text-[#F8FAFC] tracking-tight leading-tight">
+              One Unified Workspace for Daily Consistency &amp; Exam Mastery
+            </h2>
+            <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
+              Most apps split your schedule, quizzes, notes, and friends into disconnected
+              tools. StudyMate AI combines them under one clean roof so every hour compounds.
+            </p>
+            <div className="space-y-3 pt-1">
+              {[
+                { icon: Calendar, text: 'Daily planner with midnight habit resets & read-only past review' },
+                { icon: MessageSquare, text: 'Direct real-time chat with online status, audio & video calls' },
+                { icon: Shield, text: 'Authoritative server-side scoring so every battle is fair' },
+              ].map((row) => {
+                const Icon = row.icon;
+                return (
+                  <div key={row.text} className="flex items-start gap-3 text-sm text-[#CBD5E1]">
+                    <span className="w-8 h-8 rounded-lg bg-[#8B5CF6]/15 border border-[#8B5CF6]/30 flex items-center justify-center text-[#C4B5FD] shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="pt-1">{row.text}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3.5">
+            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
+              <Sparkles className="w-5 h-5 text-[#C4B5FD]" />
+              <p className="font-heading font-bold text-sm text-white">Study Tutor</p>
+              <p className="text-xs text-[#94A3B8]">
+                Persistent notes, explanations, and revision plans saved across sessions.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
+              <Swords className="w-5 h-5 text-[#22D3EE]" />
+              <p className="font-heading font-bold text-sm text-white">Fair 1v1 Matches</p>
+              <p className="text-xs text-[#94A3B8]">
+                Shared question sets, server clocks, and speed bonuses for both players.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
+              <Flame className="w-5 h-5 text-[#F59E0B]" />
+              <p className="font-heading font-bold text-sm text-white">Habit Streaks</p>
+              <p className="text-xs text-[#94A3B8]">
+                Keep momentum strong with daily rollover tracking and consistency charts.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#101528] border border-white/[0.08] p-5 space-y-2">
+              <Trophy className="w-5 h-5 text-[#22C55E]" />
+              <p className="font-heading font-bold text-sm text-white">Badges &amp; XP</p>
+              <p className="text-xs text-[#94A3B8]">
+                Level up your profile and compete weekly against friends or globally.
+              </p>
+            </div>
+          </div>
+        </SectionReveal>
+      </section>
+
+      {/* Final CTA */}
+      <SectionReveal className="relative z-10 max-w-5xl mx-auto w-full px-5 sm:px-8 pt-6 pb-20">
+        <div
+          className="rounded-3xl border border-[#8B5CF6]/30 p-8 sm:p-14 text-center space-y-6"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(139,92,246,0.22), rgba(21,28,50,0.95) 65%)',
+          }}
+        >
+          <h2 className="font-heading text-3xl sm:text-5xl font-extrabold text-[#F8FAFC] tracking-tight leading-tight">
+            Your Next Victory Starts With One Question.
+          </h2>
+          <p className="text-sm sm:text-base text-[#94A3B8] max-w-xl mx-auto">
+            Sign up in seconds, verify with email OTP, and launch your first solo session or
+            friend battle today.
+          </p>
+          <Link
+            href={isLoggedIn ? '/dashboard' : '/signup'}
+            className="btn-shimmer inline-flex items-center justify-center gap-2 px-8 h-12 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-sm sm:text-base font-semibold shadow-[0_12px_32px_rgba(139,92,246,0.35)]"
+          >
+            Start Your Journey
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </SectionReveal>
+
+      {/* Modern Footer */}
+      <footer className="relative z-10 mt-auto border-t border-white/[0.08] bg-[#101528]/90 px-5 sm:px-8 py-12">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8B5CF6] to-[#22D3EE] flex items-center justify-center font-heading font-bold text-xs text-white">
+                S
+              </div>
+              <span className="font-heading font-bold text-sm text-[#F8FAFC]">StudyMate AI</span>
+            </div>
+            <p className="text-xs text-[#94A3B8] leading-relaxed max-w-xs">
+              Smart daily planning, exam quizzes in English &amp; Hindi, live 1v1 battles, and
+              study messaging inside one unified Momentum platform.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 text-xs">
+            <p className="font-heading font-semibold text-[#F8FAFC]">Product</p>
+            <div className="flex flex-col gap-2 text-[#94A3B8]">
+              <Link href="/dashboard" className="hover:text-white transition-colors">Dashboard</Link>
+              <Link href="/studymate/solo" className="hover:text-white transition-colors">Solo Practice</Link>
+              <Link href="/studymate/challenges" className="hover:text-white transition-colors">Quiz Battles</Link>
+              <Link href="/leaderboard" className="hover:text-white transition-colors">Leaderboard</Link>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 text-xs">
+            <p className="font-heading font-semibold text-[#F8FAFC]">Platform</p>
+            <div className="flex flex-col gap-2 text-[#94A3B8]">
+              <a href="#features" className="hover:text-white transition-colors">Features</a>
+              <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
+              <a href="#why" className="hover:text-white transition-colors">About</a>
+              <Link href="/studymate/ai" className="hover:text-white transition-colors">AI Study Assistant</Link>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 text-xs">
+            <p className="font-heading font-semibold text-[#F8FAFC]">Account &amp; Legal</p>
+            <div className="flex flex-col gap-2 text-[#94A3B8]">
+              <Link href="/login" className="hover:text-white transition-colors">Login</Link>
+              <Link href="/signup" className="hover:text-white transition-colors">Create Account</Link>
+              <Link href="/forgot-password" className="hover:text-white transition-colors">Reset Password</Link>
+              <span className="text-[#64748B]">Privacy &amp; Terms</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto mt-10 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
+          <p>&copy; {new Date().getFullYear()} StudyMate AI · Momentum. All rights reserved.</p>
+          <p>Built for focused learning &amp; fair competition.</p>
         </div>
       </footer>
     </div>

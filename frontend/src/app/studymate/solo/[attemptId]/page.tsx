@@ -330,7 +330,7 @@ export default function SoloQuizPlayerPage() {
             />
             <Link
               href="/studymate/solo"
-              className="btn-shimmer px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold "
+              className="btn-shimmer px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-bold "
             >
               New Solo Quiz
             </Link>
@@ -378,9 +378,9 @@ export default function SoloQuizPlayerPage() {
               </SpotlightCard>
             </StaggerItem>
             <StaggerItem>
-              <SpotlightCard className="p-4 h-full" spotlightColor="rgba(99,102,241,0.24)">
+              <SpotlightCard className="p-4 h-full" spotlightColor="rgba(139,92,246,0.24)">
                 <p className="text-[11px] text-slate-400">Accuracy</p>
-                <p className="text-2xl font-extrabold text-blue-400 mt-1 font-mono">
+                <p className="text-2xl font-extrabold text-[#C4B5FD] mt-1 font-mono">
                   <AnimatedCounter value={data.accuracy ?? 0} suffix="%" />
                 </p>
                 <div className="mt-2">
@@ -441,7 +441,7 @@ export default function SoloQuizPlayerPage() {
                     </div>
                     <Link
                       href={`/studymate/ai?exam=${encodeURIComponent(data.examName)}&subject=${encodeURIComponent(data.subjectName)}&topic=${encodeURIComponent(wt.topicName)}`}
-                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#2563eb] text-white font-bold shrink-0 transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#8B5CF6] text-white font-bold shrink-0 transition-colors"
                     >
                       Revise AI
                     </Link>
@@ -457,7 +457,7 @@ export default function SoloQuizPlayerPage() {
               <h2 className="font-bold text-base text-white">Detailed Answer Review</h2>
               <span className="text-[11px] text-slate-400">
                 Showing questions in{' '}
-                <strong className="text-blue-400">
+                <strong className="text-[#C4B5FD]">
                   {questionLang === 'hi' ? 'Hindi (हिन्दी)' : 'English'}
                 </strong>
               </span>
@@ -492,7 +492,7 @@ export default function SoloQuizPlayerPage() {
                   return (
                     <SpotlightCard key={q.id} hoverLift={false} className="p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-blue-400">
+                        <span className="text-xs font-bold text-[#C4B5FD]">
                           Q{idx + 1} &middot; {q.topicName} &middot; {q.difficulty} ({q.questionType})
                         </span>
                         {q.isCorrect ? (
@@ -524,8 +524,8 @@ export default function SoloQuizPlayerPage() {
                         </div>
                       </div>
 
-                      <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/20 text-xs text-slate-200 leading-relaxed">
-                        <strong className="text-zinc-300">Explanation:</strong> {displayExplanation}
+                      <div className="p-3.5 rounded-xl bg-[#22D3EE]/10 border border-[#22D3EE]/20 text-xs text-slate-200 leading-relaxed">
+                        <strong className="text-slate-200">Explanation:</strong> {displayExplanation}
                       </div>
 
                       {!q.isCorrect && (
@@ -545,7 +545,7 @@ export default function SoloQuizPlayerPage() {
                             });
                             router.push(`/studymate/ai?${qp.toString()}`);
                           }}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-white transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C4B5FD] hover:text-white transition-colors cursor-pointer"
                         >
                           <Brain className="w-3.5 h-3.5" />
                           Ask StudyMate AI to break this down &rarr;
@@ -656,7 +656,7 @@ export default function SoloQuizPlayerPage() {
               onClick={() => goToQuestion(idx)}
               className={`w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                 isCurrent
-                  ? 'bg-zinc-800 border border-white/10 border-indigo-300/60 text-white scale-105 shadow-md shadow-indigo-500/30'
+                  ? 'bg-[#1C2540] border border-white/10 border-[#C4B5FD]/60 text-white scale-105 shadow-md shadow-[#8B5CF6]/25'
                   : isAnswered
                   ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
                   : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
@@ -681,7 +681,7 @@ export default function SoloQuizPlayerPage() {
                 className="space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-blue-500/12 border border-blue-500/30 text-blue-200 text-[11px] font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-[#8B5CF6]/12 border border-[#8B5CF6]/30 text-[#C4B5FD] text-[11px] font-bold">
                     {currentQ.topicName} &middot; {currentQ.questionType}
                   </span>
                   <div className="flex items-center gap-2">
@@ -731,14 +731,14 @@ export default function SoloQuizPlayerPage() {
                           onClick={() => setQuestionAnswer(currentQ, canonicalOpt)}
                           className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 text-sm cursor-pointer ${
                             isSelected
-                              ? 'bg-blue-500/15 border-blue-500 text-white font-semibold shadow-[0_0_18px_rgba(99,102,241,0.2)]'
+                              ? 'bg-[#8B5CF6]/15 border-[#8B5CF6] text-white font-semibold shadow-[0_0_18px_rgba(139,92,246,0.22)]'
                               : 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.07] hover:border-white/20'
                           }`}
                         >
                           <span
                             className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
                               isSelected
-                                ? 'bg-zinc-800 border border-white/10 text-white'
+                                ? 'bg-[#1C2540] border border-white/10 text-white'
                                 : 'bg-white/10 text-slate-300'
                             }`}
                           >
@@ -780,7 +780,7 @@ export default function SoloQuizPlayerPage() {
                     type="button"
                     disabled={advancing}
                     onClick={handleAdvanceProgressive}
-                    className="px-4 py-2.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl bg-[#22D3EE]/15 border border-[#22D3EE]/35 text-[#22D3EE] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     {advancing ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -797,7 +797,7 @@ export default function SoloQuizPlayerPage() {
                   whileTap={{ scale: submitting ? 1 : 0.98 }}
                   disabled={submitting}
                   onClick={handleSubmitQuiz}
-                  className="btn-shimmer px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 disabled:opacity-50 cursor-pointer"
+                  className="btn-shimmer px-5 py-2.5 rounded-xl bg-[#22C55E] hover:bg-emerald-400 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

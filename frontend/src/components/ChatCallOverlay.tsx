@@ -412,7 +412,7 @@ export function ChatCallOverlay() {
     [attachStreams, cleanupCall, flushPendingIce, peerName, postSignal],
   );
 
-  // Listen for Start Call events dispatched from Encrypted Chat header
+  // Listen for Start Call events dispatched from Messages header
   useEffect(() => {
     const onStartCall = (ev: Event) => {
       const detail = (ev as CustomEvent<{ friendId: string; friendName: string; mode: CallMode }>)
@@ -496,7 +496,7 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className="fixed top-5 right-5 z-[60] max-w-xs rounded-2xl border border-rose-400/40 bg-[#141417] p-3.5 shadow-2xl flex items-start gap-2.5 text-xs text-rose-200"
+            className="fixed top-5 right-5 z-[60] max-w-xs rounded-2xl border border-rose-400/40 bg-[#151C32] p-3.5 shadow-2xl flex items-start gap-2.5 text-xs text-rose-200"
           >
             <span className="flex-1">{errorMsg}</span>
             <button
@@ -515,10 +515,10 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: -20, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.97 }}
-            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-xl border border-white/[0.12] bg-[#141417] p-4 shadow-2xl"
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-xl border border-white/[0.12] bg-[#151C32] p-4 shadow-2xl"
           >
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white font-semibold text-base shrink-0">
+              <div className="w-11 h-11 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center text-white font-semibold text-base shrink-0">
                 {peerName.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
@@ -532,7 +532,7 @@ export function ChatCallOverlay() {
               <button
                 type="button"
                 onClick={acceptIncomingCall}
-                className="flex-1 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 h-9 rounded-lg bg-[#22C55E] hover:bg-emerald-400 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {mode === 'video' ? <Video className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
                 Answer
@@ -556,11 +556,11 @@ export function ChatCallOverlay() {
             exit={{ opacity: 0, scale: 0.97 }}
             className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#141417] overflow-hidden shadow-2xl flex flex-col">
+            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#151C32] overflow-hidden shadow-2xl flex flex-col">
               <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
                 <div>
                   <p className="text-sm font-semibold text-white">{peerName}</p>
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-xs text-[#94A3B8]">
                     {phase === 'outgoing'
                       ? 'Ringing...'
                       : phase === 'connecting'
@@ -568,12 +568,12 @@ export function ChatCallOverlay() {
                       : formatDuration(durationSec)}
                   </p>
                 </div>
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-[#94A3B8]">
                   {mode === 'video' ? 'Video call' : 'Voice call'}
                 </span>
               </div>
 
-              <div className="relative h-72 sm:h-96 bg-[#0c0c0e] flex items-center justify-center overflow-hidden">
+              <div className="relative h-72 sm:h-96 bg-[#080B18] flex items-center justify-center overflow-hidden">
                 {mode === 'video' ? (
                   <>
                     <video
@@ -587,15 +587,15 @@ export function ChatCallOverlay() {
                       autoPlay
                       muted
                       playsInline
-                      className="absolute bottom-4 right-4 w-28 sm:w-36 aspect-video object-cover rounded-xl border border-white/15 shadow-lg -scale-x-100 bg-zinc-900"
+                      className="absolute bottom-4 right-4 w-28 sm:w-36 aspect-video object-cover rounded-xl border border-white/15 shadow-lg -scale-x-100 bg-[#101528]"
                     />
                   </>
                 ) : (
                   <div className="flex flex-col items-center gap-3">
-                    <div className="w-20 h-20 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-2xl font-semibold text-white">
+                    <div className="w-20 h-20 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center text-2xl font-semibold text-white">
                       {peerName.charAt(0).toUpperCase()}
                     </div>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-[#94A3B8]">
                       {phase === 'outgoing'
                         ? 'Calling...'
                         : phase === 'connecting'
@@ -606,14 +606,14 @@ export function ChatCallOverlay() {
                 )}
               </div>
 
-              <div className="px-5 py-4 bg-[#0f0f12] border-t border-white/[0.08] flex items-center justify-center gap-3">
+              <div className="px-5 py-4 bg-[#101528] border-t border-white/[0.08] flex items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={toggleMic}
                   className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                     micMuted
                       ? 'bg-rose-500/20 border-rose-500/35 text-rose-300'
-                      : 'bg-zinc-800 border-white/10 text-white hover:bg-zinc-700'
+                      : 'bg-[#1C2540] border-white/10 text-white hover:bg-[#253154]'
                   }`}
                   aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
                 >
@@ -627,7 +627,7 @@ export function ChatCallOverlay() {
                     className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                       camOff
                         ? 'bg-rose-500/20 border-rose-500/35 text-rose-300'
-                        : 'bg-zinc-800 border-white/10 text-white hover:bg-zinc-700'
+                        : 'bg-[#1C2540] border-white/10 text-white hover:bg-[#253154]'
                     }`}
                     aria-label={camOff ? 'Turn camera on' : 'Turn camera off'}
                   >

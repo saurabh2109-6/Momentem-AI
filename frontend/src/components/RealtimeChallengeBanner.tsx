@@ -318,15 +318,15 @@ export function RealtimeChallengeBanner() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-            className="pointer-events-auto rounded-xl border border-white/[0.12] bg-[#141417] p-3.5 shadow-2xl"
+            className="pointer-events-auto rounded-xl border border-white/[0.12] bg-[#151C32] p-3.5 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center text-white shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-blue-400">
+                  <p className="text-[11px] font-medium text-[#C4B5FD]">
                     New message
                   </p>
                   <p className="text-sm font-semibold text-white truncate">
@@ -336,27 +336,27 @@ export function RealtimeChallengeBanner() {
               </div>
               <button
                 onClick={() => dismissMessage(toast.id)}
-                className="text-zinc-500 hover:text-white p-1 shrink-0 cursor-pointer"
+                className="text-[#94A3B8] hover:text-white p-1 shrink-0 cursor-pointer"
                 aria-label="Dismiss message notification"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="mt-2 text-xs text-zinc-300 line-clamp-2 break-words">
+            <p className="mt-2 text-xs text-slate-200 line-clamp-2 break-words">
               {toast.preview}
             </p>
 
             <div className="mt-3 flex items-center gap-2">
               <button
                 onClick={() => openChatFromToast(toast)}
-                className="flex-1 h-8 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="flex-1 h-8 rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 Reply
               </button>
               <button
                 onClick={() => dismissMessage(toast.id)}
-                className="px-3 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:bg-white/[0.1] cursor-pointer"
+                className="px-3 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] text-xs font-medium text-slate-200 hover:bg-white/[0.1] cursor-pointer"
               >
                 Dismiss
               </button>
@@ -371,11 +371,11 @@ export function RealtimeChallengeBanner() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-            className="pointer-events-auto rounded-xl border border-white/[0.12] bg-[#141417] p-3.5 shadow-2xl"
+            className="pointer-events-auto rounded-xl border border-white/[0.12] bg-[#151C32] p-3.5 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#1C2540] border border-white/10 flex items-center justify-center text-white shrink-0">
                   <Swords className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -392,14 +392,14 @@ export function RealtimeChallengeBanner() {
               </div>
               <button
                 onClick={handleReject}
-                className="text-zinc-500 hover:text-white p-1 shrink-0 cursor-pointer"
+                className="text-[#94A3B8] hover:text-white p-1 shrink-0 cursor-pointer"
                 aria-label="Dismiss challenge"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="mt-2 text-xs text-zinc-400">
+            <p className="mt-2 text-xs text-[#94A3B8]">
               {incomingChallenge.examName} &middot; {incomingChallenge.subjectName} &middot;{' '}
               {incomingChallenge.difficulty} &middot; {incomingChallenge.questionCount}Q (
               {incomingChallenge.timePerQuestionSec}s/Q)
@@ -409,7 +409,7 @@ export function RealtimeChallengeBanner() {
               <button
                 onClick={handleAccept}
                 disabled={isAccepting}
-                className="flex-1 h-8 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="flex-1 h-8 rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] hover:from-[#9569FA] hover:to-[#7074F5] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 {isAccepting ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -421,7 +421,7 @@ export function RealtimeChallengeBanner() {
               <button
                 onClick={handleReject}
                 disabled={isAccepting}
-                className="px-3 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:bg-white/[0.1] cursor-pointer"
+                className="px-3 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] text-xs font-medium text-slate-200 hover:bg-white/[0.1] cursor-pointer"
               >
                 Decline
               </button>
