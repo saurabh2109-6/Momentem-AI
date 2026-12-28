@@ -116,6 +116,7 @@ const PREVIEW_LEADERS = [
 export default function Home() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
@@ -153,23 +154,23 @@ export default function Home() {
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#101528]/70 px-2 py-1.5">
+          <nav className="hidden lg:flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#101528]/70 px-2 py-1.5 shrink-0">
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
-                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors"
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0"
               >
                 {item.label}
               </Link>
             ))}
           </nav>
 
-          <div className="hidden md:flex items-center gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
             {isLoggedIn ? (
               <Link
                 href="/dashboard"
-                className="btn-shimmer inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold"
+                className="btn-shimmer inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 Open Workspace <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -177,13 +178,13 @@ export default function Home() {
               <>
                 <Link
                   href="/login"
-                  className="px-3.5 h-10 inline-flex items-center text-xs font-semibold text-[#CBD5E1] hover:text-white transition-colors"
+                  className="px-3.5 h-10 inline-flex items-center text-xs font-semibold text-[#CBD5E1] hover:text-white transition-colors whitespace-nowrap shrink-0"
                 >
                   Login
                 </Link>
                 <Link
                   href="/signup"
-                  className="btn-shimmer inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold"
+                  className="btn-shimmer inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold whitespace-nowrap shrink-0"
                 >
                   Get Started <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -194,7 +195,7 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="md:hidden p-2 rounded-xl border border-white/[0.1] bg-[#151C32] text-[#F8FAFC] cursor-pointer"
+            className="lg:hidden p-2 rounded-xl border border-white/[0.1] bg-[#151C32] text-[#F8FAFC] cursor-pointer shrink-0"
             aria-label="Open menu"
           >
             <Menu className="w-5 h-5" />
@@ -202,10 +203,10 @@ export default function Home() {
         </div>
       </header>
 
-      {/* Mobile Nav Drawer */}
+      {/* Mobile & Tablet Nav Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 md:hidden flex">
+          <div className="fixed inset-0 z-50 lg:hidden flex">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -665,7 +666,13 @@ export default function Home() {
               <Link href="/login" className="hover:text-white transition-colors">Login</Link>
               <Link href="/signup" className="hover:text-white transition-colors">Create Account</Link>
               <Link href="/forgot-password" className="hover:text-white transition-colors">Reset Password</Link>
-              <span className="text-[#64748B]">Privacy &amp; Terms</span>
+              <button
+                type="button"
+                onClick={() => setLegalOpen(true)}
+                className="text-left hover:text-white transition-colors cursor-pointer"
+              >
+                Privacy &amp; Terms
+              </button>
             </div>
           </div>
         </div>
@@ -675,6 +682,73 @@ export default function Home() {
           <p>Built for focused learning &amp; fair competition.</p>
         </div>
       </footer>
+
+      {/* Privacy & Terms Modal */}
+      <AnimatePresence>
+        {legalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/75"
+              onClick={() => setLegalOpen(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.2, ease: MA_EASE }}
+              className="relative z-10 w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#151C32] p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-heading text-base font-bold text-[#F8FAFC]">
+                    Privacy &amp; Terms
+                  </h3>
+                  <p className="text-xs text-[#94A3B8]">
+                    StudyMate AI · Momentum Platform Summary
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLegalOpen(false)}
+                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white cursor-pointer"
+                  aria-label="Close privacy and terms"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-3 text-xs text-[#CBD5E1] leading-relaxed">
+                <p>
+                  <strong className="text-white">Your Data:</strong> Passwords are hashed and
+                  authentication uses signed sessions. Your tasks, habits, quiz attempts, and AI
+                  study notes are stored solely for your account workspace.
+                </p>
+                <p>
+                  <strong className="text-white">AI-Generated Questions:</strong> Practice
+                  questions and explanations are generated for learning and exam preparation and
+                  are not official previous-year examination papers.
+                </p>
+                <p>
+                  <strong className="text-white">Fair Play &amp; Messaging:</strong> Multiplayer
+                  quiz battle scoring and timers are verified on the server. Respect fellow
+                  students in friend messages and calls.
+                </p>
+              </div>
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setLegalOpen(false)}
+                  className="px-4 h-9 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Got it
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -253,6 +253,45 @@ interface RevealSectionProps extends HTMLMotionProps<'div'> {
 
 export function RevealSection({ children, delay = 0, className = '', ...props }: RevealSectionProps) {
   const prefersReducedMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [revealed, setRevealed] = useState(Boolean(prefersReducedMotion));
+
+  useEffect(() => {
+    if (prefersReducedMotion || revealed) return;
+    const el = ref.current;
+    if (!el) return;
+
+    const checkIfPassedOrVisible = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 60) {
+        setRevealed(true);
+        return true;
+      }
+      return false;
+    };
+
+    const rafId = requestAnimationFrame(() => {
+      checkIfPassedOrVisible();
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 60)) {
+          setRevealed(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.01, rootMargin: '0px 0px 80px 0px' },
+    );
+
+    observer.observe(el);
+    window.addEventListener('scroll', checkIfPassedOrVisible, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+      window.removeEventListener('scroll', checkIfPassedOrVisible);
+    };
+  }, [prefersReducedMotion, revealed]);
 
   if (prefersReducedMotion) {
     return <div className={className}>{children}</div>;
@@ -260,10 +299,10 @@ export function RevealSection({ children, delay = 0, className = '', ...props }:
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.36, delay, ease: MA_EASE }}
+      ref={ref}
+      initial={{ opacity: 0, y: 14 }}
+      animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+      transition={{ duration: 0.34, delay, ease: MA_EASE }}
       className={className}
       {...props}
     >
