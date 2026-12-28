@@ -3,8 +3,25 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { Check, Loader2, Send, Swords, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  Clock,
+  GraduationCap,
+  Hash,
+  Inbox,
+  Layers,
+  Loader2,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  Swords,
+  Target,
+  Users,
+  X,
+} from 'lucide-react';
 import { api } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
 import { StudyMateShell } from '@/components/StudyMateShell';
@@ -53,6 +70,49 @@ const COURSE_SUGGESTIONS = [
   'Class 12 Science (PCM/PCB)',
 ];
 
+const QUICK_PRESETS = [
+  { label: 'Blitz', count: 3, time: 15 },
+  { label: 'Classic', count: 5, time: 30 },
+  { label: 'Pro', count: 10, time: 45 },
+];
+
+function statusStyle(status: string): string {
+  switch (status) {
+    case 'ACCEPTED':
+      return 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300';
+    case 'REJECTED':
+      return 'bg-rose-500/15 border-rose-400/30 text-rose-300';
+    case 'PENDING':
+      return 'bg-amber-500/15 border-amber-400/35 text-amber-200';
+    default:
+      return 'bg-white/5 border-white/10 text-slate-300';
+  }
+}
+
+function difficultyStyle(level: string): string {
+  switch (level) {
+    case 'EASY':
+      return 'text-emerald-300 bg-emerald-500/10 border-emerald-400/25';
+    case 'HARD':
+      return 'text-rose-300 bg-rose-500/10 border-rose-400/25';
+    default:
+      return 'text-amber-200 bg-amber-500/10 border-amber-400/25';
+  }
+}
+
+function avatarGradient(name: string): string {
+  const palette = [
+    'from-indigo-500 to-purple-500',
+    'from-sky-500 to-indigo-500',
+    'from-violet-500 to-fuchsia-500',
+    'from-emerald-500 to-cyan-500',
+    'from-amber-500 to-rose-500',
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash + name.charCodeAt(i)) % palette.length;
+  return palette[hash];
+}
+
 function ChallengesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -79,7 +139,7 @@ function ChallengesPageContent() {
   const [outgoing, setOutgoing] = useState<ChallengeRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
 
   const loadChallengesAndFriends = useCallback(async () => {
     try {
@@ -98,7 +158,7 @@ function ChallengesPageContent() {
       const exList = Array.isArray(examsRes.data) ? (examsRes.data as ExamSuggestion[]) : [];
       setExamSuggestions(exList);
     } catch {
-      setFeedback('Could not load challenge center.');
+      setFeedback({ text: 'Could not load challenge center.', tone: 'err' });
     }
   }, [friendUserId]);
 
@@ -122,18 +182,14 @@ function ChallengesPageContent() {
         setExamSuggestions(exList);
       })
       .catch(() => {
-        if (active) setFeedback('Could not load challenge center.');
+        if (active) setFeedback({ text: 'Could not load challenge center.', tone: 'err' });
       });
 
     const socket = getBattleSocket();
-    if (!socket) {
-      return () => {
-        active = false;
-      };
-    }
-
     const refresh = () => {
-      void loadChallengesAndFriends();
+      if (document.visibilityState === 'visible') {
+        void loadChallengesAndFriends();
+      }
     };
     const onAccepted = (payload: { battleId?: string }) => {
       if (payload?.battleId) {
@@ -141,18 +197,26 @@ function ChallengesPageContent() {
       }
     };
 
-    socket.on('challenge:received', refresh);
-    socket.on('challenge:rejected', refresh);
-    socket.on('challenge:accepted', onAccepted);
+    if (socket) {
+      socket.on('challenge:received', refresh);
+      socket.on('challenge:rejected', refresh);
+      socket.on('challenge:accepted', onAccepted);
+    }
+
+    // Keep invitations fresh even across separate serverless instances
+    const pollTimer = setInterval(refresh, 7000);
+
     return () => {
       active = false;
-      socket.off('challenge:received', refresh);
-      socket.off('challenge:rejected', refresh);
-      socket.off('challenge:accepted', onAccepted);
+      clearInterval(pollTimer);
+      if (socket) {
+        socket.off('challenge:received', refresh);
+        socket.off('challenge:rejected', refresh);
+        socket.off('challenge:accepted', onAccepted);
+      }
     };
   }, [friendUserId, loadChallengesAndFriends, router]);
 
-  // Load autocomplete subject/topic suggestions if exam matches a catalog entry
   useEffect(() => {
     const match = examSuggestions.find(
       (e) => e.name.toLowerCase() === examName.trim().toLowerCase(),
@@ -188,7 +252,10 @@ function ChallengesPageContent() {
     const cleanTopic = topicName.trim();
 
     if (!friendUserId || !cleanCourse || !cleanExam || !cleanSubject || !cleanTopic) {
-      setFeedback('Select a friend and fill in Course, Exam, Subject, and Topic.');
+      setFeedback({
+        text: 'Select a friend and fill in Course, Exam, Subject, and Topic.',
+        tone: 'err',
+      });
       return;
     }
 
@@ -215,11 +282,14 @@ function ChallengesPageContent() {
         negativeMarking,
         language: normalizeQuestionLanguage(battleLanguage || globalLanguage),
       });
-      setFeedback('Challenge invitation sent live! Waiting for your friend to accept.');
+      setFeedback({
+        text: 'Battle invitation sent live! Your friend gets a pop-up notification right away.',
+        tone: 'ok',
+      });
       await loadChallengesAndFriends();
     } catch (err) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setFeedback(msg || 'Failed to send challenge invitation.');
+      setFeedback({ text: msg || 'Failed to send challenge invitation.', tone: 'err' });
     } finally {
       setSubmitting(false);
     }
@@ -235,7 +305,7 @@ function ChallengesPageContent() {
       }
     } catch (err) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setFeedback(msg || 'Could not start multiplayer battle.');
+      setFeedback({ text: msg || 'Could not start multiplayer battle.', tone: 'err' });
     } finally {
       setAcceptingId(null);
     }
@@ -246,354 +316,622 @@ function ChallengesPageContent() {
     await loadChallengesAndFriends();
   };
 
+  const onlineCount = friends.filter((f) => f.isOnline).length;
+  const pendingIncomingCount = incoming.filter((c) => c.status === 'PENDING').length;
+
   return (
     <StudyMateShell
-      title="1v1 Quiz Battles & Challenges"
-      subtitle="Enter opponent, course, exam, subject, topic, level, and question language to launch a live battle"
+      title="1v1 Quiz Battle Arena"
+      subtitle="Pick a rival, customize the syllabus, and race on synced questions"
     >
-      {feedback && (
-        <div className="mb-5 p-3.5 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-xs text-indigo-200">
-          {feedback}
+      <div className="space-y-6 min-w-0">
+        {/* Arena Summary Pills */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center text-emerald-300 shrink-0">
+              <Users className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
+                Friends Online
+              </p>
+              <p className="text-lg font-extrabold text-white leading-tight">
+                {onlineCount} <span className="text-xs font-medium text-slate-400">/ {friends.length}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 shrink-0">
+              <Inbox className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
+                Incoming Invites
+              </p>
+              <p className="text-lg font-extrabold text-white leading-tight flex items-center gap-2">
+                {pendingIncomingCount}
+                {pendingIncomingCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/35">
+                    Action needed
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-400/25 flex items-center justify-center text-purple-300 shrink-0">
+              <Swords className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
+                Sent Challenges
+              </p>
+              <p className="text-lg font-extrabold text-white leading-tight">{outgoing.length}</p>
+            </div>
+          </div>
         </div>
-      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Challenge Builder */}
-        <SpotlightCard hoverLift={false} className="lg:col-span-2">
-          <form onSubmit={handleSendChallenge} className="p-6 space-y-5">
-            <h2 className="font-bold text-white flex items-center gap-2">
-              <Swords className="w-4 h-4 text-indigo-300" />
-              Create Battle Challenge
-            </h2>
+        <AnimatePresence>
+          {feedback && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
+                feedback.tone === 'ok'
+                  ? 'bg-emerald-500/12 border-emerald-400/30 text-emerald-200'
+                  : 'bg-rose-500/12 border-rose-400/30 text-rose-200'
+              }`}
+            >
+              <span>{feedback.text}</span>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
+                aria-label="Dismiss notice"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-            {friends.length === 0 ? (
-              <div className="p-4 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-300 space-y-2">
-                <p>You need at least one accepted friend before starting a 1v1 challenge.</p>
-                <Link
-                  href="/friends"
-                  className="text-indigo-300 font-bold hover:underline inline-block"
-                >
-                  Go to Friends to add connections &rarr;
-                </Link>
+        {/* Main 12-Col Responsive Split (never clips right edge) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 min-w-0 items-start">
+          {/* Challenge Builder */}
+          <SpotlightCard hoverLift={false} className="xl:col-span-8 min-w-0">
+            <form onSubmit={handleSendChallenge} className="p-5 sm:p-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 shrink-0">
+                    <Swords className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-extrabold text-base text-white">Create Battle Challenge</h2>
+                    <p className="text-xs text-slate-400">
+                      Both players answer the exact same questions under synced timers
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {QUICK_PRESETS.map((preset) => {
+                    const selected =
+                      questionCount === preset.count && timePerQuestionSec === preset.time;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setQuestionCount(preset.count);
+                          setTimePerQuestionSec(preset.time);
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-indigo-500/25 border-indigo-400/50 text-indigo-200'
+                            : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        {preset.label} · {preset.count}Q
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            ) : (
-              <>
-                <div>
-                  <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5">
-                    Select Opponent
-                  </label>
-                  <select
-                    value={friendUserId}
-                    onChange={(e) => setFriendUserId(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white bg-[#0b1024]"
+
+              {friends.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-white/[0.03] border border-dashed border-white/15 text-center space-y-3">
+                  <Users className="w-8 h-8 text-indigo-300/70 mx-auto" />
+                  <p className="text-sm font-semibold text-white">No opponents added yet</p>
+                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                    Connect with at least one friend to invite them into real-time quiz battles.
+                  </p>
+                  <Link
+                    href="/friends"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 text-white text-xs font-bold hover:opacity-95"
                   >
-                    {friends.map((f) => (
-                      <option key={f.userId} value={f.userId}>
-                        {f.displayName} (@{f.username}) {f.isOnline ? '• Online' : ''}
-                      </option>
-                    ))}
-                  </select>
+                    Add Friends <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
-
-                {/* Direct Game Inputs: Course, Exam, Subject, Topic */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              ) : (
+                <>
+                  {/* Visual Opponent Picker */}
                   <div>
-                    <label
-                      htmlFor="battle-course"
-                      className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
-                    >
-                      Course
+                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2.5">
+                      <Users className="w-3.5 h-3.5 text-indigo-300" />
+                      Choose Opponent
                     </label>
-                    <input
-                      id="battle-course"
-                      type="text"
-                      required
-                      list="battle-course-list"
-                      value={course}
-                      onChange={(e) => setCourse(e.target.value)}
-                      placeholder="e.g. B.Tech CSE, UPSC Prep"
-                      className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
-                    />
-                    <datalist id="battle-course-list">
-                      {COURSE_SUGGESTIONS.map((c) => (
-                        <option key={c} value={c} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="battle-exam"
-                      className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
-                    >
-                      Exam
-                    </label>
-                    <input
-                      id="battle-exam"
-                      type="text"
-                      required
-                      list="battle-exam-list"
-                      value={examName}
-                      onChange={(e) => {
-                        setExamName(e.target.value);
-                        setSubjectSuggestions([]);
-                      }}
-                      placeholder="e.g. UPSC CSE, GATE CSE, JEE"
-                      className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
-                    />
-                    <datalist id="battle-exam-list">
-                      {examSuggestions.map((ex) => (
-                        <option key={ex.id} value={ex.name} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="battle-subject"
-                      className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
-                    >
-                      Subject
-                    </label>
-                    <input
-                      id="battle-subject"
-                      type="text"
-                      required
-                      list="battle-subject-list"
-                      value={subjectName}
-                      onChange={(e) => setSubjectName(e.target.value)}
-                      placeholder="e.g. Indian Polity, Algorithms"
-                      className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
-                    />
-                    <datalist id="battle-subject-list">
-                      {subjectSuggestions.map((s) => (
-                        <option key={s.id} value={s.name} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="battle-topic"
-                      className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
-                    >
-                      Topic
-                    </label>
-                    <input
-                      id="battle-topic"
-                      type="text"
-                      required
-                      list="battle-topic-list"
-                      value={topicName}
-                      onChange={(e) => setTopicName(e.target.value)}
-                      placeholder="e.g. Preamble, Dynamic Programming"
-                      className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
-                    />
-                    <datalist id="battle-topic-list">
-                      {topicSuggestions.map((t) => (
-                        <option key={t.id} value={t.name} />
-                      ))}
-                    </datalist>
-                  </div>
-                </div>
-
-                {/* Level & Question Language */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5">
-                      Quiz Level
-                    </label>
-                    <div className="relative grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
-                      {(['EASY', 'MEDIUM', 'HARD'] as const).map((lvl) => {
-                        const active = difficulty === lvl;
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                      {friends.map((f) => {
+                        const selected = friendUserId === f.userId;
                         return (
                           <button
-                            key={lvl}
+                            key={f.userId}
                             type="button"
-                            onClick={() => setDifficulty(lvl)}
-                            className={`relative z-10 h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                              active ? 'text-white' : 'text-slate-400 hover:text-white'
+                            onClick={() => setFriendUserId(f.userId)}
+                            className={`relative p-3 rounded-2xl border text-left flex items-center gap-3 transition-all cursor-pointer min-w-0 ${
+                              selected
+                                ? 'bg-indigo-500/18 border-indigo-400/60 shadow-[0_0_20px_rgba(99,102,241,0.18)]'
+                                : 'bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.06] hover:border-white/15'
                             }`}
                           >
-                            {active && (
-                              <motion.span
-                                layoutId="battle-difficulty-pill"
-                                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                                className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 shadow-md -z-10"
+                            <div className="relative shrink-0">
+                              <div
+                                className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarGradient(
+                                  f.displayName,
+                                )} flex items-center justify-center font-extrabold text-sm text-white`}
+                              >
+                                {f.displayName.charAt(0).toUpperCase()}
+                              </div>
+                              <span
+                                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0b1024] ${
+                                  f.isOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                                }`}
                               />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-white truncate">
+                                {f.displayName}
+                              </p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                @{f.username} · {f.isOnline ? 'Online' : 'Offline'}
+                              </p>
+                            </div>
+                            {selected && (
+                              <span className="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center text-white shrink-0">
+                                <Check className="w-3 h-3" />
+                              </span>
                             )}
-                            {lvl}
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  <div>
-                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5">
-                      Question Language (Questions Only)
-                    </label>
-                    <LanguageSelector
-                      value={normalizeQuestionLanguage(battleLanguage || globalLanguage)}
-                      onChange={(code) => setBattleLanguage(code)}
-                      ariaLabel="Battle question language (English or Hindi)"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5">
-                      Questions ({questionCount})
-                    </label>
-                    <select
-                      value={questionCount}
-                      onChange={(e) => setQuestionCount(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-xl glass-input text-sm text-white bg-[#0b1024]"
-                    >
-                      {[3, 5, 7, 10, 15].map((n) => (
-                        <option key={n} value={n}>
-                          {n} Questions
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5">
-                      Time Per Question
-                    </label>
-                    <select
-                      value={timePerQuestionSec}
-                      onChange={(e) => setTimePerQuestionSec(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-xl glass-input text-sm text-white bg-[#0b1024]"
-                    >
-                      {[15, 20, 30, 45, 60].map((s) => (
-                        <option key={s} value={s}>
-                          {s} seconds
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <label className="flex items-center gap-2 pt-5 cursor-pointer text-xs text-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={negativeMarking}
-                      onChange={(e) => setNegativeMarking(e.target.checked)}
-                      className="w-4 h-4 accent-indigo-500"
-                    />
-                    Negative marking (-25%)
-                  </label>
-                </div>
-
-                <motion.button
-                  type="submit"
-                  whileHover={{ scale: submitting ? 1 : 1.01 }}
-                  whileTap={{ scale: submitting ? 1 : 0.985 }}
-                  disabled={submitting}
-                  className="btn-shimmer px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-indigo-500/25 disabled:opacity-50 cursor-pointer"
-                >
-                  {submitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
-                  Send Battle Invitation
-                </motion.button>
-              </>
-            )}
-          </form>
-        </SpotlightCard>
-
-        {/* Invitations Column */}
-        <div className="space-y-6">
-          <SpotlightCard hoverLift={false} className="p-5 space-y-3">
-            <h2 className="font-bold text-sm text-white">Incoming Challenges</h2>
-            {incoming.length === 0 ? (
-              <p className="text-xs text-slate-400">No incoming invitations right now.</p>
-            ) : (
-              incoming.map((c) => (
-                <div
-                  key={c.id}
-                  className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-2.5 text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-white">
-                      {c.sender?.displayName || c.sender?.username || 'Friend'}
-                    </p>
-                    <p className="text-slate-400 mt-0.5">
-                      {c.examName} &middot; {c.subjectName} &middot; {c.difficulty} &middot;{' '}
-                      {c.questionCount}Q ({c.timePerQuestionSec}s)
-                    </p>
-                  </div>
-                  {c.status === 'PENDING' ? (
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleAccept(c.id)}
-                        disabled={acceptingId === c.id}
-                        className="flex-1 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  {/* Direct Game Inputs: Course, Exam, Subject, Topic */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="battle-course"
+                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
                       >
-                        {acceptingId === c.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Check className="w-3.5 h-3.5" />
-                        )}
-                        {acceptingId === c.id ? 'Generating...' : 'Accept'}
-                      </button>
-                      <button
-                        onClick={() => handleReject(c.id)}
-                        disabled={acceptingId === c.id}
-                        className="px-3 h-8 rounded-lg bg-rose-500/15 border border-rose-400/30 text-rose-300 font-bold cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                        <GraduationCap className="w-3.5 h-3.5 text-sky-300" />
+                        Course
+                      </label>
+                      <input
+                        id="battle-course"
+                        type="text"
+                        required
+                        list="battle-course-list"
+                        value={course}
+                        onChange={(e) => setCourse(e.target.value)}
+                        placeholder="e.g. B.Tech CSE, UPSC Prep"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                      />
+                      <datalist id="battle-course-list">
+                        {COURSE_SUGGESTIONS.map((c) => (
+                          <option key={c} value={c} />
+                        ))}
+                      </datalist>
                     </div>
-                  ) : c.battleId ? (
-                    <Link
-                      href={`/studymate/battles/${c.battleId}`}
-                      className="inline-block text-indigo-300 font-bold hover:underline"
+
+                    <div>
+                      <label
+                        htmlFor="battle-exam"
+                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
+                      >
+                        <Layers className="w-3.5 h-3.5 text-purple-300" />
+                        Exam
+                      </label>
+                      <input
+                        id="battle-exam"
+                        type="text"
+                        required
+                        list="battle-exam-list"
+                        value={examName}
+                        onChange={(e) => {
+                          setExamName(e.target.value);
+                          setSubjectSuggestions([]);
+                        }}
+                        placeholder="e.g. UPSC CSE, GATE CSE, JEE"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                      />
+                      <datalist id="battle-exam-list">
+                        {examSuggestions.map((ex) => (
+                          <option key={ex.id} value={ex.name} />
+                        ))}
+                      </datalist>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="battle-subject"
+                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-indigo-300" />
+                        Subject
+                      </label>
+                      <input
+                        id="battle-subject"
+                        type="text"
+                        required
+                        list="battle-subject-list"
+                        value={subjectName}
+                        onChange={(e) => setSubjectName(e.target.value)}
+                        placeholder="e.g. Indian Polity, DBMS"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                      />
+                      <datalist id="battle-subject-list">
+                        {subjectSuggestions.map((s) => (
+                          <option key={s.id} value={s.name} />
+                        ))}
+                      </datalist>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="battle-topic"
+                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
+                      >
+                        <Target className="w-3.5 h-3.5 text-emerald-300" />
+                        Topic
+                      </label>
+                      <input
+                        id="battle-topic"
+                        type="text"
+                        required
+                        list="battle-topic-list"
+                        value={topicName}
+                        onChange={(e) => setTopicName(e.target.value)}
+                        placeholder="e.g. SQL Joins, Preamble"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                      />
+                      <datalist id="battle-topic-list">
+                        {topicSuggestions.map((t) => (
+                          <option key={t.id} value={t.name} />
+                        ))}
+                      </datalist>
+                    </div>
+                  </div>
+
+                  {/* Level & Question Language */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                        Quiz Level
+                      </label>
+                      <div className="relative grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+                        {(['EASY', 'MEDIUM', 'HARD'] as const).map((lvl) => {
+                          const active = difficulty === lvl;
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => setDifficulty(lvl)}
+                              className={`relative z-10 h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                active ? 'text-white' : 'text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="battle-difficulty-pill"
+                                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                                  className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 shadow-md -z-10"
+                                />
+                              )}
+                              {lvl}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2">
+                        Question Language (Questions Only)
+                      </label>
+                      <LanguageSelector
+                        value={normalizeQuestionLanguage(battleLanguage || globalLanguage)}
+                        onChange={(code) => setBattleLanguage(code)}
+                        ariaLabel="Battle question language (English or Hindi)"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Question Count, Timer, Negative Marking Pills */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                    <div>
+                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
+                        <Hash className="w-3.5 h-3.5 text-indigo-300" />
+                        Questions
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[3, 5, 7, 10, 15].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setQuestionCount(n)}
+                            className={`h-9 px-3.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              questionCount === n
+                                ? 'bg-indigo-500/25 border-indigo-400/55 text-white'
+                                : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            {n}Q
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
+                        <Clock className="w-3.5 h-3.5 text-sky-300" />
+                        Time Per Question
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[15, 20, 30, 45, 60].map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setTimePerQuestionSec(s)}
+                            className={`h-9 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              timePerQuestionSec === s
+                                ? 'bg-sky-500/25 border-sky-400/55 text-white'
+                                : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            {s}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Footer Actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/[0.08]">
+                    <button
+                      type="button"
+                      onClick={() => setNegativeMarking((v) => !v)}
+                      className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        negativeMarking
+                          ? 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                          : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06]'
+                      }`}
                     >
-                      Open Battle Room &rarr;
-                    </Link>
-                  ) : (
-                    <span className="text-slate-400">{c.status}</span>
-                  )}
-                </div>
-              ))
-            )}
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      Negative Marking (-25%)
+                      <span
+                        className={`ml-1 w-8 h-4 rounded-full p-0.5 transition-colors flex items-center ${
+                          negativeMarking ? 'bg-rose-500 justify-end' : 'bg-white/15 justify-start'
+                        }`}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-white shadow" />
+                      </span>
+                    </button>
+
+                    <motion.button
+                      type="submit"
+                      whileHover={{ scale: submitting ? 1 : 1.015 }}
+                      whileTap={{ scale: submitting ? 1 : 0.985 }}
+                      disabled={submitting}
+                      className="btn-shimmer px-7 h-11 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-indigo-500/30 disabled:opacity-50 cursor-pointer"
+                    >
+                      {submitting ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Send className="w-4 h-4" />
+                      )}
+                      {submitting ? 'Sending Invite...' : 'Send Battle Invitation'}
+                    </motion.button>
+                  </div>
+                </>
+              )}
+            </form>
           </SpotlightCard>
 
-          <SpotlightCard hoverLift={false} className="p-5 space-y-3">
-            <h2 className="font-bold text-sm text-white">Sent Invitations</h2>
-            {outgoing.length === 0 ? (
-              <p className="text-xs text-slate-400">No outgoing invitations.</p>
-            ) : (
-              outgoing.map((c) => (
-                <div
-                  key={c.id}
-                  className="p-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-white truncate">
-                      To {c.receiver?.displayName || c.receiver?.username || 'Friend'}
-                    </p>
-                    <p className="text-slate-400 truncate">
-                      {c.examName} &middot; {c.questionCount}Q &middot; {c.status}
-                    </p>
-                  </div>
-                  {c.battleId && (
-                    <Link
-                      href={`/studymate/battles/${c.battleId}`}
-                      className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold shrink-0"
-                    >
-                      Join
-                    </Link>
-                  )}
+          {/* Invitations Column */}
+          <div className="xl:col-span-4 min-w-0 space-y-5">
+            <SpotlightCard hoverLift={false} className="p-5 space-y-3.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-bold text-sm text-white flex items-center gap-2">
+                  <Inbox className="w-4 h-4 text-indigo-300" />
+                  Incoming Challenges
+                </h2>
+                {pendingIncomingCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500 text-white">
+                    {pendingIncomingCount} New
+                  </span>
+                )}
+              </div>
+
+              {incoming.length === 0 ? (
+                <div className="p-4 rounded-xl bg-white/[0.025] border border-dashed border-white/10 text-center space-y-1">
+                  <p className="text-xs font-semibold text-slate-300">No incoming challenges</p>
+                  <p className="text-[11px] text-slate-500">
+                    When a friend challenges you, it pops up here live.
+                  </p>
                 </div>
-              ))
-            )}
-          </SpotlightCard>
+              ) : (
+                <div className="space-y-3">
+                  {incoming.map((c) => {
+                    const senderName = c.sender?.displayName || c.sender?.username || 'Friend';
+                    return (
+                      <div
+                        key={c.id}
+                        className={`p-3.5 rounded-2xl border space-y-3 transition-colors min-w-0 ${
+                          c.status === 'PENDING'
+                            ? 'bg-indigo-500/10 border-indigo-400/35'
+                            : 'bg-white/[0.03] border-white/[0.08]'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div
+                            className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(
+                              senderName,
+                            )} flex items-center justify-center text-xs font-bold text-white shrink-0`}
+                          >
+                            {senderName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-white truncate">{senderName}</p>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {c.examName} · {c.subjectName}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${difficultyStyle(
+                              c.difficulty,
+                            )}`}
+                          >
+                            {c.difficulty}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-300">
+                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
+                            {c.questionCount}Q
+                          </span>
+                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
+                            {c.timePerQuestionSec}s / Q
+                          </span>
+                        </div>
+
+                        {c.status === 'PENDING' ? (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleAccept(c.id)}
+                              disabled={acceptingId === c.id}
+                              className="flex-1 h-9 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                            >
+                              {acceptingId === c.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Check className="w-3.5 h-3.5" />
+                              )}
+                              {acceptingId === c.id ? 'Starting...' : 'Accept Battle'}
+                            </button>
+                            <button
+                              onClick={() => handleReject(c.id)}
+                              disabled={acceptingId === c.id}
+                              className="px-3 h-9 rounded-xl bg-white/[0.05] border border-white/10 text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                              aria-label="Decline challenge"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : c.battleId ? (
+                          <Link
+                            href={`/studymate/battles/${c.battleId}`}
+                            className="inline-flex items-center gap-1.5 text-xs text-indigo-300 font-bold hover:text-indigo-200"
+                          >
+                            Open Battle Room <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        ) : (
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusStyle(
+                              c.status,
+                            )}`}
+                          >
+                            {c.status}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </SpotlightCard>
+
+            <SpotlightCard hoverLift={false} className="p-5 space-y-3.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-bold text-sm text-white flex items-center gap-2">
+                  <Send className="w-4 h-4 text-purple-300" />
+                  Sent Invitations
+                </h2>
+                <span className="text-[11px] font-semibold text-slate-400">{outgoing.length}</span>
+              </div>
+
+              {outgoing.length === 0 ? (
+                <div className="p-4 rounded-xl bg-white/[0.025] border border-dashed border-white/10 text-center space-y-1">
+                  <p className="text-xs font-semibold text-slate-300">No invitations sent yet</p>
+                  <p className="text-[11px] text-slate-500">
+                    Challenge a friend from the form to start a match.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[380px] overflow-y-auto scrollbar-thin pr-1">
+                  {outgoing.map((c) => {
+                    const receiverName =
+                      c.receiver?.displayName || c.receiver?.username || 'Friend';
+                    return (
+                      <div
+                        key={c.id}
+                        className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] hover:border-white/15 transition-colors space-y-2.5 min-w-0"
+                      >
+                        <div className="flex items-start justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(
+                                receiverName,
+                              )} flex items-center justify-center text-xs font-bold text-white shrink-0`}
+                            >
+                              {receiverName.charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">
+                                To {receiverName}
+                              </p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {c.examName} · {c.questionCount}Q
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${statusStyle(
+                              c.status,
+                            )}`}
+                          >
+                            {c.status}
+                          </span>
+                        </div>
+
+                        {c.battleId && (
+                          <Link
+                            href={`/studymate/battles/${c.battleId}`}
+                            className="w-full h-8 rounded-xl bg-gradient-to-r from-indigo-500/85 to-purple-500/85 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                          >
+                            Join Arena <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </SpotlightCard>
+          </div>
         </div>
       </div>
     </StudyMateShell>

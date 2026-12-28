@@ -18,6 +18,8 @@ import {
   UserCheck,
   Send,
   Key,
+  Lock,
+  ShieldCheck,
   Edit2,
   Trash2,
   UserPlus,
@@ -239,6 +241,7 @@ export default function DashboardPage() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const lastMsgSentAtRef = useRef<string | null>(null);
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
+  const [chatSearch, setChatSearch] = useState('');
 
   const handleSelectDashboardView = useCallback((view: DashboardViewId) => {
     setActiveView(view);
@@ -1470,7 +1473,6 @@ export default function DashboardPage() {
         : 'bg-emerald-500/20 text-emerald-400';
 
   const activeFriend = friendsList.find((f) => f.userId === activeFriendId);
-  const activeFriendCode = activeFriend?.friendCode || 'MOMENTUM-SESSION';
 
   const todayGoalsAll = goals.filter((g) => {
     if (!g.startAt) return false;
@@ -2831,189 +2833,340 @@ export default function DashboardPage() {
                 </motion.div>
               )}
 
-              {/* Secure E2EE Chat */}
+              {/* Modern Split-Pane E2EE Chat */}
               {activeView === 'chat' && (
                 <motion.div
                   key="chat"
-                  initial={{ opacity: 0, y: 15 }}
+                  initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  className="grid grid-cols-1 lg:grid-cols-4 gap-8 min-h-[500px]"
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  className="glass-surface-elevated rounded-3xl overflow-hidden flex flex-col lg:flex-row h-[min(680px,calc(100vh-190px))] min-h-[520px]"
                 >
-                  <div className="lg:col-span-1 glass-panel p-4 rounded-3xl border border-white/10 space-y-4">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-white">Secured Chats</h3>
-                    {friendsList.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Connect with friends in the Friend Hub to start encrypted chats.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {friendsList.map((f) => (
-                          <div
-                            key={f.userId}
-                            onClick={() => openChatWithFriend(f.userId)}
-                            className={`p-3 rounded-xl cursor-pointer transition-all flex items-center gap-3 ${
-                              activeFriendId === f.userId
-                                ? 'bg-primary/20 border border-primary/20 text-white'
-                                : 'hover:bg-white/5 text-muted-foreground hover:text-white border border-transparent'
-                            }`}
+                  {/* Contacts Rail */}
+                  <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#060916]/70 flex flex-col max-h-52 lg:max-h-none">
+                    <div className="p-4 border-b border-white/[0.06] space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-extrabold text-white tracking-tight flex items-center gap-2">
+                          <MessageSquare className="w-4 h-4 text-indigo-300" />
+                          Messages
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold text-slate-300">
+                          {friendsList.length}
+                        </span>
+                      </div>
+                      {friendsList.length > 0 && (
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={chatSearch}
+                            onChange={(e) => setChatSearch(e.target.value)}
+                            placeholder="Search friends..."
+                            className="w-full h-9 pl-8 pr-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 transition-colors"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto scrollbar-thin p-2.5 space-y-1">
+                      {friendsList.length === 0 ? (
+                        <div className="p-4 text-center space-y-2">
+                          <p className="text-xs text-slate-400">
+                            Connect with friends in the Friend Hub to start chatting.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectDashboardView('friends')}
+                            className="text-xs font-bold text-indigo-300 hover:underline cursor-pointer"
                           >
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-violet-500 to-indigo-500 flex items-center justify-center font-bold text-xs text-white">
-                              {f.displayName.charAt(0)}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold truncate">{f.displayName}</p>
-                              <span className="text-[9px] text-muted-foreground font-semibold">
-                                E2EE Chat Session
+                            Open Friend Hub &rarr;
+                          </button>
+                        </div>
+                      ) : (
+                        friendsList
+                          .filter((f) => {
+                            const q = chatSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            return (
+                              f.displayName.toLowerCase().includes(q) ||
+                              f.username.toLowerCase().includes(q)
+                            );
+                          })
+                          .map((f) => {
+                            const isActive = activeFriendId === f.userId;
+                            return (
+                              <button
+                                key={f.userId}
+                                type="button"
+                                onClick={() => openChatWithFriend(f.userId)}
+                                className={`relative w-full text-left p-2.5 rounded-2xl transition-colors flex items-center gap-3 cursor-pointer z-10 ${
+                                  isActive
+                                    ? 'text-white'
+                                    : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
+                                }`}
+                              >
+                                {isActive && (
+                                  <motion.span
+                                    layoutId="chat-active-contact"
+                                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                                    className="absolute inset-0 rounded-2xl bg-gradient-to-r from-indigo-500/25 via-purple-500/20 to-sky-500/15 border border-indigo-400/35 -z-10"
+                                  />
+                                )}
+                                <div className="relative shrink-0">
+                                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 flex items-center justify-center font-extrabold text-sm text-white shadow-md shadow-indigo-500/20">
+                                    {f.displayName.charAt(0).toUpperCase()}
+                                  </div>
+                                  <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#060916]" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-bold truncate">{f.displayName}</p>
+                                  <p className="text-[11px] text-slate-400 truncate flex items-center gap-1 mt-0.5">
+                                    <Lock className="w-2.5 h-2.5 shrink-0 text-emerald-400/80" />
+                                    @{f.username}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })
+                      )}
+                    </div>
+                  </aside>
+
+                  {/* Conversation Area */}
+                  <div className="flex-1 min-w-0 min-h-0 flex flex-col relative bg-[#070b1a]/55">
+                    {/* Conversation Header */}
+                    <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-[#060916]/50 flex items-center justify-between gap-3 shrink-0">
+                      {activeFriend ? (
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 flex items-center justify-center font-extrabold text-sm text-white shrink-0">
+                            {activeFriend.displayName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-white truncate">
+                              {activeFriend.displayName}
+                            </p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  isE2EESecured
+                                    ? 'bg-emerald-500/12 border-emerald-400/30 text-emerald-300'
+                                    : 'bg-amber-500/12 border-amber-400/30 text-amber-200'
+                                }`}
+                              >
+                                <ShieldCheck className="w-3 h-3" />
+                                {isE2EESecured ? 'Encrypted' : 'Encrypting (Keys pending)'}
                               </span>
                             </div>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="lg:col-span-3 glass-panel p-6 rounded-3xl border border-white/10 flex flex-col justify-between relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full blur-[40px] pointer-events-none" />
-
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-white/5 mb-4 gap-2">
-                      <div className="flex flex-col text-left">
-                        <div className="flex items-center gap-2">
-                          <div
-                            className={`w-2.5 h-2.5 rounded-full ${
-                              isE2EESecured
-                                ? 'bg-emerald-400 animate-pulse'
-                                : 'bg-orange-400 animate-pulse'
-                            }`}
-                          />
-                          <span className="text-xs font-bold text-white">
-                            {activeFriend
-                              ? isE2EESecured
-                                ? `E2EE Verified with ${activeFriend.displayName} (AES-256-GCM)`
-                                : `E2EE Active with ${activeFriend.displayName} (Key Bundle Pending)`
-                              : 'Select a friend to start chatting'}
-                          </span>
                         </div>
-                        <span className="text-[9px] text-muted-foreground mt-0.5 font-mono">
-                          {activeRoom
-                            ? `Room ${activeRoom.id.slice(0, 8)} • Fingerprint: ${activeFriendCode}`
-                            : 'No active chat room'}
-                        </span>
-                      </div>
+                      ) : (
+                        <p className="text-sm font-semibold text-slate-400">
+                          Select a conversation
+                        </p>
+                      )}
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {activeRoom && (
                           <button
-                            onClick={() => loadRoomMessages(activeRoom)}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white transition-colors"
-                            title="Refresh messages"
+                            type="button"
+                            onClick={() => loadRoomMessages(activeRoom, false)}
+                            className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.09] text-slate-300 hover:text-white transition-colors cursor-pointer"
+                            title="Sync messages"
+                            aria-label="Sync messages"
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
                           </button>
                         )}
                         {activeRoom && !isE2EESecured && (
                           <button
+                            type="button"
                             onClick={handleGenerateE2EEKeys}
                             disabled={isGeneratingKeys}
-                            className="px-3 py-1.5 rounded-lg bg-primary text-white text-[10px] font-bold hover:bg-primary/95 transition-all shadow-md flex items-center gap-1.5"
+                            className="px-3 h-8 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-[11px] font-bold hover:opacity-95 transition-opacity flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             {isGeneratingKeys ? (
-                              <>
-                                <Loader2 className="w-3 h-3" />
-                                <span>Registering Keys...</span>
-                              </>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
-                              <>
-                                <Key className="w-3 h-3" />
-                                <span>Register E2EE Keys</span>
-                              </>
+                              <Key className="w-3.5 h-3.5" />
                             )}
+                            <span className="hidden sm:inline">Verify Keys</span>
                           </button>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex-1 space-y-4 overflow-y-auto min-h-[300px] max-h-[350px] pr-2 scrollbar-thin">
-                      {!activeRoom ? (
-                        <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
-                          Choose a friend from the left panel to open an encrypted conversation.
-                        </div>
-                      ) : roomMessages.length === 0 ? (
-                        <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
-                          No messages yet. Say hello!
-                        </div>
-                      ) : (
-                        roomMessages.map((msg) => {
-                          const isMe = msg.senderId === currentUserId;
-                          const isPending = msg.id.startsWith('temp-');
-                          const isDeleting = deletingMessageId === msg.id;
-                          const timeLabel = msg.sentAt
-                            ? new Date(msg.sentAt).toLocaleTimeString([], {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })
-                            : '';
-                          return (
-                            <div
-                              key={msg.id}
-                              className={`group flex items-end gap-1.5 ${isMe ? 'justify-end' : 'justify-start'}`}
-                            >
-                              {isMe && !isPending && (
-                                <button
-                                  type="button"
-                                  disabled={isDeleting}
-                                  onClick={() => handleDeleteChatMessage(msg.id)}
-                                  title="Delete message"
-                                  aria-label="Delete message"
-                                  className="p-1.5 rounded-lg text-slate-400/70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer disabled:opacity-40"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              <div
-                                className={`max-w-[75%] p-3.5 rounded-2xl text-xs space-y-1 transition-opacity ${
-                                  isPending ? 'opacity-70' : 'opacity-100'
-                                } ${
-                                  isMe
-                                    ? 'bg-primary text-primary-foreground rounded-tr-none'
-                                    : 'bg-white/5 border border-white/10 text-white rounded-tl-none'
-                                }`}
-                              >
-                                <p className="break-words whitespace-pre-wrap">{msg.text}</p>
-                                <div className="flex items-center justify-end gap-2 text-[9px] text-white/55 font-mono">
-                                  {isPending && <span>Sending...</span>}
-                                  {!isPending && msg.encrypted && <span>AES-GCM</span>}
-                                  {timeLabel && <span>{timeLabel}</span>}
-                                </div>
-                              </div>
+                    {/* Messages Stream */}
+                    <div className="relative flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 sm:px-6 py-5">
+                      <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 bg-dot-matrix opacity-[0.14]"
+                      />
+                      <div className="relative flex flex-col justify-end min-h-full">
+                        {!activeRoom ? (
+                          <div className="my-auto py-12 text-center space-y-2">
+                            <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 mx-auto">
+                              <MessageSquare className="w-5 h-5" />
                             </div>
-                          );
-                        })
-                      )}
-                      <div ref={chatEndRef} />
+                            <p className="text-sm font-bold text-white">Your messages are private</p>
+                            <p className="text-xs text-slate-400">
+                              Pick a friend on the left to start a real-time encrypted chat.
+                            </p>
+                          </div>
+                        ) : roomMessages.length === 0 ? (
+                          <div className="my-auto py-12 text-center space-y-2">
+                            <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 mx-auto">
+                              <Lock className="w-5 h-5" />
+                            </div>
+                            <p className="text-sm font-bold text-white">Start the conversation</p>
+                            <p className="text-xs text-slate-400">
+                              Send a message to {activeFriend?.displayName || 'your friend'} — messages sync live.
+                            </p>
+                          </div>
+                        ) : (
+                          <AnimatePresence initial={false}>
+                            {roomMessages.map((msg, idx) => {
+                              const isMe = msg.senderId === currentUserId;
+                              const isPending = msg.id.startsWith('temp-');
+                              const isDeleting = deletingMessageId === msg.id;
+                              const prevMsg = roomMessages[idx - 1];
+                              const nextMsg = roomMessages[idx + 1];
+                              const sameAsPrev = prevMsg?.senderId === msg.senderId;
+                              const sameAsNext = nextMsg?.senderId === msg.senderId;
+
+                              const msgDateObj = msg.sentAt ? new Date(msg.sentAt) : null;
+                              const prevDateObj = prevMsg?.sentAt ? new Date(prevMsg.sentAt) : null;
+                              const dateKey = msgDateObj ? msgDateObj.toDateString() : '';
+                              const prevDateKey = prevDateObj ? prevDateObj.toDateString() : '';
+                              const showDateDivider = msgDateObj && dateKey !== prevDateKey;
+                              const dateLabel = msgDateObj
+                                ? dateKey === new Date().toDateString()
+                                  ? 'Today'
+                                  : msgDateObj.toLocaleDateString(undefined, {
+                                      weekday: 'short',
+                                      month: 'short',
+                                      day: 'numeric',
+                                    })
+                                : '';
+                              const timeLabel = msgDateObj
+                                ? msgDateObj.toLocaleTimeString([], {
+                                    hour: 'numeric',
+                                    minute: '2-digit',
+                                  })
+                                : '';
+
+                              return (
+                                <div key={msg.id} className={sameAsPrev && !showDateDivider ? 'mt-1' : 'mt-3.5'}>
+                                  {showDateDivider && (
+                                    <div className="flex justify-center my-4">
+                                      <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                        {dateLabel}
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  <motion.div
+                                    layout
+                                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.92 }}
+                                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                    className={`group flex items-end gap-2 ${
+                                      isMe ? 'justify-end' : 'justify-start'
+                                    }`}
+                                  >
+                                    {!isMe && (
+                                      <div className="w-7 shrink-0">
+                                        {!sameAsNext && (
+                                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 border border-white/10 flex items-center justify-center text-[10px] font-bold text-white">
+                                            {(activeFriend?.displayName || 'F').charAt(0).toUpperCase()}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {isMe && !isPending && (
+                                      <button
+                                        type="button"
+                                        disabled={isDeleting}
+                                        onClick={() => handleDeleteChatMessage(msg.id)}
+                                        title="Delete message"
+                                        aria-label="Delete message"
+                                        className="p-1.5 rounded-lg text-slate-500 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-rose-400 hover:bg-rose-500/15 transition-all cursor-pointer disabled:opacity-40"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+
+                                    <div
+                                      className={`max-w-[78%] sm:max-w-[68%] px-3.5 py-2.5 text-[13px] leading-relaxed transition-opacity ${
+                                        isPending ? 'opacity-70' : 'opacity-100'
+                                      } ${
+                                        isMe
+                                          ? `bg-gradient-to-br from-indigo-500 via-violet-500 to-purple-500 text-white shadow-md shadow-indigo-950/50 rounded-2xl ${
+                                              sameAsNext ? '' : 'rounded-br-md'
+                                            }`
+                                          : `bg-white/[0.08] border border-white/[0.09] text-slate-100 rounded-2xl ${
+                                              sameAsNext ? '' : 'rounded-bl-md'
+                                            }`
+                                      }`}
+                                    >
+                                      <p className="break-words whitespace-pre-wrap">{msg.text}</p>
+                                      <div
+                                        className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
+                                          isMe ? 'text-white/70' : 'text-slate-400'
+                                        }`}
+                                      >
+                                        {isPending ? (
+                                          <span>Sending...</span>
+                                        ) : (
+                                          <>
+                                            {msg.encrypted && <Lock className="w-2.5 h-2.5 opacity-75" />}
+                                            <span>{timeLabel}</span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </motion.div>
+                                </div>
+                              );
+                            })}
+                          </AnimatePresence>
+                        )}
+                        <div ref={chatEndRef} />
+                      </div>
                     </div>
 
+                    {/* Modern Pill Composer */}
                     <form
                       onSubmit={handleSendChatMessage}
-                      className="flex gap-2 border-t border-white/5 pt-4 mt-4"
+                      className="px-4 sm:px-6 py-3.5 border-t border-white/[0.08] bg-[#050816]/85 flex items-center gap-2.5 shrink-0"
                     >
-                      <input
-                        type="text"
-                        disabled={!activeRoom || isSendingChat}
-                        value={messageText}
-                        onChange={(e) => setMessageText(e.target.value)}
-                        placeholder={
-                          activeRoom ? 'Type an encrypted message...' : 'Select a friend first...'
-                        }
-                        className="flex-1 h-10 px-4 rounded-xl bg-white/5 border border-white/10 text-xs focus:outline-none focus:border-primary text-white disabled:opacity-50"
-                      />
-                      <button
+                      <div className="relative flex-1 min-w-0">
+                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          disabled={!activeRoom}
+                          value={messageText}
+                          onChange={(e) => setMessageText(e.target.value)}
+                          placeholder={
+                            activeRoom
+                              ? `Message ${activeFriend?.displayName || 'friend'}...`
+                              : 'Select a friend to message...'
+                          }
+                          className="w-full h-11 pl-10 pr-4 rounded-2xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50 transition-all"
+                        />
+                      </div>
+                      <motion.button
                         type="submit"
-                        disabled={!activeRoom || isSendingChat || !messageText.trim()}
-                        className="px-4 h-10 bg-primary text-white rounded-xl flex items-center justify-center hover:opacity-95 transition-opacity disabled:opacity-50"
+                        whileHover={{ scale: activeRoom && messageText.trim() ? 1.04 : 1 }}
+                        whileTap={{ scale: activeRoom && messageText.trim() ? 0.95 : 1 }}
+                        disabled={!activeRoom || !messageText.trim()}
+                        className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 disabled:opacity-40 cursor-pointer shrink-0 transition-opacity"
+                        aria-label="Send message"
                       >
-                        {isSendingChat ? <Loader2 className="w-4 h-4" /> : <Send className="w-4 h-4" />}
-                      </button>
+                        <Send className="w-4 h-4" />
+                      </motion.button>
                     </form>
                   </div>
                 </motion.div>
