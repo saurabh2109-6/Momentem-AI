@@ -19,7 +19,9 @@ import {
   Send,
   Key,
   Lock,
+  Phone,
   ShieldCheck,
+  Video,
   Edit2,
   Trash2,
   UserPlus,
@@ -2967,6 +2969,48 @@ export default function DashboardPage() {
                       )}
 
                       <div className="flex items-center gap-2 shrink-0">
+                        {activeFriend && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                window.dispatchEvent(
+                                  new CustomEvent('momentum:start-call', {
+                                    detail: {
+                                      friendId: activeFriend.userId,
+                                      friendName: activeFriend.displayName,
+                                      mode: 'audio',
+                                    },
+                                  }),
+                                )
+                              }
+                              className="p-2 rounded-xl bg-emerald-500/12 border border-emerald-400/25 hover:bg-emerald-500/22 text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer"
+                              title="Start audio call"
+                              aria-label="Start audio call"
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                window.dispatchEvent(
+                                  new CustomEvent('momentum:start-call', {
+                                    detail: {
+                                      friendId: activeFriend.userId,
+                                      friendName: activeFriend.displayName,
+                                      mode: 'video',
+                                    },
+                                  }),
+                                )
+                              }
+                              className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-400/30 hover:bg-indigo-500/25 text-indigo-200 hover:text-white transition-colors cursor-pointer"
+                              title="Start video call"
+                              aria-label="Start video call"
+                            >
+                              <Video className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
                         {activeRoom && (
                           <button
                             type="button"

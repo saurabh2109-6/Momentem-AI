@@ -1,14 +1,29 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { BattlesGateway } from '../studymate/battles.gateway';
+import { RedisService } from '../redis/redis.service';
 import { RegisterKeysDto, CreateRoomDto, SendMessageDto } from './dto/keys.dto';
 import * as crypto from 'crypto';
+
+export interface CallSignalPayload {
+  id: string;
+  callId: string;
+  fromUserId: string;
+  fromName: string;
+  toUserId: string;
+  type: 'offer' | 'answer' | 'ice' | 'reject' | 'hangup';
+  mode: 'audio' | 'video';
+  sdp?: any;
+  candidate?: any;
+  createdAt: string;
+}
 
 @Injectable()
 export class ChatService {
   constructor(
     private prisma: PrismaService,
     @Optional() private battlesGateway?: BattlesGateway,
+    @Optional() private redis?: RedisService,
   ) {}
 
   /**
@@ -599,5 +614,120 @@ export class ChatService {
         ...m,
         sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
       }));
+  }
+
+  /**
+   * Relays a WebRTC call signaling packet over Socket.IO AND queues it in
+   * Postgres-backed cache so signaling succeeds even across separate serverless instances.
+   */
+  async sendCallSignal(
+    fromUserId: string,
+    body: {
+      toUserId: string;
+      callId: string;
+      type: 'offer' | 'answer' | 'ice' | 'reject' | 'hangup';
+      mode?: 'audio' | 'video';
+      sdp?: any;
+      candidate?: any;
+    },
+  ) {
+    if (!body?.toUserId || !body?.callId || !body?.type) {
+      throw new BadRequestException('Invalid call signal payload');
+    }
+    if (body.toUserId === fromUserId) {
+      throw new BadRequestException('Cannot call yourself');
+    }
+
+    // Verify accepted friendship so non-friends cannot initiate calls
+    let isFriend = false;
+    let fromName = 'Someone';
+
+    if (this.prisma.isFallbackMode) {
+      isFriend = this.prisma.getMockFriendships().some(
+        (f) =>
+          f.status === 'ACCEPTED' &&
+          ((f.senderId === fromUserId && f.receiverId === body.toUserId) ||
+            (f.senderId === body.toUserId && f.receiverId === fromUserId)),
+      );
+      const u = this.prisma.getMockUsers().find((x) => x.id === fromUserId);
+      const p = this.prisma.getMockProfiles().find((x) => x.userId === fromUserId);
+      fromName = p?.displayName || u?.username || fromName;
+    } else {
+      const [link, sender] = await Promise.all([
+        this.prisma.friendship.findFirst({
+          where: {
+            status: 'ACCEPTED',
+            OR: [
+              { senderId: fromUserId, receiverId: body.toUserId },
+              { senderId: body.toUserId, receiverId: fromUserId },
+            ],
+          },
+          select: { id: true },
+        }),
+        this.prisma.user.findUnique({
+          where: { id: fromUserId },
+          select: { username: true, profile: { select: { displayName: true } } },
+        }),
+      ]);
+      isFriend = Boolean(link);
+      fromName = sender?.profile?.displayName || sender?.username || fromName;
+    }
+
+    if (!isFriend) {
+      throw new ForbiddenException('You can only call accepted friends');
+    }
+
+    const signal: CallSignalPayload = {
+      id: crypto.randomUUID(),
+      callId: body.callId,
+      fromUserId,
+      fromName,
+      toUserId: body.toUserId,
+      type: body.type,
+      mode: body.mode === 'video' ? 'video' : 'audio',
+      sdp: body.sdp ?? undefined,
+      candidate: body.candidate ?? undefined,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Instant Socket.IO relay
+    this.battlesGateway?.emitCallSignal(body.toUserId, signal);
+
+    // Durable short-lived queue fallback (TTL 90s)
+    if (this.redis) {
+      const key = `call_signals:${body.toUserId}`;
+      const existingRaw = await this.redis.get(key);
+      let queue: CallSignalPayload[] = [];
+      if (existingRaw) {
+        try {
+          const parsed = JSON.parse(existingRaw);
+          if (Array.isArray(parsed)) queue = parsed;
+        } catch {
+          queue = [];
+        }
+      }
+      queue.push(signal);
+      if (queue.length > 60) queue = queue.slice(-60);
+      await this.redis.set(key, JSON.stringify(queue), 90);
+    }
+
+    return { ok: true, id: signal.id };
+  }
+
+  /**
+   * Drains pending WebRTC signaling packets queued for the authenticated user.
+   */
+  async popCallSignals(userId: string) {
+    if (!this.redis) return { signals: [] };
+    const key = `call_signals:${userId}`;
+    const raw = await this.redis.get(key);
+    if (!raw) return { signals: [] };
+    await this.redis.del(key);
+    try {
+      const parsed = JSON.parse(raw);
+      return { signals: Array.isArray(parsed) ? parsed : [] };
+    } catch {
+      return { signals: [] };
+    }
   }
 }

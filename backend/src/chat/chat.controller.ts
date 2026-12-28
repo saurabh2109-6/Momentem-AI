@@ -61,4 +61,25 @@ export class ChatController {
   ) {
     return this.chatService.deleteMessage(userId, roomId, messageId);
   }
+
+  @Post('call/signal')
+  async sendCallSignal(
+    @GetUser('id') userId: string,
+    @Body()
+    body: {
+      toUserId: string;
+      callId: string;
+      type: 'offer' | 'answer' | 'ice' | 'reject' | 'hangup';
+      mode?: 'audio' | 'video';
+      sdp?: any;
+      candidate?: any;
+    },
+  ) {
+    return this.chatService.sendCallSignal(userId, body);
+  }
+
+  @Get('call/signals')
+  async popCallSignals(@GetUser('id') userId: string) {
+    return this.chatService.popCallSignals(userId);
+  }
 }

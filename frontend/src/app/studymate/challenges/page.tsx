@@ -14,11 +14,13 @@ import {
   Inbox,
   Layers,
   Loader2,
+  Search,
   Send,
   ShieldAlert,
   Sparkles,
   Swords,
   Target,
+  Trophy,
   Users,
   X,
 } from 'lucide-react';
@@ -57,6 +59,7 @@ interface ChallengeRow {
   timePerQuestionSec: number;
   status: string;
   battleId?: string | null;
+  battleStatus?: 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
   sender?: { displayName?: string; username?: string } | null;
   receiver?: { displayName?: string; username?: string } | null;
 }
@@ -140,6 +143,9 @@ function ChallengesPageContent() {
   const [submitting, setSubmitting] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+  const [friendPickerOpen, setFriendPickerOpen] = useState(false);
+  const [friendSearch, setFriendSearch] = useState('');
+  const [friendFilter, setFriendFilter] = useState<'all' | 'online'>('all');
 
   const loadChallengesAndFriends = useCallback(async () => {
     try {
@@ -318,6 +324,21 @@ function ChallengesPageContent() {
 
   const onlineCount = friends.filter((f) => f.isOnline).length;
   const pendingIncomingCount = incoming.filter((c) => c.status === 'PENDING').length;
+  const selectedFriend = friends.find((f) => f.userId === friendUserId) || null;
+  const filteredFriends = friends.filter((f) => {
+    if (friendFilter === 'online' && !f.isOnline) return false;
+    const q = friendSearch.trim().toLowerCase();
+    if (!q) return true;
+    return f.displayName.toLowerCase().includes(q) || f.username.toLowerCase().includes(q);
+  });
+
+  const getDisplayStatus = (c: ChallengeRow): { label: string; styleKey: string } => {
+    if (c.battleStatus === 'COMPLETED') return { label: 'COMPLETED', styleKey: 'COMPLETED' };
+    if (c.battleStatus === 'CANCELLED') return { label: 'CANCELLED', styleKey: 'REJECTED' };
+    if (c.battleStatus === 'IN_PROGRESS') return { label: 'LIVE', styleKey: 'PENDING' };
+    if (c.battleStatus === 'WAITING') return { label: 'WAITING', styleKey: 'ACCEPTED' };
+    return { label: c.status, styleKey: c.status };
+  };
 
   return (
     <StudyMateShell
@@ -456,56 +477,65 @@ function ChallengesPageContent() {
                 </div>
               ) : (
                 <>
-                  {/* Visual Opponent Picker */}
+                  {/* Compact Opponent Selector + Pop-Up Modal Trigger */}
                   <div>
-                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2.5">
-                      <Users className="w-3.5 h-3.5 text-indigo-300" />
-                      Choose Opponent
+                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between gap-2 mb-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-indigo-300" />
+                        Opponent
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-500 normal-case">
+                        {friends.length} friend{friends.length === 1 ? '' : 's'} ({onlineCount} online)
+                      </span>
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                      {friends.map((f) => {
-                        const selected = friendUserId === f.userId;
-                        return (
-                          <button
-                            key={f.userId}
-                            type="button"
-                            onClick={() => setFriendUserId(f.userId)}
-                            className={`relative p-3 rounded-2xl border text-left flex items-center gap-3 transition-all cursor-pointer min-w-0 ${
-                              selected
-                                ? 'bg-indigo-500/18 border-indigo-400/60 shadow-[0_0_20px_rgba(99,102,241,0.18)]'
-                                : 'bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.06] hover:border-white/15'
-                            }`}
-                          >
-                            <div className="relative shrink-0">
-                              <div
-                                className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarGradient(
-                                  f.displayName,
-                                )} flex items-center justify-center font-extrabold text-sm text-white`}
-                              >
-                                {f.displayName.charAt(0).toUpperCase()}
-                              </div>
+                    <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+                      {selectedFriend ? (
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            <div
+                              className={`w-11 h-11 rounded-full bg-gradient-to-br ${avatarGradient(
+                                selectedFriend.displayName,
+                              )} flex items-center justify-center font-extrabold text-sm text-white`}
+                            >
+                              {selectedFriend.displayName.charAt(0).toUpperCase()}
+                            </div>
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0b1024] ${
+                                selectedFriend.isOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                              }`}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-white truncate">
+                              {selectedFriend.displayName}
+                            </p>
+                            <p className="text-xs text-slate-400 truncate">
+                              @{selectedFriend.username} ·{' '}
                               <span
-                                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0b1024] ${
-                                  f.isOnline ? 'bg-emerald-400' : 'bg-slate-500'
-                                }`}
-                              />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-bold text-white truncate">
-                                {f.displayName}
-                              </p>
-                              <p className="text-[11px] text-slate-400 truncate">
-                                @{f.username} · {f.isOnline ? 'Online' : 'Offline'}
-                              </p>
-                            </div>
-                            {selected && (
-                              <span className="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center text-white shrink-0">
-                                <Check className="w-3 h-3" />
+                                className={
+                                  selectedFriend.isOnline ? 'text-emerald-300' : 'text-slate-400'
+                                }
+                              >
+                                {selectedFriend.isOnline ? 'Online' : 'Offline'}
                               </span>
-                            )}
-                          </button>
-                        );
-                      })}
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400">No friend selected yet</p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFriendSearch('');
+                          setFriendFilter('all');
+                          setFriendPickerOpen(true);
+                        }}
+                        className="px-4 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/40 hover:bg-indigo-500/30 text-xs font-bold text-indigo-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        {selectedFriend ? 'Change Friend' : 'Choose Friend'}
+                      </button>
                     </div>
                   </div>
 
@@ -841,7 +871,15 @@ function ChallengesPageContent() {
                               <X className="w-4 h-4" />
                             </button>
                           </div>
-                        ) : c.battleId ? (
+                        ) : c.battleId && c.battleStatus === 'COMPLETED' ? (
+                          <Link
+                            href={`/studymate/battles/${c.battleId}/results`}
+                            className="w-full h-8 rounded-xl bg-white/[0.06] border border-emerald-400/30 hover:bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                          >
+                            <Trophy className="w-3.5 h-3.5" />
+                            View Results <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        ) : c.battleId && c.battleStatus !== 'CANCELLED' ? (
                           <Link
                             href={`/studymate/battles/${c.battleId}`}
                             className="inline-flex items-center gap-1.5 text-xs text-indigo-300 font-bold hover:text-indigo-200"
@@ -851,10 +889,10 @@ function ChallengesPageContent() {
                         ) : (
                           <span
                             className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusStyle(
-                              c.status,
+                              getDisplayStatus(c).styleKey,
                             )}`}
                           >
-                            {c.status}
+                            {getDisplayStatus(c).label}
                           </span>
                         )}
                       </div>
@@ -885,6 +923,9 @@ function ChallengesPageContent() {
                   {outgoing.map((c) => {
                     const receiverName =
                       c.receiver?.displayName || c.receiver?.username || 'Friend';
+                    const displayStatus = getDisplayStatus(c);
+                    const isCompleted = c.battleStatus === 'COMPLETED';
+                    const isCancelled = c.battleStatus === 'CANCELLED';
                     return (
                       <div
                         key={c.id}
@@ -910,21 +951,29 @@ function ChallengesPageContent() {
                           </div>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${statusStyle(
-                              c.status,
+                              displayStatus.styleKey,
                             )}`}
                           >
-                            {c.status}
+                            {displayStatus.label}
                           </span>
                         </div>
 
-                        {c.battleId && (
+                        {c.battleId && isCompleted ? (
+                          <Link
+                            href={`/studymate/battles/${c.battleId}/results`}
+                            className="w-full h-8 rounded-xl bg-white/[0.06] border border-emerald-400/30 hover:bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                          >
+                            <Trophy className="w-3.5 h-3.5" />
+                            View Results <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        ) : c.battleId && !isCancelled ? (
                           <Link
                             href={`/studymate/battles/${c.battleId}`}
                             className="w-full h-8 rounded-xl bg-gradient-to-r from-indigo-500/85 to-purple-500/85 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
                           >
                             Join Arena <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
-                        )}
+                        ) : null}
                       </div>
                     );
                   })}
@@ -934,6 +983,127 @@ function ChallengesPageContent() {
           </div>
         </div>
       </div>
+      {/* Searchable Friend Picker Pop-Up Modal */}
+      <AnimatePresence>
+        {friendPickerOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/75"
+              onClick={() => setFriendPickerOpen(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 w-full max-w-md rounded-3xl border border-white/15 bg-[#080d1e] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
+            >
+              <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-extrabold text-white">Choose an Opponent</h3>
+                  <p className="text-xs text-slate-400">
+                    {friends.length} friend{friends.length === 1 ? '' : 's'} · {onlineCount} online
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFriendPickerOpen(false)}
+                  className="p-1.5 rounded-xl bg-white/[0.05] text-slate-400 hover:text-white cursor-pointer"
+                  aria-label="Close friend selector"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-4 border-b border-white/[0.06] space-y-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={friendSearch}
+                    onChange={(e) => setFriendSearch(e.target.value)}
+                    placeholder="Search by name or @username..."
+                    className="w-full h-10 pl-10 pr-4 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  {(['all', 'online'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setFriendFilter(tab)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                        friendFilter === tab
+                          ? 'bg-indigo-500/25 border-indigo-400/45 text-indigo-200'
+                          : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {tab === 'all' ? `All (${friends.length})` : `Online (${onlineCount})`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3 overflow-y-auto scrollbar-thin space-y-1.5 flex-1">
+                {filteredFriends.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400">
+                    No matching friends found.
+                  </p>
+                ) : (
+                  filteredFriends.map((f) => {
+                    const selected = f.userId === friendUserId;
+                    return (
+                      <button
+                        key={f.userId}
+                        type="button"
+                        onClick={() => {
+                          setFriendUserId(f.userId);
+                          setFriendPickerOpen(false);
+                        }}
+                        className={`w-full p-3 rounded-2xl border flex items-center gap-3 text-left transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-indigo-500/20 border-indigo-400/50'
+                            : 'bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="relative shrink-0">
+                          <div
+                            className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarGradient(
+                              f.displayName,
+                            )} flex items-center justify-center font-bold text-sm text-white`}
+                          >
+                            {f.displayName.charAt(0).toUpperCase()}
+                          </div>
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#080d1e] ${
+                              f.isOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                            }`}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-white truncate">{f.displayName}</p>
+                          <p className="text-[11px] text-slate-400 truncate">
+                            @{f.username} · {f.isOnline ? 'Online' : 'Offline'}
+                          </p>
+                        </div>
+                        {selected && (
+                          <span className="w-6 h-6 rounded-full bg-indigo-500 flex items-center justify-center text-white shrink-0">
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </StudyMateShell>
   );
 }

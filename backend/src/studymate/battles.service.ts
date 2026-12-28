@@ -1105,24 +1105,50 @@ export class BattlesService {
     const users = await this.loadUserSummaries([ch.senderId, ch.receiverId]);
     let examName = 'Exam';
     let subjectName = 'Subject';
+    let battleStatus: string | null = null;
+    let winnerId: string | null = null;
+    let isDraw = false;
+
     if (this.prisma.isFallbackMode) {
       examName = this.prisma.getMockTable<any>('exams').find((e) => e.id === ch.examId)?.name || examName;
       subjectName =
         this.prisma.getMockTable<any>('subjects').find((s) => s.id === ch.subjectId)?.name ||
         subjectName;
+      if (ch.battleId) {
+        const b = this.prisma.getMockTable<any>('battles').find((x) => x.id === ch.battleId);
+        if (b) {
+          battleStatus = b.status;
+          winnerId = b.winnerId ?? null;
+          isDraw = Boolean(b.isDraw);
+        }
+      }
     } else {
-      const [exam, subject] = await Promise.all([
+      const [exam, subject, battle] = await Promise.all([
         this.prisma.exam.findUnique({ where: { id: ch.examId }, select: { name: true } }),
         this.prisma.subject.findUnique({ where: { id: ch.subjectId }, select: { name: true } }),
+        ch.battleId
+          ? this.prisma.battle.findUnique({
+              where: { id: ch.battleId },
+              select: { status: true, winnerId: true, isDraw: true },
+            })
+          : Promise.resolve(null),
       ]);
       examName = exam?.name || examName;
       subjectName = subject?.name || subjectName;
+      if (battle) {
+        battleStatus = battle.status;
+        winnerId = battle.winnerId ?? null;
+        isDraw = Boolean(battle.isDraw);
+      }
     }
 
     return {
       ...ch,
       examName,
       subjectName,
+      battleStatus,
+      winnerId,
+      isDraw,
       sender: users.get(ch.senderId) || null,
       receiver: users.get(ch.receiverId) || null,
     };

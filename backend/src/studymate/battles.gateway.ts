@@ -152,6 +152,25 @@ export class BattlesGateway implements OnGatewayConnection, OnGatewayDisconnect 
     }
   }
 
+  emitCallSignal(toUserId: string, signal: any) {
+    if (!this.server || !toUserId) return;
+    this.server.to(`user:${toUserId}`).emit('call:signal', signal);
+  }
+
+  emitBattleStateSync(userIds: string[], event: string, payload: any) {
+    if (!this.server || !Array.isArray(userIds)) return;
+    for (const uid of userIds) {
+      if (uid) {
+        this.server.to(`user:${uid}`).emit(event, payload);
+      }
+    }
+  }
+
+  emitBattleRoomEvent(battleId: string, event: string, payload: any) {
+    if (!this.server || !battleId) return;
+    this.server.to(`battle:${battleId}`).emit(event, payload);
+  }
+
   private clearBattleTimer(battleId: string) {
     const existing = this.activeQuestionTimers.get(battleId);
     if (existing) {

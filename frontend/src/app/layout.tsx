@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { RealtimeChallengeBanner } from "@/components/RealtimeChallengeBanner";
+import { ChatCallOverlay } from "@/components/ChatCallOverlay";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
 const geistSans = Geist({
@@ -35,6 +36,7 @@ export default function RootLayout({
         <LanguageProvider>
           {children}
           <RealtimeChallengeBanner />
+          <ChatCallOverlay />
         </LanguageProvider>
       </body>
     </html>

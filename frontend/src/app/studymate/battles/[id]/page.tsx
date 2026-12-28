@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Clock, Loader2, ShieldCheck, Swords } from 'lucide-react';
@@ -81,6 +81,9 @@ export default function LiveBattleArenaPage() {
     Partial<Record<SupportedLanguageCode, Record<string, { statement: string; options: string[] }>>>
   >({});
   const [translating, setTranslating] = useState(false);
+  const currentQuestionIdRef = useRef<string | null>(null);
+  const advancingRef = useRef(false);
+  const initializedLangRef = useRef(false);
 
   const applySyncedState = useCallback(
     (nextState: BattleStatePayload, uid: string) => {
@@ -89,10 +92,16 @@ export default function LiveBattleArenaPage() {
         return;
       }
 
+      const nextQId = nextState.currentQuestion?.id ?? null;
+      if (currentQuestionIdRef.current && nextQId && nextQId !== currentQuestionIdRef.current) {
+        setSelectedAnswer(null);
+      }
+      currentQuestionIdRef.current = nextQId;
+
       setState(nextState);
-      if (nextState.battle?.language) {
-        const normalized = normalizeQuestionLanguage(nextState.battle.language);
-        setBattleDisplayLang((prev) => prev || normalized);
+      if (!initializedLangRef.current && nextState.battle?.language) {
+        initializedLangRef.current = true;
+        setBattleDisplayLang(normalizeQuestionLanguage(nextState.battle.language));
       }
       setSecondsLeft(Math.max(0, Math.ceil((nextState.battle.remainingMs || 0) / 1000)));
 
@@ -104,6 +113,15 @@ export default function LiveBattleArenaPage() {
     [battleId, router],
   );
 
+  const fetchBattleState = useCallback(async () => {
+    try {
+      const res = await api.get(`/studymate/battles/${battleId}`);
+      applySyncedState(res.data, myUserId);
+    } catch {
+      // Keep current state on transient poll error
+    }
+  }, [applySyncedState, battleId, myUserId]);
+
   useEffect(() => {
     const userIdLocal = myUserId;
 
@@ -113,10 +131,9 @@ export default function LiveBattleArenaPage() {
       .catch(() => setError('Could not load battle arena.'));
 
     const socket = getBattleSocket();
-    if (!socket) return;
 
     const joinAndSync = () => {
-      socket.emit('battle:join', { battleId });
+      socket?.emit('battle:join', { battleId });
     };
 
     const onSync = (payload: BattleStatePayload) => {
@@ -140,45 +157,81 @@ export default function LiveBattleArenaPage() {
       router.replace(`/studymate/battles/${battleId}/results`);
     };
 
-    socket.on('connect', joinAndSync);
-    socket.on('battle:state_sync', onSync);
-    socket.on('battle:started', onSync);
-    socket.on('battle:next_question', onNextQuestion);
-    socket.on('battle:answer_status', onAnswerStatus);
-    socket.on('battle:completed', onCompleted);
-
-    if (socket.connected) {
-      joinAndSync();
+    if (socket) {
+      socket.on('connect', joinAndSync);
+      socket.on('battle:state_sync', onSync);
+      socket.on('battle:started', onSync);
+      socket.on('battle:next_question', onNextQuestion);
+      socket.on('battle:answer_status', onAnswerStatus);
+      socket.on('battle:completed', onCompleted);
+      if (socket.connected) {
+        joinAndSync();
+      }
     }
 
+    // Serverless-safe sync poll guarantees both players stay synchronized across instances
+    const syncTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchBattleState();
+      }
+    }, 1500);
+
     return () => {
-      socket.off('connect', joinAndSync);
-      socket.off('battle:state_sync', onSync);
-      socket.off('battle:started', onSync);
-      socket.off('battle:next_question', onNextQuestion);
-      socket.off('battle:answer_status', onAnswerStatus);
-      socket.off('battle:completed', onCompleted);
+      clearInterval(syncTimer);
+      if (socket) {
+        socket.off('connect', joinAndSync);
+        socket.off('battle:state_sync', onSync);
+        socket.off('battle:started', onSync);
+        socket.off('battle:next_question', onNextQuestion);
+        socket.off('battle:answer_status', onAnswerStatus);
+        socket.off('battle:completed', onCompleted);
+      }
     };
-  }, [applySyncedState, battleId, myUserId, router]);
+  }, [applySyncedState, battleId, fetchBattleState, myUserId, router]);
 
   useEffect(() => {
     if (!state || state.battle.status !== 'IN_PROGRESS') return;
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => Math.max(0, prev - 1));
+      setSecondsLeft((prev) => {
+        const next = Math.max(0, prev - 1);
+        if (next === 0 && !advancingRef.current) {
+          advancingRef.current = true;
+          api
+            .post(`/studymate/battles/${battleId}/advance`)
+            .then((res) => {
+              if (res.data?.state) applySyncedState(res.data.state, myUserId);
+            })
+            .catch(() => {
+              // Next sync poll will reconcile
+            })
+            .finally(() => {
+              setTimeout(() => {
+                advancingRef.current = false;
+              }, 1200);
+            });
+        }
+        return next;
+      });
     }, 1000);
     return () => clearInterval(timer);
-  }, [state]);
+  }, [applySyncedState, battleId, myUserId, state]);
 
-  const handleReady = () => {
-    const socket = getBattleSocket();
-    if (!socket) return;
-    socket.emit('battle:ready', { battleId });
+  const handleReady = async () => {
+    setError(null);
+    try {
+      const res = await api.post(`/studymate/battles/${battleId}/ready`);
+      if (res.data?.state) {
+        applySyncedState(res.data.state, myUserId);
+      }
+    } catch (err: any) {
+      const msg = err?.response?.data?.message;
+      setError(typeof msg === 'string' ? msg : 'Could not signal ready state.');
+    }
   };
 
-  const handleSubmitAnswer = () => {
+  const handleSubmitAnswer = async () => {
     const q = state?.currentQuestion;
-    const socket = getBattleSocket();
-    if (!q || !socket || hasSubmittedCurrent || submitting) return;
+    if (!q || hasSubmittedCurrent || submitting) return;
     if (
       selectedAnswer === null ||
       selectedAnswer === undefined ||
@@ -190,22 +243,29 @@ export default function LiveBattleArenaPage() {
 
     setSubmitting(true);
     setError(null);
-    socket.emit(
-      'battle:submit_answer',
-      {
-        battleId,
+    try {
+      const res = await api.post(`/studymate/battles/${battleId}/answer`, {
         questionId: q.id,
         submittedAnswer: selectedAnswer,
-      },
-      (ack?: { ok?: boolean; error?: string }) => {
-        setSubmitting(false);
-        if (ack && !ack.ok) {
-          setError(ack.error || 'Submission rejected');
-        } else {
-          setHasSubmittedCurrent(true);
-        }
-      },
-    );
+      });
+      setHasSubmittedCurrent(true);
+      if (res.data?.state) {
+        applySyncedState(res.data.state, myUserId);
+      }
+    } catch (err: any) {
+      const msg = err?.response?.data?.message;
+      const errText = Array.isArray(msg) ? msg.join(' • ') : msg;
+      // Re-sync state if question already expired or advanced
+      if (err?.response?.status === 409) {
+        setHasSubmittedCurrent(true);
+        void fetchBattleState();
+      } else {
+        setError(errText || 'Failed to submit answer. Please try again.');
+        void fetchBattleState();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleBattleLanguageSwitch = async (targetCode: SupportedLanguageCode) => {

@@ -236,6 +236,91 @@ export class StudyMateController {
     return this.battlesService.getBattleState(userId, battleId);
   }
 
+  @Post('battles/:battleId/ready')
+  @HttpCode(HttpStatus.OK)
+  async markBattleReady(@GetUser('id') userId: string, @Param('battleId') battleId: string) {
+    const res = await this.battlesService.markParticipantReady(userId, battleId);
+    const memberIds = (res.state?.participants || []).map((p: any) => p.userId).filter(Boolean);
+    if (res.startedNow) {
+      this.battlesGateway.emitBattleStateSync(memberIds, 'battle:started', res.state);
+    } else {
+      this.battlesGateway.emitBattleStateSync(memberIds, 'battle:state_sync', res.state);
+    }
+    return res;
+  }
+
+  @Post('battles/:battleId/answer')
+  @HttpCode(HttpStatus.OK)
+  async submitBattleAnswerHttp(
+    @GetUser('id') userId: string,
+    @Param('battleId') battleId: string,
+    @Body() body: { questionId: string; submittedAnswer: unknown },
+  ) {
+    const submission = await this.battlesService.submitBattleAnswer(
+      userId,
+      battleId,
+      body.questionId,
+      body.submittedAnswer,
+    );
+
+    const preAdvanceState = await this.battlesService.formatBattleForUser(userId, battleId);
+    const memberIds = (preAdvanceState?.participants || []).map((p: any) => p.userId).filter(Boolean);
+
+    this.battlesGateway.emitBattleStateSync(memberIds, 'battle:answer_status', {
+      battleId,
+      questionIndex: submission.questionIndex,
+      userId,
+      status: 'Answer submitted',
+    });
+
+    if (submission.bothAnswered) {
+      const advanceRes = await this.battlesService.advanceBattleQuestion(
+        battleId,
+        submission.questionIndex,
+      );
+      if (advanceRes?.completed) {
+        const finalState = await this.battlesService.formatBattleForUser(userId, battleId);
+        this.battlesGateway.emitBattleStateSync(memberIds, 'battle:completed', finalState);
+        return { ok: true, bothAnswered: true, completed: true, state: finalState };
+      }
+      if (advanceRes && !advanceRes.completed) {
+        const nextState = await this.battlesService.formatBattleForUser(userId, battleId);
+        this.battlesGateway.emitBattleStateSync(memberIds, 'battle:next_question', nextState);
+        return { ok: true, bothAnswered: true, completed: false, state: nextState };
+      }
+    }
+
+    return { ok: true, bothAnswered: submission.bothAnswered, completed: false, state: preAdvanceState };
+  }
+
+  @Post('battles/:battleId/advance')
+  @HttpCode(HttpStatus.OK)
+  async advanceBattleOnTimeout(
+    @GetUser('id') userId: string,
+    @Param('battleId') battleId: string,
+  ) {
+    const state = await this.battlesService.formatBattleForUser(userId, battleId);
+    if (state.battle.status !== 'IN_PROGRESS') {
+      return { advanced: false, state };
+    }
+    // Only allow timeout advance when the server clock actually reached expiry (with 500ms slack)
+    if ((state.battle.remainingMs ?? 1) > 500) {
+      return { advanced: false, state };
+    }
+    const advanceRes = await this.battlesService.advanceBattleQuestion(
+      battleId,
+      state.battle.currentQuestionIndex,
+    );
+    const updatedState = await this.battlesService.formatBattleForUser(userId, battleId);
+    const memberIds = (updatedState?.participants || []).map((p: any) => p.userId).filter(Boolean);
+    if (advanceRes?.completed) {
+      this.battlesGateway.emitBattleStateSync(memberIds, 'battle:completed', updatedState);
+    } else if (advanceRes) {
+      this.battlesGateway.emitBattleStateSync(memberIds, 'battle:next_question', updatedState);
+    }
+    return { advanced: Boolean(advanceRes), state: updatedState };
+  }
+
   @Post('battles/:battleId/translate')
   @HttpCode(HttpStatus.OK)
   translateBattle(
