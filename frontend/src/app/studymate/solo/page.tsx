@@ -211,7 +211,7 @@ function SoloQuizSetupInner() {
                 value={course}
                 onChange={(e) => setCourse(e.target.value)}
                 placeholder="e.g. B.Tech CSE, UPSC Prep, Class 12"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
               <datalist id="solo-course-list">
                 {COURSE_SUGGESTIONS.map((c) => (
@@ -238,7 +238,7 @@ function SoloQuizSetupInner() {
                   setSubjectSuggestions([]);
                 }}
                 placeholder="e.g. UPSC CSE, GATE CSE, JEE, Semester Exam"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
               <datalist id="solo-exam-list">
                 {examSuggestions.map((ex) => (
@@ -262,7 +262,7 @@ function SoloQuizSetupInner() {
                 value={subjectName}
                 onChange={(e) => setSubjectName(e.target.value)}
                 placeholder="e.g. Indian Polity, Algorithms, Economy"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
               <datalist id="solo-subject-list">
                 {subjectSuggestions.map((s) => (
@@ -286,7 +286,7 @@ function SoloQuizSetupInner() {
                 value={topicName}
                 onChange={(e) => setTopicName(e.target.value)}
                 placeholder="e.g. Types of Inflation, Preamble, Dynamic Programming"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
               <datalist id="solo-topic-list">
                 {topicSuggestions.map((t) => (
@@ -323,7 +323,7 @@ function SoloQuizSetupInner() {
                         <motion.span
                           layoutId="solo-difficulty-pill"
                           transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 shadow-md shadow-indigo-500/30 -z-10"
+                          className="absolute inset-0 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] shadow-md shadow-indigo-500/30 -z-10"
                         />
                       )}
                       {lvl}
@@ -354,7 +354,7 @@ function SoloQuizSetupInner() {
                 max={15}
                 value={questionCount}
                 onChange={(e) => setQuestionCount(Number(e.target.value))}
-                className="w-full accent-indigo-500 cursor-pointer"
+                className="w-full accent-blue-500 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-slate-400 mt-1">
                 <span>2Q quick sprint</span>
@@ -369,7 +369,7 @@ function SoloQuizSetupInner() {
               <select
                 value={timePerQuestionSec}
                 onChange={(e) => setTimePerQuestionSec(Number(e.target.value))}
-                className="w-full h-10 px-3 rounded-xl glass-input text-sm text-white bg-[#0b1024]"
+                className="w-full h-10 px-3 rounded-xl glass-input text-sm text-white bg-[#18181c]"
               >
                 <option value={20}>20 seconds / Q</option>
                 <option value={30}>30 seconds / Q</option>
@@ -403,7 +403,7 @@ function SoloQuizSetupInner() {
                     onClick={() => toggleQuestionType(fmt.id)}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       active
-                        ? 'bg-sky-500/20 border-sky-400/55 text-sky-200'
+                        ? 'bg-sky-500/20 border-blue-500/45 text-sky-200'
                         : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white hover:border-white/20'
                     }`}
                   >
@@ -416,10 +416,10 @@ function SoloQuizSetupInner() {
 
           {/* Mode Toggles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-            <label className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-indigo-400/35 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+            <label className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-blue-500/35 transition-colors flex items-center justify-between gap-3 cursor-pointer">
               <div>
                 <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+                  <Sparkles className="w-3.5 h-3.5 text-blue-400" />
                   Progressive Difficulty Mode
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
@@ -430,11 +430,11 @@ function SoloQuizSetupInner() {
                 type="checkbox"
                 checked={progressiveMode}
                 onChange={(e) => setProgressiveMode(e.target.checked)}
-                className="w-4 h-4 accent-indigo-500 shrink-0"
+                className="w-4 h-4 accent-blue-500 shrink-0"
               />
             </label>
 
-            <label className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-indigo-400/35 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+            <label className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-blue-500/35 transition-colors flex items-center justify-between gap-3 cursor-pointer">
               <div>
                 <p className="text-xs font-bold text-white">Negative Marking (-25%)</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
@@ -445,7 +445,7 @@ function SoloQuizSetupInner() {
                 type="checkbox"
                 checked={negativeMarking}
                 onChange={(e) => setNegativeMarking(e.target.checked)}
-                className="w-4 h-4 accent-indigo-500 shrink-0"
+                className="w-4 h-4 accent-blue-500 shrink-0"
               />
             </label>
           </div>
@@ -455,7 +455,7 @@ function SoloQuizSetupInner() {
             disabled={generating}
             whileHover={{ scale: generating ? 1 : 1.01 }}
             whileTap={{ scale: generating ? 1 : 0.985 }}
-            className="btn-shimmer w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(99,102,241,0.3)] disabled:opacity-60 cursor-pointer"
+            className="btn-shimmer w-full sm:w-auto px-7 py-3.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(99,102,241,0.3)] disabled:opacity-60 cursor-pointer"
           >
             {generating ? (
               <>
@@ -479,8 +479,8 @@ export default function SoloQuizSetupPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#030612]">
-          <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+        <div className="min-h-screen flex items-center justify-center bg-[#0c0c0e]">
+          <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
         </div>
       }
     >

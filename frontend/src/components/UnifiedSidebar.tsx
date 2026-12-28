@@ -31,13 +31,10 @@ export type DashboardViewId =
   | 'ai';
 
 interface UnifiedSidebarProps {
-  /** Provided only when rendered inside `/dashboard` for instant zero-reload tab switching. */
   activeDashboardView?: DashboardViewId;
   onSelectDashboardView?: (view: DashboardViewId) => void;
-  /** Mobile drawer open state (controlled by parent shell or header button). */
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
-  /** Optional custom user snapshot (avoids extra /profile/me call when Dashboard already loaded it). */
   userDisplayName?: string;
   userUsername?: string;
 }
@@ -50,21 +47,17 @@ interface NavEntry {
   dashboardView?: DashboardViewId;
 }
 
-/**
- * Single unified navigation bar used across EVERY route in Momentum.
- * Navigation never changes shape, order, logo, or footer between pages.
- */
 export const UNIFIED_NAV_ENTRIES: ReadonlyArray<NavEntry> = [
   { key: 'overview', label: 'Dashboard', href: '/dashboard', icon: Brain, dashboardView: 'overview' },
-  { key: 'calendar', label: 'Calendar Planner', href: '/dashboard?view=calendar', icon: Calendar, dashboardView: 'calendar' },
-  { key: 'chat', label: 'Encrypted Chat', href: '/dashboard?view=chat', icon: MessageSquare, dashboardView: 'chat' },
-  { key: 'friends', label: 'Friend Hub', href: '/dashboard?view=friends', icon: Users, dashboardView: 'friends' },
+  { key: 'calendar', label: 'Calendar', href: '/dashboard?view=calendar', icon: Calendar, dashboardView: 'calendar' },
+  { key: 'chat', label: 'Messages', href: '/dashboard?view=chat', icon: MessageSquare, dashboardView: 'chat' },
+  { key: 'friends', label: 'Friends', href: '/dashboard?view=friends', icon: Users, dashboardView: 'friends' },
   { key: 'analytics', label: 'Analytics', href: '/dashboard?view=analytics', icon: TrendingUp, dashboardView: 'analytics' },
-  { key: 'planner-ai', label: 'AI Planning', href: '/dashboard?view=ai', icon: Sparkles, dashboardView: 'ai' },
+  { key: 'planner-ai', label: 'Planner Assistant', href: '/dashboard?view=ai', icon: Sparkles, dashboardView: 'ai' },
   { key: 'solo-quiz', label: 'Solo Quiz', href: '/studymate/solo', icon: Sparkles },
   { key: 'battles', label: 'Quiz Battles', href: '/studymate/challenges', icon: Swords },
   { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
-  { key: 'ai-tutor', label: 'AI Tutor', href: '/studymate/ai', icon: Brain },
+  { key: 'ai-tutor', label: 'Study Tutor', href: '/studymate/ai', icon: Brain },
   { key: 'profile', label: 'Profile', href: '/profile', icon: User },
   { key: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 ];
@@ -107,8 +100,20 @@ export function UnifiedSidebar({
         // Handled globally by api interceptor on 401
       });
 
+    // Global online presence heartbeat (every 25s while tab visible)
+    const sendHeartbeat = () => {
+      if (document.visibilityState === 'visible') {
+        api.post('/profile/heartbeat').catch(() => {});
+      }
+    };
+    sendHeartbeat();
+    const hbTimer = setInterval(sendHeartbeat, 25000);
+    window.addEventListener('focus', sendHeartbeat);
+
     return () => {
       cancelled = true;
+      clearInterval(hbTimer);
+      window.removeEventListener('focus', sendHeartbeat);
     };
   }, [pathname]);
 
@@ -140,24 +145,17 @@ export function UnifiedSidebar({
     return pathname === entry.href || pathname.startsWith(`${entry.href}/`);
   };
 
-  const renderNavItems = (scope: string) => (
-    <nav className="space-y-1">
+  const renderNavItems = () => (
+    <nav className="space-y-0.5">
       {UNIFIED_NAV_ENTRIES.map((entry) => {
         const active = isEntryActive(entry);
         const Icon = entry.icon;
-        const baseCls = `relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors z-10 cursor-pointer ${
-          active ? 'text-white' : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+        const baseCls = `w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+          active
+            ? 'bg-white/[0.08] text-white'
+            : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
         }`;
 
-        const pill = active && (
-          <motion.span
-            layoutId={`unified-nav-pill-${scope}`}
-            transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-            className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-500/25 via-purple-500/20 to-sky-500/15 border border-indigo-400/35 shadow-[0_0_18px_rgba(99,102,241,0.16)] -z-10"
-          />
-        );
-
-        // When on /dashboard, clicking dashboard tabs switches immediately without full navigation
         if (entry.dashboardView && onSelectDashboardView) {
           return (
             <button
@@ -169,8 +167,7 @@ export function UnifiedSidebar({
               }}
               className={baseCls}
             >
-              {pill}
-              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-indigo-300' : 'text-slate-400'}`} />
+              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-zinc-500'}`} />
               <span>{entry.label}</span>
             </button>
           );
@@ -183,8 +180,7 @@ export function UnifiedSidebar({
             onClick={() => onCloseMobile?.()}
             className={baseCls}
           >
-            {pill}
-            <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-indigo-300' : 'text-slate-400'}`} />
+            <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-zinc-500'}`} />
             <span>{entry.label}</span>
           </Link>
         );
@@ -193,11 +189,11 @@ export function UnifiedSidebar({
   );
 
   const renderFooter = () => (
-    <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-2.5">
-      <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+    <div className="mt-4 pt-3 border-t border-white/[0.07] space-y-2">
+      <div className="p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.06] space-y-1.5">
         <div className="flex items-center justify-between text-xs gap-2">
-          <span className="font-bold text-white truncate">{effectiveDisplayName}</span>
-          <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 font-bold shrink-0">
+          <span className="font-semibold text-zinc-100 truncate">{effectiveDisplayName}</span>
+          <span className="text-[11px] font-medium text-zinc-400 shrink-0">
             Lv.{userSummary.level}
           </span>
         </div>
@@ -205,42 +201,40 @@ export function UnifiedSidebar({
           value={levelXpCurrent}
           max={250}
           tone="primary"
-          heightClass="h-1.5"
+          heightClass="h-1"
           label={`@${effectiveUsername}`}
           sublabel={`${userSummary.xp} XP`}
-          delay={0.1}
+          delay={0}
         />
       </div>
       <button
         type="button"
         onClick={handleLogout}
-        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
       >
         <LogOut className="w-4 h-4" />
-        Sign Out
+        Sign out
       </button>
     </div>
   );
 
   return (
     <>
-      {/* Desktop Unified Sidebar — Identical across ALL routes */}
-      <aside className="relative z-20 hidden lg:flex w-64 shrink-0 flex-col border-r border-white/[0.08] bg-[#060916]/96 px-4 py-5 sticky top-0 h-screen">
-        <Link href="/dashboard" className="flex items-center gap-3 px-2 mb-6 group">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center font-black text-white shadow-lg shadow-indigo-500/30 animate-pulse-glow group-hover:scale-105 transition-transform">
+      <aside className="relative z-20 hidden lg:flex w-60 shrink-0 flex-col border-r border-white/[0.07] bg-[#0f0f12] px-3.5 py-4 sticky top-0 h-screen">
+        <Link href="/dashboard" className="flex items-center gap-2.5 px-2 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-white text-zinc-950 flex items-center justify-center font-black text-sm">
             M
           </div>
-          <div>
-            <p className="font-extrabold text-sm tracking-tight text-white leading-none">MOMENTUM</p>
-            <p className="text-[10px] font-medium text-slate-400 mt-1">Planner &amp; AI Study</p>
+          <div className="min-w-0">
+            <p className="font-bold text-sm tracking-tight text-white leading-none">Momentum</p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">Planner &amp; Study</p>
           </div>
         </Link>
 
-        <div className="flex-1 overflow-y-auto scrollbar-thin pr-1">{renderNavItems('desktop')}</div>
+        <div className="flex-1 overflow-y-auto scrollbar-thin pr-0.5">{renderNavItems()}</div>
         {renderFooter()}
       </aside>
 
-      {/* Mobile Drawer — Identical Navigation */}
       <AnimatePresence>
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -248,36 +242,37 @@ export function UnifiedSidebar({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/75"
+              className="fixed inset-0 bg-black/70"
               onClick={() => onCloseMobile?.()}
             />
             <motion.div
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-              className="relative z-10 w-72 max-w-[85vw] bg-[#060916] border-r border-white/10 p-4 flex flex-col h-full shadow-2xl"
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 w-64 max-w-[85vw] bg-[#0f0f12] border-r border-white/[0.08] p-3.5 flex flex-col h-full shadow-2xl"
             >
-              <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center justify-between px-1.5 mb-4">
                 <Link
                   href="/dashboard"
                   onClick={() => onCloseMobile?.()}
-                  className="flex items-center gap-2.5"
+                  className="flex items-center gap-2"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-sky-400 flex items-center justify-center font-black text-white">
+                  <div className="w-7 h-7 rounded-md bg-white text-zinc-950 flex items-center justify-center font-black text-xs">
                     M
                   </div>
-                  <span className="font-extrabold text-white tracking-tight">MOMENTUM</span>
+                  <span className="font-bold text-sm text-white">Momentum</span>
                 </Link>
                 <button
                   type="button"
                   onClick={() => onCloseMobile?.()}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white cursor-pointer"
+                  aria-label="Close menu"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto scrollbar-thin">{renderNavItems('mobile')}</div>
+              <div className="flex-1 overflow-y-auto scrollbar-thin">{renderNavItems()}</div>
               {renderFooter()}
             </motion.div>
           </div>

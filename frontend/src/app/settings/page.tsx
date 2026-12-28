@@ -92,7 +92,7 @@ export default function SettingsPage() {
         <SpotlightCard hoverLift={false}>
           <form onSubmit={handleSavePrefs} className="p-6 space-y-5">
             <h2 className="font-bold text-white flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-indigo-300" />
+              <Sliders className="w-4 h-4 text-blue-400" />
               Quiz &amp; Battle Preferences
             </h2>
 
@@ -102,7 +102,7 @@ export default function SettingsPage() {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="p-3 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-xs text-indigo-200"
+                  className="p-3 rounded-xl bg-blue-500/12 border border-blue-500/30 text-xs text-blue-200"
                 >
                   {prefsMsg}
                 </motion.div>
@@ -129,7 +129,7 @@ export default function SettingsPage() {
                         <motion.span
                           layoutId="settings-difficulty-pill"
                           transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 shadow-md -z-10"
+                          className="absolute inset-0 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] shadow-md -z-10"
                         />
                       )}
                       {lvl}
@@ -154,33 +154,33 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-indigo-400/30 transition-colors text-xs cursor-pointer">
+            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-blue-500/30 transition-colors text-xs cursor-pointer">
               <span>Enable Progressive Difficulty Mode by default</span>
               <input
                 type="checkbox"
                 checked={progressiveMode}
                 onChange={(e) => setProgressiveMode(e.target.checked)}
-                className="w-4 h-4 accent-indigo-500"
+                className="w-4 h-4 accent-blue-500"
               />
             </label>
 
-            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-indigo-400/30 transition-colors text-xs cursor-pointer">
+            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-blue-500/30 transition-colors text-xs cursor-pointer">
               <span>Enable Negative Marking (-25%) by default</span>
               <input
                 type="checkbox"
                 checked={negativeMarking}
                 onChange={(e) => setNegativeMarking(e.target.checked)}
-                className="w-4 h-4 accent-indigo-500"
+                className="w-4 h-4 accent-blue-500"
               />
             </label>
 
-            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-indigo-400/30 transition-colors text-xs cursor-pointer">
+            <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-blue-500/30 transition-colors text-xs cursor-pointer">
               <span>Battle Timer &amp; Sound Effects</span>
               <input
                 type="checkbox"
                 checked={soundEnabled}
                 onChange={(e) => setSoundEnabled(e.target.checked)}
-                className="w-4 h-4 accent-indigo-500"
+                className="w-4 h-4 accent-blue-500"
               />
             </label>
 
@@ -189,7 +189,7 @@ export default function SettingsPage() {
               whileHover={{ scale: savingPrefs ? 1 : 1.02 }}
               whileTap={{ scale: savingPrefs ? 1 : 0.98 }}
               disabled={savingPrefs}
-              className="btn-shimmer px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="btn-shimmer px-5 py-2.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               {savingPrefs ? 'Saving...' : 'Save Preferences'}
@@ -200,7 +200,7 @@ export default function SettingsPage() {
         <SpotlightCard hoverLift={false}>
           <form onSubmit={handleChangePassword} className="p-6 space-y-4">
             <h2 className="font-bold text-white flex items-center gap-2">
-              <Lock className="w-4 h-4 text-indigo-300" />
+              <Lock className="w-4 h-4 text-blue-400" />
               Security &amp; Password
             </h2>
 
@@ -210,7 +210,7 @@ export default function SettingsPage() {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="p-3 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-xs text-indigo-200"
+                  className="p-3 rounded-xl bg-blue-500/12 border border-blue-500/30 text-xs text-blue-200"
                 >
                   {pwdMsg}
                 </motion.div>
@@ -250,7 +250,7 @@ export default function SettingsPage() {
               whileHover={{ scale: savingPwd ? 1 : 1.02 }}
               whileTap={{ scale: savingPwd ? 1 : 0.98 }}
               disabled={savingPwd}
-              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-indigo-500 text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-[#2563eb] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               {savingPwd ? 'Updating...' : 'Update Password'}
             </motion.button>

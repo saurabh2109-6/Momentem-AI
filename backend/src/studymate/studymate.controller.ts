@@ -585,7 +585,8 @@ export class StudyMateController {
       const u = byId.get(f.userId);
       return {
         ...f,
-        isOnline: this.battlesGateway.isUserOnline(f.userId),
+        isOnline: Boolean(f.isOnline || this.battlesGateway.isUserOnline(f.userId)),
+        lastSeenAt: f.lastSeenAt ?? null,
         selectedExams: u?.profile?.selectedExams ?? [],
         selectedSubjects: u?.profile?.selectedSubjects ?? [],
         publicStats: {

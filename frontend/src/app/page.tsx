@@ -67,7 +67,7 @@ export default function Home() {
                 <p className="text-xs text-slate-400">09:00 AM - 10:30 AM</p>
               </div>
             </div>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 font-bold">
               High
             </span>
           </div>
@@ -102,7 +102,7 @@ export default function Home() {
         <div className="space-y-3">
           <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
             <div>
-              <p className="text-xs text-indigo-300 font-bold">GATE CSE · Algorithms</p>
+              <p className="text-xs text-blue-400 font-bold">GATE CSE · Algorithms</p>
               <p className="text-sm font-semibold text-white mt-0.5">
                 Dynamic Programming &amp; Shortest Paths
               </p>
@@ -115,7 +115,7 @@ export default function Home() {
             <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 font-medium">
               ✓ MCQ &amp; Numericals
             </div>
-            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-300 font-medium">
+            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-zinc-300 font-medium">
               ✓ English ⇄ Hindi Questions
             </div>
           </div>
@@ -168,12 +168,12 @@ export default function Home() {
         <div className="space-y-3">
           <div className="flex justify-start">
             <div className="max-w-[82%] p-3 rounded-2xl rounded-tl-sm bg-white/[0.05] border border-white/10 text-xs text-slate-200">
-              <p className="text-[11px] text-indigo-300 font-bold mb-1">Sarah Jenkins</p>
+              <p className="text-[11px] text-blue-400 font-bold mb-1">Sarah Jenkins</p>
               <p>Did you check today&apos;s Polity revision sprint? Ready for a 1v1?</p>
             </div>
           </div>
           <div className="flex justify-end">
-            <div className="max-w-[82%] p-3 rounded-2xl rounded-tr-sm bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-xs">
+            <div className="max-w-[82%] p-3 rounded-2xl rounded-tr-sm bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs">
               <p>Just locked it in. Send the battle invite!</p>
               <span className="text-[10px] text-white/75 block mt-1 text-right">
                 E2EE Secured
@@ -191,7 +191,7 @@ export default function Home() {
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-center">
-              <p className="text-2xl font-extrabold text-indigo-300">94%</p>
+              <p className="text-2xl font-extrabold text-blue-400">94%</p>
               <p className="text-[11px] text-slate-400">Consistency Score</p>
             </div>
             <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-center">
@@ -216,8 +216,8 @@ export default function Home() {
         'Goal recommendations, schedule optimization, topic explanations, and tailored revision plans powered directly by Momentum AI.',
       visual: (
         <div className="space-y-3">
-          <div className="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-400/25 flex gap-3 items-start">
-            <Sparkles className="w-5 h-5 text-indigo-300 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/25 flex gap-3 items-start">
+            <Sparkles className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
             <div>
               <p className="text-xs font-bold text-white">AI Optimization Suggestion</p>
               <p className="text-xs text-slate-300 mt-1">
@@ -244,7 +244,7 @@ export default function Home() {
       title: 'Intuitive Planning Engine',
       desc: 'Organize tasks with Daily, Weekly, and Past-Day read-only review timelines, priorities, and animated progress bars.',
       icon: Calendar,
-      tone: 'text-indigo-300 bg-indigo-500/15 border-indigo-400/25',
+      tone: 'text-blue-400 bg-blue-500/12 border-blue-500/25',
       spotlight: 'rgba(99, 102, 241, 0.22)',
       href: '/dashboard',
       cta: 'Open Planner',
@@ -264,7 +264,7 @@ export default function Home() {
       title: 'AI Exam Question Engine',
       desc: 'Prepare for UPSC, GATE, JEE, NEET, SSC, Banking, and University exams with validated AI questions in English & Hindi.',
       icon: GraduationCap,
-      tone: 'text-sky-300 bg-sky-500/15 border-sky-400/25',
+      tone: 'text-zinc-300 bg-sky-500/15 border-sky-400/25',
       spotlight: 'rgba(56, 189, 248, 0.22)',
       href: '/studymate/solo',
       cta: 'Start Solo Quiz',
@@ -284,7 +284,7 @@ export default function Home() {
       title: 'End-to-End Encrypted Chat',
       desc: 'Chat securely with friends using the Double Ratchet Protocol with locally encrypted messages and media.',
       icon: Lock,
-      tone: 'text-purple-300 bg-purple-500/15 border-purple-400/25',
+      tone: 'text-zinc-300 bg-white/[0.06] border-white/[0.1]',
       spotlight: 'rgba(168, 85, 247, 0.22)',
       href: '/friends',
       cta: 'Open Network',
@@ -313,14 +313,14 @@ export default function Home() {
   ];
 
   return (
-    <div className="relative isolate flex flex-col flex-1 overflow-x-hidden bg-[#030612]">
+    <div className="relative isolate flex flex-col flex-1 overflow-x-hidden bg-[#0c0c0e]">
       <AuroraBackground variant="hero" />
 
       {/* Navigation Header */}
       <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#040714]/94">
         <div className="max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center font-black text-white shadow-lg shadow-indigo-500/30 animate-pulse-glow group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center font-black text-white  animate-pulse-glow group-hover:scale-105 transition-transform">
               M
             </div>
             <span className="font-extrabold text-lg sm:text-xl tracking-tight text-white">
@@ -333,7 +333,7 @@ export default function Home() {
               <div className="flex items-center gap-2">
                 <Link
                   href="/studymate"
-                  className="btn-shimmer px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-indigo-500/25 flex items-center gap-1.5"
+                  className="btn-shimmer px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-xs sm:text-sm  flex items-center gap-1.5"
                 >
                   <GraduationCap className="w-4 h-4" />
                   StudyMate AI
@@ -397,7 +397,7 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row gap-3.5 justify-center lg:justify-start pt-2">
             <Link
               href={isLoggedIn ? '/studymate' : '/auth?mode=register'}
-              className="btn-shimmer whitespace-nowrap px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 animate-gradient-x text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_36px_rgba(99,102,241,0.38)] hover:scale-[1.02] transition-transform group"
+              className="btn-shimmer whitespace-nowrap px-7 py-3.5 rounded-2xl bg-[#2563eb] hover:bg-[#1d4ed8] animate-gradient-x text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_12px_36px_rgba(99,102,241,0.38)] hover:scale-[1.02] transition-transform group"
             >
               {isLoggedIn ? 'Launch StudyMate AI' : 'Start Studying Free'}
               <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
@@ -422,7 +422,7 @@ export default function Home() {
           <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-surface-elevated text-[11px] font-bold text-orange-300 absolute -top-4 -right-3 z-20 animate-float">
             <Flame className="w-3.5 h-3.5" /> 14-Day Streak
           </div>
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-surface-elevated text-[11px] font-bold text-purple-300 absolute -bottom-4 -left-3 z-20 animate-float-delayed">
+          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-surface-elevated text-[11px] font-bold text-zinc-300 absolute -bottom-4 -left-3 z-20 animate-float-delayed">
             <Zap className="w-3.5 h-3.5" /> +30 XP Earned
           </div>
 
@@ -457,7 +457,7 @@ export default function Home() {
                       <motion.span
                         layoutId="hero-preview-tab"
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 shadow-md shadow-indigo-500/30 -z-10"
+                        className="absolute inset-0 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] shadow-md shadow-indigo-500/30 -z-10"
                       />
                     )}
                     <Icon className="w-3.5 h-3.5" />
@@ -498,8 +498,8 @@ export default function Home() {
       <RevealSection className="relative z-10 px-5 sm:px-6 max-w-7xl mx-auto w-full pb-12">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
           {[
-            { label: 'Pre-Seeded Exams', value: 10, suffix: '+', icon: GraduationCap, tone: 'text-indigo-300' },
-            { label: 'Question Languages', value: 2, suffix: ' EN/HI', icon: Globe, tone: 'text-sky-300' },
+            { label: 'Pre-Seeded Exams', value: 10, suffix: '+', icon: GraduationCap, tone: 'text-blue-400' },
+            { label: 'Question Languages', value: 2, suffix: ' EN/HI', icon: Globe, tone: 'text-zinc-300' },
             { label: 'Max Battle Players', value: 2, suffix: ' Live', icon: Swords, tone: 'text-fuchsia-300' },
             { label: 'XP Per Hard Answer', value: 30, suffix: ' pts', icon: Zap, tone: 'text-amber-300' },
           ].map((stat) => {
@@ -520,7 +520,7 @@ export default function Home() {
       {/* Bento Features Grid */}
       <section id="features" className="relative z-10 py-16 px-5 sm:px-6 max-w-7xl mx-auto w-full space-y-12">
         <RevealSection className="text-center space-y-3">
-          <span className="inline-block px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-400/25 text-xs font-bold text-indigo-300">
+          <span className="inline-block px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/25 text-xs font-bold text-blue-400">
             Unified Ecosystem
           </span>
           <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
@@ -552,7 +552,7 @@ export default function Home() {
                   </div>
                   <Link
                     href={isLoggedIn ? feat.href : '/auth?mode=register'}
-                    className="pt-6 inline-flex items-center gap-1.5 text-xs font-bold text-indigo-300 hover:text-white transition-colors group/link"
+                    className="pt-6 inline-flex items-center gap-1.5 text-xs font-bold text-blue-400 hover:text-white transition-colors group/link"
                   >
                     {feat.cta}
                     <ArrowRight className="w-3.5 h-3.5 group-hover/link:translate-x-1 transition-transform" />
@@ -606,7 +606,7 @@ export default function Home() {
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link
               href={isLoggedIn ? '/studymate' : '/auth?mode=register'}
-              className="btn-shimmer px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 animate-gradient-x text-white font-bold text-sm shadow-lg shadow-indigo-500/30 inline-flex items-center gap-2"
+              className="btn-shimmer px-7 py-3.5 rounded-2xl bg-[#2563eb] hover:bg-[#1d4ed8] animate-gradient-x text-white font-bold text-sm  inline-flex items-center gap-2"
             >
               {isLoggedIn ? 'Enter Workspace' : 'Create Free Account'}
               <ArrowRight className="w-4 h-4" />

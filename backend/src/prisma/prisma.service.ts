@@ -78,6 +78,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         await this.$executeRawUnsafe(
           'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
         );
+        await this.$executeRawUnsafe(
+          'CREATE TABLE IF NOT EXISTS "UserPresence" ("userId" TEXT PRIMARY KEY, "lastSeenAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+        );
+        await this.$executeRawUnsafe(
+          'CREATE TABLE IF NOT EXISTS "CallSignal" ("id" TEXT PRIMARY KEY, "callId" TEXT NOT NULL, "fromUserId" TEXT NOT NULL, "fromName" TEXT NOT NULL, "toUserId" TEXT NOT NULL, "type" TEXT NOT NULL, "mode" TEXT NOT NULL, "payload" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+        );
+        await this.$executeRawUnsafe(
+          'CREATE INDEX IF NOT EXISTS "idx_callsignal_to_created" ON "CallSignal" ("toUserId", "createdAt");',
+        );
       } catch (migrationErr: any) {
         this.logger.warn(`Schema sync skipped: ${migrationErr.message}`);
       }

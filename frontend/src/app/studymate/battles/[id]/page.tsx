@@ -313,7 +313,7 @@ export default function LiveBattleArenaPage() {
           {error ? (
             <p className="text-rose-400 text-sm">{error}</p>
           ) : (
-            <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+            <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
           )}
         </div>
       </StudyMateShell>
@@ -372,9 +372,9 @@ export default function LiveBattleArenaPage() {
       {/* Scoreboard Header */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 items-center">
         {me && (
-          <SpotlightCard className="p-4 border-indigo-400/45 flex items-center justify-between">
+          <SpotlightCard className="p-4 border-blue-500/40 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/25">
+              <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-white/10 flex items-center justify-center font-bold text-white ">
                 {me.displayName.charAt(0).toUpperCase()}
               </div>
               <div>
@@ -383,7 +383,7 @@ export default function LiveBattleArenaPage() {
               </div>
             </div>
             <div className="text-right">
-              <p className="text-xl font-extrabold text-indigo-300 font-mono">{me.score}</p>
+              <p className="text-xl font-extrabold text-blue-400 font-mono">{me.score}</p>
               <p className="text-[10px] text-slate-400">
                 {hasSubmittedCurrent ? 'Answer submitted' : 'Answering'}
               </p>
@@ -393,7 +393,7 @@ export default function LiveBattleArenaPage() {
 
         <div className="text-center space-y-2.5">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.05] border border-white/10 text-xs font-bold text-slate-200">
-            <Swords className="w-3.5 h-3.5 text-fuchsia-400" />
+            <Swords className="w-3.5 h-3.5 text-zinc-300" />
             Question {state.battle.currentQuestionIndex + 1} / {state.battle.totalQuestions}
           </div>
           <AnimatedProgressBar
@@ -430,7 +430,7 @@ export default function LiveBattleArenaPage() {
               </div>
             </div>
             <div className="text-right">
-              <p className="text-xl font-extrabold text-sky-300 font-mono">{opponent.score}</p>
+              <p className="text-xl font-extrabold text-zinc-300 font-mono">{opponent.score}</p>
               <p className="text-[10px] text-emerald-300">
                 {opponentSubmitted ? 'Answer submitted' : 'Thinking...'}
               </p>
@@ -441,7 +441,7 @@ export default function LiveBattleArenaPage() {
 
       {state.battle.status === 'WAITING' ? (
         <SpotlightCard hoverLift={false} className="p-8 text-center space-y-5">
-          <ShieldCheck className="w-10 h-10 text-indigo-300 mx-auto animate-float" />
+          <ShieldCheck className="w-10 h-10 text-blue-400 mx-auto animate-float" />
           <div className="space-y-1">
             <h2 className="text-xl font-bold text-white">Battle Lobby Ready Check</h2>
             <p className="text-xs text-slate-400">
@@ -467,7 +467,7 @@ export default function LiveBattleArenaPage() {
             whileTap={{ scale: me?.isReady ? 1 : 0.98 }}
             onClick={handleReady}
             disabled={Boolean(me?.isReady)}
-            className="btn-shimmer px-7 py-3 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+            className="btn-shimmer px-7 py-3 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
           >
             {me?.isReady ? 'Waiting for Opponent...' : 'I am Ready — Start Battle'}
           </motion.button>
@@ -484,7 +484,7 @@ export default function LiveBattleArenaPage() {
               className="space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-blue-500/12 border border-blue-500/30 text-blue-200 font-bold">
                   {q.topicName} &middot; {q.questionType}
                 </span>
                 {hasSubmittedCurrent && (
@@ -538,14 +538,14 @@ export default function LiveBattleArenaPage() {
                         }}
                         className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 text-sm cursor-pointer disabled:cursor-not-allowed ${
                           isSelected
-                            ? 'bg-indigo-500/25 border-indigo-400 text-white font-semibold'
+                            ? 'bg-blue-500/15 border-blue-500 text-white font-semibold'
                             : 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.07]'
                         }`}
                       >
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
                             isSelected
-                              ? 'bg-gradient-to-br from-indigo-500 to-purple-500 text-white'
+                              ? 'bg-zinc-800 border border-white/10 text-white'
                               : 'bg-white/10 text-slate-300'
                           }`}
                         >
@@ -567,7 +567,7 @@ export default function LiveBattleArenaPage() {
               whileTap={{ scale: hasSubmittedCurrent || submitting ? 1 : 0.98 }}
               disabled={hasSubmittedCurrent || submitting || selectedAnswer === null}
               onClick={handleSubmitAnswer}
-              className="btn-shimmer px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+              className="btn-shimmer px-6 py-2.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold disabled:opacity-45 cursor-pointer"
             >
               {hasSubmittedCurrent
                 ? 'Answer Locked'

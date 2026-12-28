@@ -178,7 +178,7 @@ export default function FriendsPage() {
       }
     >
       {feedback && (
-        <div className="mb-5 p-3.5 rounded-xl bg-primary/15 border border-primary/30 text-xs text-indigo-200">
+        <div className="mb-5 p-3.5 rounded-xl bg-primary/15 border border-primary/30 text-xs text-blue-200">
           {feedback}
         </div>
       )}
@@ -199,7 +199,7 @@ export default function FriendsPage() {
           <button
             type="submit"
             disabled={searching}
-            className="px-5 h-10 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-xs font-bold flex items-center justify-center gap-1.5"
+            className="px-5 h-10 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold flex items-center justify-center gap-1.5"
           >
             <Search className="w-3.5 h-3.5" />
             {searching ? 'Searching...' : 'Search Users'}
@@ -342,7 +342,7 @@ export default function FriendsPage() {
                   {f.selectedExams.map((ex) => (
                     <span
                       key={ex}
-                      className="px-2 py-0.5 rounded-md bg-primary/15 border border-primary/25 text-[10px] font-semibold text-indigo-200"
+                      className="px-2 py-0.5 rounded-md bg-primary/15 border border-primary/25 text-[10px] font-semibold text-blue-200"
                     >
                       {ex}
                     </span>
@@ -386,7 +386,7 @@ export default function FriendsPage() {
 
               <Link
                 href={`/studymate/challenges?friendId=${encodeURIComponent(f.userId)}`}
-                className="w-full h-9 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95"
+                className="w-full h-9 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95"
               >
                 <Swords className="w-3.5 h-3.5" />
                 Challenge {f.displayName} to 1v1 Battle

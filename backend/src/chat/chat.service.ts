@@ -693,7 +693,31 @@ export class ChatService {
     // Instant Socket.IO relay
     this.battlesGateway?.emitCallSignal(body.toUserId, signal);
 
-    // Durable short-lived queue fallback (TTL 90s)
+    // Atomic durable queue in Postgres (eliminates race conditions where ICE overwrites offer)
+    if (!this.prisma.isFallbackMode) {
+      const payloadJson = JSON.stringify({
+        sdp: signal.sdp ?? null,
+        candidate: signal.candidate ?? null,
+      });
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO "CallSignal" ("id", "callId", "fromUserId", "fromName", "toUserId", "type", "mode", "payload", "createdAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+        signal.id,
+        signal.callId,
+        signal.fromUserId,
+        signal.fromName,
+        signal.toUserId,
+        signal.type,
+        signal.mode,
+        payloadJson,
+      );
+      // Opportunistically prune signals older than 2 minutes
+      this.prisma
+        .$executeRawUnsafe(`DELETE FROM "CallSignal" WHERE "createdAt" < NOW() - INTERVAL '2 minutes'`)
+        .catch(() => {});
+      return { ok: true, id: signal.id };
+    }
+
     if (this.redis) {
       const key = `call_signals:${body.toUserId}`;
       const existingRaw = await this.redis.get(key);
@@ -715,9 +739,46 @@ export class ChatService {
   }
 
   /**
-   * Drains pending WebRTC signaling packets queued for the authenticated user.
+   * Atomically drains pending WebRTC signaling packets queued for the authenticated user.
    */
   async popCallSignals(userId: string) {
+    if (!this.prisma.isFallbackMode) {
+      const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
+        `DELETE FROM "CallSignal"
+         WHERE "id" IN (
+           SELECT "id" FROM "CallSignal"
+           WHERE "toUserId" = $1
+           ORDER BY "createdAt" ASC
+           LIMIT 50
+         )
+         RETURNING "id", "callId", "fromUserId", "fromName", "toUserId", "type", "mode", "payload", "createdAt"`,
+        userId,
+      );
+      const signals: CallSignalPayload[] = rows
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        .map((r) => {
+          let extra: any = {};
+          try {
+            extra = r.payload ? JSON.parse(r.payload) : {};
+          } catch {
+            extra = {};
+          }
+          return {
+            id: r.id,
+            callId: r.callId,
+            fromUserId: r.fromUserId,
+            fromName: r.fromName,
+            toUserId: r.toUserId,
+            type: r.type,
+            mode: r.mode === 'video' ? 'video' : 'audio',
+            sdp: extra.sdp ?? undefined,
+            candidate: extra.candidate ?? undefined,
+            createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+          };
+        });
+      return { signals };
+    }
+
     if (!this.redis) return { signals: [] };
     const key = `call_signals:${userId}`;
     const raw = await this.redis.get(key);

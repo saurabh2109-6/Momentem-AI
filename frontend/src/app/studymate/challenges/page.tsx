@@ -105,11 +105,10 @@ function difficultyStyle(level: string): string {
 
 function avatarGradient(name: string): string {
   const palette = [
-    'from-indigo-500 to-purple-500',
-    'from-sky-500 to-indigo-500',
-    'from-violet-500 to-fuchsia-500',
-    'from-emerald-500 to-cyan-500',
-    'from-amber-500 to-rose-500',
+    'from-zinc-700 to-zinc-800 border border-white/10',
+    'from-slate-700 to-zinc-800 border border-white/10',
+    'from-stone-700 to-zinc-800 border border-white/10',
+    'from-neutral-700 to-zinc-800 border border-white/10',
   ];
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash + name.charCodeAt(i)) % palette.length;
@@ -363,7 +362,7 @@ function ChallengesPageContent() {
           </div>
 
           <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/12 border border-blue-500/25 flex items-center justify-center text-blue-400 shrink-0">
               <Inbox className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -373,7 +372,7 @@ function ChallengesPageContent() {
               <p className="text-lg font-extrabold text-white leading-tight flex items-center gap-2">
                 {pendingIncomingCount}
                 {pendingIncomingCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/35">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-200 border border-blue-500/35">
                     Action needed
                   </span>
                 )}
@@ -382,7 +381,7 @@ function ChallengesPageContent() {
           </div>
 
           <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-400/25 flex items-center justify-center text-purple-300 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-zinc-300 shrink-0">
               <Swords className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -426,7 +425,7 @@ function ChallengesPageContent() {
             <form onSubmit={handleSendChallenge} className="p-5 sm:p-6 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#2563eb] flex items-center justify-center text-white  shrink-0">
                     <Swords className="w-5 h-5" />
                   </div>
                   <div>
@@ -450,7 +449,7 @@ function ChallengesPageContent() {
                         }}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
                           selected
-                            ? 'bg-indigo-500/25 border-indigo-400/50 text-indigo-200'
+                            ? 'bg-blue-500/15 border-blue-500/45 text-blue-200'
                             : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
                         }`}
                       >
@@ -463,14 +462,14 @@ function ChallengesPageContent() {
 
               {friends.length === 0 ? (
                 <div className="p-6 rounded-2xl bg-white/[0.03] border border-dashed border-white/15 text-center space-y-3">
-                  <Users className="w-8 h-8 text-indigo-300/70 mx-auto" />
+                  <Users className="w-8 h-8 text-blue-400/70 mx-auto" />
                   <p className="text-sm font-semibold text-white">No opponents added yet</p>
                   <p className="text-xs text-slate-400 max-w-sm mx-auto">
                     Connect with at least one friend to invite them into real-time quiz battles.
                   </p>
                   <Link
                     href="/friends"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 text-white text-xs font-bold hover:opacity-95"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold hover:opacity-95"
                   >
                     Add Friends <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -481,7 +480,7 @@ function ChallengesPageContent() {
                   <div>
                     <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between gap-2 mb-2">
                       <span className="inline-flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-indigo-300" />
+                        <Users className="w-3.5 h-3.5 text-blue-400" />
                         Opponent
                       </span>
                       <span className="text-[10px] font-semibold text-slate-500 normal-case">
@@ -531,7 +530,7 @@ function ChallengesPageContent() {
                           setFriendFilter('all');
                           setFriendPickerOpen(true);
                         }}
-                        className="px-4 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/40 hover:bg-indigo-500/30 text-xs font-bold text-indigo-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                        className="px-4 h-9 rounded-xl bg-blue-500/15 border border-blue-500/40 hover:bg-[#2563eb]/30 text-xs font-bold text-blue-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                       >
                         <Users className="w-3.5 h-3.5" />
                         {selectedFriend ? 'Change Friend' : 'Choose Friend'}
@@ -546,7 +545,7 @@ function ChallengesPageContent() {
                         htmlFor="battle-course"
                         className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
                       >
-                        <GraduationCap className="w-3.5 h-3.5 text-sky-300" />
+                        <GraduationCap className="w-3.5 h-3.5 text-zinc-300" />
                         Course
                       </label>
                       <input
@@ -557,7 +556,7 @@ function ChallengesPageContent() {
                         value={course}
                         onChange={(e) => setCourse(e.target.value)}
                         placeholder="e.g. B.Tech CSE, UPSC Prep"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                       />
                       <datalist id="battle-course-list">
                         {COURSE_SUGGESTIONS.map((c) => (
@@ -571,7 +570,7 @@ function ChallengesPageContent() {
                         htmlFor="battle-exam"
                         className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
                       >
-                        <Layers className="w-3.5 h-3.5 text-purple-300" />
+                        <Layers className="w-3.5 h-3.5 text-zinc-300" />
                         Exam
                       </label>
                       <input
@@ -585,7 +584,7 @@ function ChallengesPageContent() {
                           setSubjectSuggestions([]);
                         }}
                         placeholder="e.g. UPSC CSE, GATE CSE, JEE"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                       />
                       <datalist id="battle-exam-list">
                         {examSuggestions.map((ex) => (
@@ -599,7 +598,7 @@ function ChallengesPageContent() {
                         htmlFor="battle-subject"
                         className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
                       >
-                        <BookOpen className="w-3.5 h-3.5 text-indigo-300" />
+                        <BookOpen className="w-3.5 h-3.5 text-blue-400" />
                         Subject
                       </label>
                       <input
@@ -610,7 +609,7 @@ function ChallengesPageContent() {
                         value={subjectName}
                         onChange={(e) => setSubjectName(e.target.value)}
                         placeholder="e.g. Indian Polity, DBMS"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                       />
                       <datalist id="battle-subject-list">
                         {subjectSuggestions.map((s) => (
@@ -635,7 +634,7 @@ function ChallengesPageContent() {
                         value={topicName}
                         onChange={(e) => setTopicName(e.target.value)}
                         placeholder="e.g. SQL Joins, Preamble"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                       />
                       <datalist id="battle-topic-list">
                         {topicSuggestions.map((t) => (
@@ -668,7 +667,7 @@ function ChallengesPageContent() {
                                 <motion.span
                                   layoutId="battle-difficulty-pill"
                                   transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                                  className="absolute inset-0 rounded-lg bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 shadow-md -z-10"
+                                  className="absolute inset-0 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] shadow-md -z-10"
                                 />
                               )}
                               {lvl}
@@ -694,7 +693,7 @@ function ChallengesPageContent() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                     <div>
                       <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
-                        <Hash className="w-3.5 h-3.5 text-indigo-300" />
+                        <Hash className="w-3.5 h-3.5 text-blue-400" />
                         Questions
                       </label>
                       <div className="flex flex-wrap gap-1.5">
@@ -705,7 +704,7 @@ function ChallengesPageContent() {
                             onClick={() => setQuestionCount(n)}
                             className={`h-9 px-3.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                               questionCount === n
-                                ? 'bg-indigo-500/25 border-indigo-400/55 text-white'
+                                ? 'bg-blue-500/15 border-blue-500/45 text-white'
                                 : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
                             }`}
                           >
@@ -717,7 +716,7 @@ function ChallengesPageContent() {
 
                     <div>
                       <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
-                        <Clock className="w-3.5 h-3.5 text-sky-300" />
+                        <Clock className="w-3.5 h-3.5 text-zinc-300" />
                         Time Per Question
                       </label>
                       <div className="flex flex-wrap gap-1.5">
@@ -728,7 +727,7 @@ function ChallengesPageContent() {
                             onClick={() => setTimePerQuestionSec(s)}
                             className={`h-9 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                               timePerQuestionSec === s
-                                ? 'bg-sky-500/25 border-sky-400/55 text-white'
+                                ? 'bg-blue-500/15 border-blue-500/45 text-white'
                                 : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
                             }`}
                           >
@@ -766,7 +765,7 @@ function ChallengesPageContent() {
                       whileHover={{ scale: submitting ? 1 : 1.015 }}
                       whileTap={{ scale: submitting ? 1 : 0.985 }}
                       disabled={submitting}
-                      className="btn-shimmer px-7 h-11 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-indigo-500/30 disabled:opacity-50 cursor-pointer"
+                      className="btn-shimmer px-7 h-11 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs sm:text-sm font-extrabold flex items-center gap-2  disabled:opacity-50 cursor-pointer"
                     >
                       {submitting ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -786,11 +785,11 @@ function ChallengesPageContent() {
             <SpotlightCard hoverLift={false} className="p-5 space-y-3.5 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Inbox className="w-4 h-4 text-indigo-300" />
+                  <Inbox className="w-4 h-4 text-blue-400" />
                   Incoming Challenges
                 </h2>
                 {pendingIncomingCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500 text-white">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#2563eb] text-white">
                     {pendingIncomingCount} New
                   </span>
                 )}
@@ -812,7 +811,7 @@ function ChallengesPageContent() {
                         key={c.id}
                         className={`p-3.5 rounded-2xl border space-y-3 transition-colors min-w-0 ${
                           c.status === 'PENDING'
-                            ? 'bg-indigo-500/10 border-indigo-400/35'
+                            ? 'bg-blue-500/10 border-blue-500/35'
                             : 'bg-white/[0.03] border-white/[0.08]'
                         }`}
                       >
@@ -853,7 +852,7 @@ function ChallengesPageContent() {
                             <button
                               onClick={() => handleAccept(c.id)}
                               disabled={acceptingId === c.id}
-                              className="flex-1 h-9 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                              className="flex-1 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50 cursor-pointer"
                             >
                               {acceptingId === c.id ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -882,7 +881,7 @@ function ChallengesPageContent() {
                         ) : c.battleId && c.battleStatus !== 'CANCELLED' ? (
                           <Link
                             href={`/studymate/battles/${c.battleId}`}
-                            className="inline-flex items-center gap-1.5 text-xs text-indigo-300 font-bold hover:text-indigo-200"
+                            className="inline-flex items-center gap-1.5 text-xs text-blue-400 font-bold hover:text-blue-200"
                           >
                             Open Battle Room <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
@@ -905,7 +904,7 @@ function ChallengesPageContent() {
             <SpotlightCard hoverLift={false} className="p-5 space-y-3.5 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Send className="w-4 h-4 text-purple-300" />
+                  <Send className="w-4 h-4 text-zinc-300" />
                   Sent Invitations
                 </h2>
                 <span className="text-[11px] font-semibold text-slate-400">{outgoing.length}</span>
@@ -969,7 +968,7 @@ function ChallengesPageContent() {
                         ) : c.battleId && !isCancelled ? (
                           <Link
                             href={`/studymate/battles/${c.battleId}`}
-                            className="w-full h-8 rounded-xl bg-gradient-to-r from-indigo-500/85 to-purple-500/85 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                            className="w-full h-8 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
                           >
                             Join Arena <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
@@ -999,7 +998,7 @@ function ChallengesPageContent() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 w-full max-w-md rounded-3xl border border-white/15 bg-[#080d1e] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
+              className="relative z-10 w-full max-w-md rounded-3xl border border-white/15 bg-[#141417] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
             >
               <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
                 <div>
@@ -1027,7 +1026,7 @@ function ChallengesPageContent() {
                     value={friendSearch}
                     onChange={(e) => setFriendSearch(e.target.value)}
                     placeholder="Search by name or @username..."
-                    className="w-full h-10 pl-10 pr-4 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                    className="w-full h-10 pl-10 pr-4 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -1038,7 +1037,7 @@ function ChallengesPageContent() {
                       onClick={() => setFriendFilter(tab)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                         friendFilter === tab
-                          ? 'bg-indigo-500/25 border-indigo-400/45 text-indigo-200'
+                          ? 'bg-blue-500/15 border-blue-500/40 text-blue-200'
                           : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white'
                       }`}
                     >
@@ -1066,7 +1065,7 @@ function ChallengesPageContent() {
                         }}
                         className={`w-full p-3 rounded-2xl border flex items-center gap-3 text-left transition-all cursor-pointer ${
                           selected
-                            ? 'bg-indigo-500/20 border-indigo-400/50'
+                            ? 'bg-blue-500/15 border-blue-500/45'
                             : 'bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.06]'
                         }`}
                       >
@@ -1091,7 +1090,7 @@ function ChallengesPageContent() {
                           </p>
                         </div>
                         {selected && (
-                          <span className="w-6 h-6 rounded-full bg-indigo-500 flex items-center justify-center text-white shrink-0">
+                          <span className="w-6 h-6 rounded-full bg-[#2563eb] flex items-center justify-center text-white shrink-0">
                             <Check className="w-3.5 h-3.5" />
                           </span>
                         )}
@@ -1112,8 +1111,8 @@ export default function ChallengesPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#030612]">
-          <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+        <div className="min-h-screen flex items-center justify-center bg-[#0c0c0e]">
+          <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
         </div>
       }
     >

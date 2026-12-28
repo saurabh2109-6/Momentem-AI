@@ -342,7 +342,7 @@ function StudyAiAssistantContent() {
             value={examName}
             onChange={(e) => setExamName(e.target.value)}
             placeholder="Exam (e.g. UPSC CSE, GATE)"
-            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#0b1024]"
+            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#18181c]"
           />
           <datalist id="ai-exam-suggestions">
             {exams.map((ex) => (
@@ -366,7 +366,7 @@ function StudyAiAssistantContent() {
           <select
             value={difficulty}
             onChange={(e) => setDifficulty(e.target.value)}
-            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#0b1024]"
+            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#18181c]"
           >
             <option value="EASY">Level: Easy</option>
             <option value="MEDIUM">Level: Medium</option>
@@ -393,9 +393,9 @@ function StudyAiAssistantContent() {
               type="button"
               disabled={loading}
               onClick={() => triggerMode(act.mode)}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-indigo-400/50 hover:bg-indigo-500/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-blue-500/45 hover:bg-blue-500/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
             >
-              <Icon className="w-3.5 h-3.5 text-indigo-300" />
+              <Icon className="w-3.5 h-3.5 text-blue-400" />
               {act.label}
             </button>
           );
@@ -416,13 +416,13 @@ function StudyAiAssistantContent() {
               className={`scroll-mt-24 flex ${turn.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {turn.role === 'user' ? (
-                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white shadow-lg shadow-indigo-500/20 leading-relaxed">
+                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-[#2563eb] hover:bg-[#1d4ed8] text-white shadow-lg shadow-indigo-500/20 leading-relaxed">
                   {turn.text}
                 </div>
               ) : (
                 <div className="w-full rounded-2xl rounded-tl-sm bg-[#0f162f]/95 border border-white/10 px-4 sm:px-6 py-5 shadow-[0_8px_24px_rgba(2,6,23,0.35)]">
                   <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/[0.08]">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
                       <Brain className="w-3.5 h-3.5" /> Momentum AI Notes
                     </p>
                     <button
@@ -449,8 +449,8 @@ function StudyAiAssistantContent() {
         })}
 
         {loading && (
-          <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-indigo-500/10 border border-indigo-400/25 w-fit text-xs font-medium text-indigo-200">
-            <Loader2 className="w-4 h-4 animate-spin text-indigo-300" />
+          <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-blue-500/10 border border-blue-500/25 w-fit text-xs font-medium text-blue-200">
+            <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
             Preparing your study notes...
           </div>
         )}
@@ -470,12 +470,12 @@ function StudyAiAssistantContent() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask a doubt, paste a wrong answer, or request revision notes..."
-          className="flex-1 h-11 px-4 rounded-xl glass-input text-sm text-white focus:border-indigo-400 focus:outline-none"
+          className="flex-1 h-11 px-4 rounded-xl glass-input text-sm text-white focus:border-blue-500 focus:outline-none"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="btn-shimmer px-5 h-11 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
+          className="btn-shimmer px-5 h-11 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
         >
           <Send className="w-4 h-4" />
           Ask AI
@@ -488,7 +488,7 @@ function StudyAiAssistantContent() {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Scroll to top"
-          className="fixed bottom-24 right-5 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-indigo-500/90 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/30 transition-colors cursor-pointer"
+          className="fixed bottom-24 right-5 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#2563eb]/90 hover:bg-[#2563eb] text-white text-xs font-bold  transition-colors cursor-pointer"
         >
           <ArrowUp className="w-3.5 h-3.5" />
           Top
@@ -502,8 +502,8 @@ export default function StudyAiPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#030612]">
-          <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+        <div className="min-h-screen flex items-center justify-center bg-[#0c0c0e]">
+          <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
         </div>
       }
     >

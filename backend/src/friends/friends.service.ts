@@ -334,9 +334,34 @@ export class FriendsService {
       },
     });
 
+    const friendIds = friendships.map((f) => (f.senderId === userId ? f.receiverId : f.senderId));
+    const presenceMap = new Map<string, string>();
+    if (friendIds.length > 0) {
+      try {
+        const placeholders = friendIds.map((_, i) => `$${i + 1}`).join(',');
+        const pRows = await this.prisma.$queryRawUnsafe<Array<{ userId: string; lastSeenAt: Date }>>(
+          `SELECT "userId", "lastSeenAt" FROM "UserPresence" WHERE "userId" IN (${placeholders})`,
+          ...friendIds,
+        );
+        for (const row of pRows) {
+          presenceMap.set(
+            row.userId,
+            row.lastSeenAt instanceof Date ? row.lastSeenAt.toISOString() : String(row.lastSeenAt),
+          );
+        }
+      } catch {
+        // Presence table may still be warming up
+      }
+    }
+
+    const ONLINE_WINDOW_MS = 50_000;
+    const nowMs = Date.now();
+
     return friendships.map((f) => {
       const isSender = f.senderId === userId;
       const friendUser = isSender ? f.receiver : f.sender;
+      const lastSeenAt = presenceMap.get(friendUser.id) || null;
+      const isOnline = lastSeenAt ? nowMs - new Date(lastSeenAt).getTime() <= ONLINE_WINDOW_MS : false;
       return {
         id: friendUser.profile?.id,
         userId: friendUser.id,
@@ -347,6 +372,8 @@ export class FriendsService {
         country: friendUser.profile?.country || null,
         friendCode: friendUser.profile?.friendCode || '',
         username: friendUser.username,
+        isOnline,
+        lastSeenAt,
       };
     });
   }

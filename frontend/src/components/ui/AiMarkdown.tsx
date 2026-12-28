@@ -79,7 +79,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
         blocks.push(
           <h4
             key={`h3-${i}`}
-            className="flex items-center gap-2 text-sm sm:text-[15px] font-bold text-indigo-200 mt-4 mb-2"
+            className="flex items-center gap-2 text-sm sm:text-[15px] font-bold text-blue-200 mt-4 mb-2"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0" />
             <span>{renderInline(text)}</span>
@@ -89,7 +89,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
         blocks.push(
           <h5
             key={`h4-${i}`}
-            className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-sky-300 mt-3.5 mb-1.5"
+            className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-zinc-300 mt-3.5 mb-1.5"
           >
             {renderInline(text)}
           </h5>,
@@ -128,9 +128,9 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
         >
           <table className="w-full text-left text-xs sm:text-[13px] border-collapse">
             <thead>
-              <tr className="bg-indigo-500/15 border-b border-white/10">
+              <tr className="bg-blue-500/12 border-b border-white/10">
                 {headers.map((h, hi) => (
-                  <th key={hi} className="px-3.5 py-2.5 font-bold text-indigo-200 whitespace-nowrap">
+                  <th key={hi} className="px-3.5 py-2.5 font-bold text-blue-200 whitespace-nowrap">
                     {renderInline(h)}
                   </th>
                 ))}
@@ -166,7 +166,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
       blocks.push(
         <blockquote
           key={`bq-${i}`}
-          className="my-3 pl-4 pr-3.5 py-2.5 rounded-r-xl border-l-2 border-indigo-400 bg-indigo-500/10 text-xs sm:text-[13.5px] text-indigo-100 leading-relaxed space-y-1"
+          className="my-3 pl-4 pr-3.5 py-2.5 rounded-r-xl border-l-2 border-blue-500 bg-blue-500/10 text-xs sm:text-[13.5px] text-indigo-100 leading-relaxed space-y-1"
         >
           {quoteLines.map((ql, idx) => (
             <p key={idx}>{renderInline(ql)}</p>
@@ -213,7 +213,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
               className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-3.5 py-2.5"
             >
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 w-5 h-5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-indigo-200 text-[11px] font-bold flex items-center justify-center shrink-0">
+                <span className="mt-0.5 w-5 h-5 rounded-md bg-blue-500/15 border border-blue-500/35 text-blue-200 text-[11px] font-bold flex items-center justify-center shrink-0">
                   {item.num}
                 </span>
                 <div className="text-[13.5px] sm:text-sm text-slate-100 leading-relaxed flex-1">
@@ -369,7 +369,7 @@ function renderInline(text: string): ReactNode[] {
       nodes.push(
         <code
           key={keyIdx++}
-          className="px-1.5 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/25 text-indigo-200 font-mono text-[12px]"
+          className="px-1.5 py-0.5 rounded-md bg-blue-500/12 border border-blue-500/25 text-blue-200 font-mono text-[12px]"
         >
           {token.slice(1, -1)}
         </code>,
@@ -383,7 +383,7 @@ function renderInline(text: string): ReactNode[] {
             href={linkMatch[2]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sky-300 underline underline-offset-2 hover:text-white"
+            className="text-zinc-300 underline underline-offset-2 hover:text-white"
           >
             {linkMatch[1]}
           </a>,

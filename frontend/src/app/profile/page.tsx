@@ -113,7 +113,7 @@ export default function ProfilePage() {
         {/* Summary & Stats Card */}
         <div className="space-y-5">
           <div className="glass-panel rounded-2xl p-6 border border-white/10 text-center space-y-3">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-secondary mx-auto flex items-center justify-center text-2xl font-extrabold text-white">
+            <div className="w-20 h-20 rounded-2xl bg-[#2563eb] mx-auto flex items-center justify-center text-2xl font-extrabold text-white">
               {profile.displayName.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -174,7 +174,7 @@ export default function ProfilePage() {
           </h2>
 
           {message && (
-            <div className="p-3 rounded-xl bg-primary/15 border border-primary/30 text-xs text-indigo-200">
+            <div className="p-3 rounded-xl bg-primary/15 border border-primary/30 text-xs text-blue-200">
               {message}
             </div>
           )}
@@ -261,7 +261,7 @@ export default function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Profile Changes

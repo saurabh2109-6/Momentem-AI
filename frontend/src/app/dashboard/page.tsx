@@ -91,6 +91,8 @@ interface Friend {
   statusText?: string | null;
   bio?: string | null;
   friendCode?: string;
+  isOnline?: boolean;
+  lastSeenAt?: string | null;
 }
 
 interface FriendRequest {
@@ -711,6 +713,18 @@ export default function DashboardPage() {
       }
     };
   }, [activeView, activeRoom, loadRoomMessages]);
+
+  // Refresh friend online/offline presence periodically while viewing Chat
+  useEffect(() => {
+    if (activeView !== 'chat') return;
+    fetchFriendsData().catch(() => {});
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchFriendsData().catch(() => {});
+      }
+    }, 20000);
+    return () => clearInterval(t);
+  }, [activeView, fetchFriendsData]);
 
   // Smoothly auto-scroll to newest message
   useEffect(() => {
@@ -1486,32 +1500,7 @@ export default function DashboardPage() {
   const bestActiveStreak = habits.length > 0 ? Math.max(...habits.map((h) => h.currentStreak || 0)) : 0;
 
   return (
-    <div className="relative flex min-h-screen bg-background text-foreground overflow-x-clip">
-      {/* Ambient background glow */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div
-          className="absolute -top-40 left-[18%] w-[680px] h-[680px] rounded-full"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(124,92,255,0.16) 0%, rgba(124,92,255,0.04) 45%, transparent 72%)',
-          }}
-        />
-        <div
-          className="absolute -bottom-16 right-[10%] w-[620px] h-[620px] rounded-full"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(147,51,234,0.12) 0%, rgba(147,51,234,0.03) 45%, transparent 72%)',
-          }}
-        />
-        <div
-          className="absolute top-[42%] -left-24 w-[480px] h-[480px] rounded-full"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(16,185,129,0.09) 0%, rgba(16,185,129,0.02) 45%, transparent 72%)',
-          }}
-        />
-      </div>
-
+    <div className="relative flex min-h-screen bg-[#0c0c0e] text-zinc-100 overflow-x-clip">
       {/* ONE Unified Navigation Sidebar — identical on every single page of Momentum */}
       <UnifiedSidebar
         activeDashboardView={activeView}
@@ -1524,32 +1513,32 @@ export default function DashboardPage() {
 
       {/* Main Workspace content — single clean window scroll (no nested scrollbars) */}
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-[72px] border-b border-white/[0.07] px-4 sm:px-8 flex items-center justify-between sticky top-0 bg-[#050816]/96 z-20">
+        <header className="h-[64px] border-b border-white/[0.07] px-4 sm:px-7 flex items-center justify-between sticky top-0 bg-[#0f0f12] z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white cursor-pointer shrink-0"
+              className="lg:hidden p-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white cursor-pointer shrink-0"
               aria-label="Open menu"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">
-              {activeView === 'overview' && 'Momentum Overview'}
-              {activeView === 'calendar' && 'Calendar Planner'}
-              {activeView === 'chat' && 'E2EE Real-time Chat'}
-              {activeView === 'friends' && 'Friend Social Planner'}
-              {activeView === 'analytics' && 'Consistency Metrics'}
-              {activeView === 'ai' && 'AI Planning Assistant'}
+            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+              {activeView === 'overview' && 'Overview'}
+              {activeView === 'calendar' && 'Calendar'}
+              {activeView === 'chat' && 'Messages'}
+              {activeView === 'friends' && 'Friends'}
+              {activeView === 'analytics' && 'Analytics'}
+              {activeView === 'ai' && 'Planner Assistant'}
             </h2>
-            <p className="text-[11px] text-muted-foreground hidden sm:block truncate">
-              {activeView === 'overview' && 'Your daily habits and focus timeline at a glance'}
-              {activeView === 'calendar' && 'Schedule upcoming work and track read-only past progress'}
-              {activeView === 'chat' && 'End-to-end encrypted conversations with your circle'}
-              {activeView === 'friends' && 'Connect via friend codes and celebrate shared wins'}
-              {activeView === 'analytics' && 'Completion consistency, streaks, and burnout signals'}
-              {activeView === 'ai' && 'Smart coaching and priority-based schedule optimization'}
+            <p className="text-xs text-zinc-400 hidden sm:block truncate">
+              {activeView === 'overview' && 'Your daily habits and schedule at a glance'}
+              {activeView === 'calendar' && 'Plan upcoming days and review past progress'}
+              {activeView === 'chat' && 'Chat and call with your friends'}
+              {activeView === 'friends' && 'Manage connections and friend codes'}
+              {activeView === 'analytics' && 'Streaks, completion rate, and consistency'}
+              {activeView === 'ai' && 'Organize and prioritize your day'}
             </p>
             </div>
           </div>
@@ -1571,7 +1560,7 @@ export default function DashboardPage() {
                   className="w-8 h-8 rounded-full object-cover ring-2 ring-primary/30"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary to-secondary flex items-center justify-center font-bold text-xs text-white uppercase shadow-inner">
+                <div className="w-8 h-8 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center font-bold text-xs text-white uppercase shadow-inner">
                   {(profileDisplayName || profileName || 'U').charAt(0)}
                 </div>
               )}
@@ -1768,7 +1757,7 @@ export default function DashboardPage() {
                           </span>
                         )}
                         {selectedDate > todayKey && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-zinc-300">
                             Upcoming
                           </span>
                         )}
@@ -1798,7 +1787,7 @@ export default function DashboardPage() {
                         </div>
                         <button
                           onClick={() => setIsAddingHabit(true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
                         >
                           <Plus className="w-3.5 h-3.5" /> Create Habit
                         </button>
@@ -1892,7 +1881,7 @@ export default function DashboardPage() {
                       {!isPastSelectedDate && (
                         <button
                           onClick={() => setActiveView('calendar')}
-                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-primary to-secondary text-xs text-white font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-xs text-white font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity flex items-center gap-1.5"
                         >
                           <Plus className="w-3.5 h-3.5" /> Add Task
                         </button>
@@ -2017,7 +2006,7 @@ export default function DashboardPage() {
                             </div>
                             <button
                               onClick={() => setActiveView('calendar')}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 transition-opacity"
                             >
                               <Plus className="w-3.5 h-3.5" /> Schedule Task
                             </button>
@@ -2086,7 +2075,7 @@ export default function DashboardPage() {
                                         : g.priority === 'HIGH'
                                           ? 'bg-orange-500/20 text-orange-300 border border-orange-500/25'
                                           : g.priority === 'MEDIUM'
-                                            ? 'bg-primary/20 text-indigo-200 border border-primary/25'
+                                            ? 'bg-primary/20 text-blue-200 border border-primary/25'
                                             : 'bg-white/10 text-muted-foreground'
                                     }`}
                                   >
@@ -2835,54 +2824,51 @@ export default function DashboardPage() {
                 </motion.div>
               )}
 
-              {/* Modern Split-Pane E2EE Chat */}
+              {/* Clean Split-Pane Messenger */}
               {activeView === 'chat' && (
                 <motion.div
                   key="chat"
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -12 }}
-                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                  className="glass-surface-elevated rounded-3xl overflow-hidden flex flex-col lg:flex-row h-[min(680px,calc(100vh-190px))] min-h-[520px]"
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  className="rounded-xl border border-white/[0.08] bg-[#141417] overflow-hidden flex flex-col lg:flex-row h-[min(700px,calc(100vh-145px))] min-h-[520px]"
                 >
                   {/* Contacts Rail */}
-                  <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#060916]/70 flex flex-col max-h-52 lg:max-h-none">
-                    <div className="p-4 border-b border-white/[0.06] space-y-3">
+                  <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#111114] flex flex-col max-h-52 lg:max-h-none">
+                    <div className="p-3.5 border-b border-white/[0.06] space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-extrabold text-white tracking-tight flex items-center gap-2">
-                          <MessageSquare className="w-4 h-4 text-indigo-300" />
-                          Messages
-                        </h3>
-                        <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold text-slate-300">
-                          {friendsList.length}
+                        <h3 className="text-sm font-semibold text-white">Chats</h3>
+                        <span className="text-[11px] font-medium text-zinc-500">
+                          {friendsList.filter((f) => f.isOnline).length} online
                         </span>
                       </div>
                       {friendsList.length > 0 && (
                         <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             type="text"
                             value={chatSearch}
                             onChange={(e) => setChatSearch(e.target.value)}
-                            placeholder="Search friends..."
-                            className="w-full h-9 pl-8 pr-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 transition-colors"
+                            placeholder="Search..."
+                            className="w-full h-8 pl-8 pr-3 rounded-lg bg-[#1a1a1f] border border-white/[0.07] text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"
                           />
                         </div>
                       )}
                     </div>
 
-                    <div className="flex-1 overflow-y-auto scrollbar-thin p-2.5 space-y-1">
+                    <div className="flex-1 overflow-y-auto scrollbar-thin p-2 space-y-0.5">
                       {friendsList.length === 0 ? (
                         <div className="p-4 text-center space-y-2">
-                          <p className="text-xs text-slate-400">
-                            Connect with friends in the Friend Hub to start chatting.
+                          <p className="text-xs text-zinc-400">
+                            Add friends to start messaging.
                           </p>
                           <button
                             type="button"
                             onClick={() => handleSelectDashboardView('friends')}
-                            className="text-xs font-bold text-indigo-300 hover:underline cursor-pointer"
+                            className="text-xs font-medium text-blue-400 hover:underline cursor-pointer"
                           >
-                            Open Friend Hub &rarr;
+                            Go to Friends
                           </button>
                         </div>
                       ) : (
@@ -2897,35 +2883,42 @@ export default function DashboardPage() {
                           })
                           .map((f) => {
                             const isActive = activeFriendId === f.userId;
+                            const isOnline = Boolean(f.isOnline);
+                            const statusLabel = isOnline
+                              ? 'Online'
+                              : f.lastSeenAt
+                                ? `Active ${formatRelativeTime(f.lastSeenAt)}`
+                                : 'Offline';
                             return (
                               <button
                                 key={f.userId}
                                 type="button"
                                 onClick={() => openChatWithFriend(f.userId)}
-                                className={`relative w-full text-left p-2.5 rounded-2xl transition-colors flex items-center gap-3 cursor-pointer z-10 ${
+                                className={`w-full text-left p-2.5 rounded-lg transition-colors flex items-center gap-3 cursor-pointer ${
                                   isActive
-                                    ? 'text-white'
-                                    : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
+                                    ? 'bg-white/[0.08] text-white'
+                                    : 'text-zinc-300 hover:bg-white/[0.04] hover:text-white'
                                 }`}
                               >
-                                {isActive && (
-                                  <motion.span
-                                    layoutId="chat-active-contact"
-                                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                                    className="absolute inset-0 rounded-2xl bg-gradient-to-r from-indigo-500/25 via-purple-500/20 to-sky-500/15 border border-indigo-400/35 -z-10"
-                                  />
-                                )}
                                 <div className="relative shrink-0">
-                                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 flex items-center justify-center font-extrabold text-sm text-white shadow-md shadow-indigo-500/20">
+                                  <div className="w-9 h-9 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center font-semibold text-xs text-zinc-100">
                                     {f.displayName.charAt(0).toUpperCase()}
                                   </div>
-                                  <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#060916]" />
+                                  <span
+                                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#111114] ${
+                                      isOnline ? 'bg-emerald-500' : 'bg-zinc-600'
+                                    }`}
+                                    title={statusLabel}
+                                  />
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-xs font-bold truncate">{f.displayName}</p>
-                                  <p className="text-[11px] text-slate-400 truncate flex items-center gap-1 mt-0.5">
-                                    <Lock className="w-2.5 h-2.5 shrink-0 text-emerald-400/80" />
-                                    @{f.username}
+                                  <p className="text-[13px] font-medium truncate">{f.displayName}</p>
+                                  <p
+                                    className={`text-[11px] truncate ${
+                                      isOnline ? 'text-emerald-400' : 'text-zinc-500'
+                                    }`}
+                                  >
+                                    {statusLabel}
                                   </p>
                                 </div>
                               </button>
@@ -2936,39 +2929,43 @@ export default function DashboardPage() {
                   </aside>
 
                   {/* Conversation Area */}
-                  <div className="flex-1 min-w-0 min-h-0 flex flex-col relative bg-[#070b1a]/55">
+                  <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#141417]">
                     {/* Conversation Header */}
-                    <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-[#060916]/50 flex items-center justify-between gap-3 shrink-0">
+                    <div className="px-4 sm:px-5 py-3 border-b border-white/[0.07] bg-[#141417] flex items-center justify-between gap-3 shrink-0">
                       {activeFriend ? (
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 flex items-center justify-center font-extrabold text-sm text-white shrink-0">
-                            {activeFriend.displayName.charAt(0).toUpperCase()}
+                          <div className="relative shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center font-semibold text-xs text-white">
+                              {activeFriend.displayName.charAt(0).toUpperCase()}
+                            </div>
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#141417] ${
+                                activeFriend.isOnline ? 'bg-emerald-500' : 'bg-zinc-600'
+                              }`}
+                            />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-white truncate">
+                            <p className="text-sm font-semibold text-white truncate">
                               {activeFriend.displayName}
                             </p>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  isE2EESecured
-                                    ? 'bg-emerald-500/12 border-emerald-400/30 text-emerald-300'
-                                    : 'bg-amber-500/12 border-amber-400/30 text-amber-200'
-                                }`}
-                              >
-                                <ShieldCheck className="w-3 h-3" />
-                                {isE2EESecured ? 'Encrypted' : 'Encrypting (Keys pending)'}
-                              </span>
-                            </div>
+                            <p
+                              className={`text-[11px] ${
+                                activeFriend.isOnline ? 'text-emerald-400' : 'text-zinc-500'
+                              }`}
+                            >
+                              {activeFriend.isOnline
+                                ? 'Online'
+                                : activeFriend.lastSeenAt
+                                  ? `Last seen ${formatRelativeTime(activeFriend.lastSeenAt)}`
+                                  : 'Offline'}
+                            </p>
                           </div>
                         </div>
                       ) : (
-                        <p className="text-sm font-semibold text-slate-400">
-                          Select a conversation
-                        </p>
+                        <p className="text-sm text-zinc-400">Select a conversation</p>
                       )}
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {activeFriend && (
                           <>
                             <button
@@ -2984,11 +2981,11 @@ export default function DashboardPage() {
                                   }),
                                 )
                               }
-                              className="p-2 rounded-xl bg-emerald-500/12 border border-emerald-400/25 hover:bg-emerald-500/22 text-emerald-300 hover:text-emerald-200 transition-colors cursor-pointer"
-                              title="Start audio call"
+                              className="p-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                              title="Voice call"
                               aria-label="Start audio call"
                             >
-                              <Phone className="w-3.5 h-3.5" />
+                              <Phone className="w-4 h-4" />
                             </button>
                             <button
                               type="button"
@@ -3003,68 +3000,46 @@ export default function DashboardPage() {
                                   }),
                                 )
                               }
-                              className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-400/30 hover:bg-indigo-500/25 text-indigo-200 hover:text-white transition-colors cursor-pointer"
-                              title="Start video call"
+                              className="p-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                              title="Video call"
                               aria-label="Start video call"
                             >
-                              <Video className="w-3.5 h-3.5" />
+                              <Video className="w-4 h-4" />
                             </button>
                           </>
                         )}
                         {activeRoom && (
                           <button
                             type="button"
-                            onClick={() => loadRoomMessages(activeRoom, false)}
-                            className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.09] text-slate-300 hover:text-white transition-colors cursor-pointer"
-                            title="Sync messages"
+                            onClick={() => {
+                              loadRoomMessages(activeRoom, false);
+                              fetchFriendsData().catch(() => {});
+                            }}
+                            className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                            title="Refresh"
                             aria-label="Sync messages"
                           >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {activeRoom && !isE2EESecured && (
-                          <button
-                            type="button"
-                            onClick={handleGenerateE2EEKeys}
-                            disabled={isGeneratingKeys}
-                            className="px-3 h-8 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-[11px] font-bold hover:opacity-95 transition-opacity flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            {isGeneratingKeys ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Key className="w-3.5 h-3.5" />
-                            )}
-                            <span className="hidden sm:inline">Verify Keys</span>
+                            <RefreshCw className="w-4 h-4" />
                           </button>
                         )}
                       </div>
                     </div>
 
                     {/* Messages Stream */}
-                    <div className="relative flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 sm:px-6 py-5">
-                      <div
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 bg-dot-matrix opacity-[0.14]"
-                      />
-                      <div className="relative flex flex-col justify-end min-h-full">
+                    <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 sm:px-6 py-4 bg-[#0f0f12]">
+                      <div className="flex flex-col justify-end min-h-full">
                         {!activeRoom ? (
-                          <div className="my-auto py-12 text-center space-y-2">
-                            <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 mx-auto">
-                              <MessageSquare className="w-5 h-5" />
-                            </div>
-                            <p className="text-sm font-bold text-white">Your messages are private</p>
-                            <p className="text-xs text-slate-400">
-                              Pick a friend on the left to start a real-time encrypted chat.
+                          <div className="my-auto py-12 text-center space-y-1.5">
+                            <p className="text-sm font-medium text-zinc-200">No chat selected</p>
+                            <p className="text-xs text-zinc-500">
+                              Pick a friend on the left to start talking.
                             </p>
                           </div>
                         ) : roomMessages.length === 0 ? (
-                          <div className="my-auto py-12 text-center space-y-2">
-                            <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 mx-auto">
-                              <Lock className="w-5 h-5" />
-                            </div>
-                            <p className="text-sm font-bold text-white">Start the conversation</p>
-                            <p className="text-xs text-slate-400">
-                              Send a message to {activeFriend?.displayName || 'your friend'} — messages sync live.
+                          <div className="my-auto py-12 text-center space-y-1">
+                            <p className="text-sm font-medium text-zinc-200">Say hello</p>
+                            <p className="text-xs text-zinc-500">
+                              No messages with {activeFriend?.displayName || 'this friend'} yet.
                             </p>
                           </div>
                         ) : (
@@ -3100,10 +3075,10 @@ export default function DashboardPage() {
                                 : '';
 
                               return (
-                                <div key={msg.id} className={sameAsPrev && !showDateDivider ? 'mt-1' : 'mt-3.5'}>
+                                <div key={msg.id} className={sameAsPrev && !showDateDivider ? 'mt-1' : 'mt-3'}>
                                   {showDateDivider && (
                                     <div className="flex justify-center my-4">
-                                      <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                      <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] text-[11px] font-medium text-zinc-400">
                                         {dateLabel}
                                       </span>
                                     </div>
@@ -3111,10 +3086,10 @@ export default function DashboardPage() {
 
                                   <motion.div
                                     layout
-                                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.92 }}
-                                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                    initial={{ opacity: 0, y: 4 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, scale: 0.96 }}
+                                    transition={{ duration: 0.14 }}
                                     className={`group flex items-end gap-2 ${
                                       isMe ? 'justify-end' : 'justify-start'
                                     }`}
@@ -3122,7 +3097,7 @@ export default function DashboardPage() {
                                     {!isMe && (
                                       <div className="w-7 shrink-0">
                                         {!sameAsNext && (
-                                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 border border-white/10 flex items-center justify-center text-[10px] font-bold text-white">
+                                          <div className="w-7 h-7 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-[10px] font-semibold text-zinc-200">
                                             {(activeFriend?.displayName || 'F').charAt(0).toUpperCase()}
                                           </div>
                                         )}
@@ -3136,39 +3111,32 @@ export default function DashboardPage() {
                                         onClick={() => handleDeleteChatMessage(msg.id)}
                                         title="Delete message"
                                         aria-label="Delete message"
-                                        className="p-1.5 rounded-lg text-slate-500 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-rose-400 hover:bg-rose-500/15 transition-all cursor-pointer disabled:opacity-40"
+                                        className="p-1.5 rounded-lg text-zinc-500 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer disabled:opacity-40"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
                                     )}
 
                                     <div
-                                      className={`max-w-[78%] sm:max-w-[68%] px-3.5 py-2.5 text-[13px] leading-relaxed transition-opacity ${
+                                      className={`max-w-[78%] sm:max-w-[66%] px-3.5 py-2 text-[13.5px] leading-relaxed transition-opacity ${
                                         isPending ? 'opacity-70' : 'opacity-100'
                                       } ${
                                         isMe
-                                          ? `bg-gradient-to-br from-indigo-500 via-violet-500 to-purple-500 text-white shadow-md shadow-indigo-950/50 rounded-2xl ${
-                                              sameAsNext ? '' : 'rounded-br-md'
+                                          ? `bg-[#2563eb] text-white rounded-2xl ${
+                                              sameAsNext ? '' : 'rounded-br-sm'
                                             }`
-                                          : `bg-white/[0.08] border border-white/[0.09] text-slate-100 rounded-2xl ${
-                                              sameAsNext ? '' : 'rounded-bl-md'
+                                          : `bg-[#202026] text-zinc-100 rounded-2xl ${
+                                              sameAsNext ? '' : 'rounded-bl-sm'
                                             }`
                                       }`}
                                     >
                                       <p className="break-words whitespace-pre-wrap">{msg.text}</p>
                                       <div
-                                        className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
-                                          isMe ? 'text-white/70' : 'text-slate-400'
+                                        className={`mt-0.5 flex items-center justify-end gap-1 text-[10px] ${
+                                          isMe ? 'text-blue-100/75' : 'text-zinc-500'
                                         }`}
                                       >
-                                        {isPending ? (
-                                          <span>Sending...</span>
-                                        ) : (
-                                          <>
-                                            {msg.encrypted && <Lock className="w-2.5 h-2.5 opacity-75" />}
-                                            <span>{timeLabel}</span>
-                                          </>
-                                        )}
+                                        {isPending ? <span>Sending...</span> : <span>{timeLabel}</span>}
                                       </div>
                                     </div>
                                   </motion.div>
@@ -3181,36 +3149,32 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    {/* Modern Pill Composer */}
+                    {/* Composer */}
                     <form
                       onSubmit={handleSendChatMessage}
-                      className="px-4 sm:px-6 py-3.5 border-t border-white/[0.08] bg-[#050816]/85 flex items-center gap-2.5 shrink-0"
+                      className="px-4 py-3 border-t border-white/[0.07] bg-[#141417] flex items-center gap-2 shrink-0"
                     >
-                      <div className="relative flex-1 min-w-0">
-                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          disabled={!activeRoom}
-                          value={messageText}
-                          onChange={(e) => setMessageText(e.target.value)}
-                          placeholder={
-                            activeRoom
-                              ? `Message ${activeFriend?.displayName || 'friend'}...`
-                              : 'Select a friend to message...'
-                          }
-                          className="w-full h-11 pl-10 pr-4 rounded-2xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50 transition-all"
-                        />
-                      </div>
-                      <motion.button
+                      <input
+                        type="text"
+                        disabled={!activeRoom}
+                        value={messageText}
+                        onChange={(e) => setMessageText(e.target.value)}
+                        placeholder={
+                          activeRoom
+                            ? `Message ${activeFriend?.displayName || 'friend'}...`
+                            : 'Select a friend to message...'
+                        }
+                        className="flex-1 h-10 px-3.5 rounded-lg bg-[#1c1c21] border border-white/[0.08] text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500 disabled:opacity-50 transition-colors"
+                      />
+                      <button
                         type="submit"
-                        whileHover={{ scale: activeRoom && messageText.trim() ? 1.04 : 1 }}
-                        whileTap={{ scale: activeRoom && messageText.trim() ? 0.95 : 1 }}
                         disabled={!activeRoom || !messageText.trim()}
-                        className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 disabled:opacity-40 cursor-pointer shrink-0 transition-opacity"
+                        className="h-10 px-4 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
                         aria-label="Send message"
                       >
-                        <Send className="w-4 h-4" />
-                      </motion.button>
+                        <Send className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Send</span>
+                      </button>
                     </form>
                   </div>
                 </motion.div>
@@ -3425,7 +3389,7 @@ export default function DashboardPage() {
                       <button
                         onClick={handleOptimizeSchedule}
                         disabled={isOptimizing}
-                        className="w-full h-10 bg-gradient-to-r from-primary to-secondary text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity shadow-md disabled:opacity-50"
+                        className="w-full h-10 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity shadow-md disabled:opacity-50"
                       >
                         {isOptimizing ? (
                           <>

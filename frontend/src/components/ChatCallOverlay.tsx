@@ -16,7 +16,7 @@ import { api } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
 
 type CallMode = 'audio' | 'video';
-type CallPhase = 'idle' | 'outgoing' | 'incoming' | 'connected';
+type CallPhase = 'idle' | 'outgoing' | 'incoming' | 'connecting' | 'connected';
 
 interface SignalMessage {
   id: string;
@@ -34,6 +34,8 @@ const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
   ],
 };
 
@@ -134,13 +136,16 @@ export function ChatCallOverlay() {
   const attachStreams = useCallback(() => {
     if (localVideoRef.current && localStreamRef.current) {
       localVideoRef.current.srcObject = localStreamRef.current;
+      localVideoRef.current.play().catch(() => {});
     }
     if (remoteStreamRef.current) {
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        remoteVideoRef.current.play().catch(() => {});
       }
       if (remoteAudioRef.current) {
         remoteAudioRef.current.srcObject = remoteStreamRef.current;
+        remoteAudioRef.current.play().catch(() => {});
       }
     }
   }, []);
@@ -184,9 +189,11 @@ export function ChatCallOverlay() {
         if (pc.connectionState === 'connected') {
           setPhase('connected');
           attachStreams();
+        } else if (pc.connectionState === 'connecting') {
+          if (phaseRef.current === 'outgoing') setPhase('connecting');
         } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
           if (phaseRef.current !== 'idle') {
-            setErrorMsg('Call disconnected.');
+            setErrorMsg('Could not establish call connection (firewall/NAT may block peer-to-peer).');
             cleanupCall();
           }
         }
@@ -251,7 +258,7 @@ export function ChatCallOverlay() {
           callId: newCallId,
           type: 'offer',
           mode: callMode,
-          sdp: offer,
+          sdp: { type: offer.type, sdp: offer.sdp },
         });
       } catch (err: any) {
         const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
@@ -291,7 +298,7 @@ export function ChatCallOverlay() {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
-      setPhase('connected');
+      setPhase('connecting');
       attachStreams();
 
       await postSignal({
@@ -299,7 +306,7 @@ export function ChatCallOverlay() {
         callId: offerSig.callId,
         type: 'answer',
         mode: offerSig.mode,
-        sdp: answer,
+        sdp: { type: answer.type, sdp: answer.sdp },
       });
       pendingOfferRef.current = null;
     } catch {
@@ -370,7 +377,7 @@ export function ChatCallOverlay() {
         try {
           await pcRef.current.setRemoteDescription(new RTCSessionDescription(sig.sdp));
           await flushPendingIce();
-          setPhase('connected');
+          setPhase('connecting');
           attachStreams();
         } catch {
           setErrorMsg('Failed to connect call.');
@@ -489,7 +496,7 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className="fixed top-5 right-5 z-[60] max-w-xs rounded-2xl border border-rose-400/40 bg-[#0b1024]/98 p-3.5 shadow-2xl flex items-start gap-2.5 text-xs text-rose-200"
+            className="fixed top-5 right-5 z-[60] max-w-xs rounded-2xl border border-rose-400/40 bg-[#141417] p-3.5 shadow-2xl flex items-start gap-2.5 text-xs text-rose-200"
           >
             <span className="flex-1">{errorMsg}</span>
             <button
@@ -505,68 +512,68 @@ export function ChatCallOverlay() {
 
         {phase === 'incoming' && (
           <motion.div
-            initial={{ opacity: 0, y: -24, scale: 0.96 }}
+            initial={{ opacity: 0, y: -20, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.96 }}
-            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-emerald-400/45 bg-[#090e22]/98 p-5 shadow-2xl shadow-emerald-950/60"
+            exit={{ opacity: 0, y: -16, scale: 0.97 }}
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-xl border border-white/[0.12] bg-[#141417] p-4 shadow-2xl"
           >
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center text-white font-black text-lg animate-pulse shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white font-semibold text-base shrink-0">
                 {peerName.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                  Incoming {mode === 'video' ? 'Video' : 'Audio'} Call
+                <p className="text-xs font-medium text-emerald-400">
+                  Incoming {mode === 'video' ? 'video' : 'audio'} call
                 </p>
-                <p className="text-base font-extrabold text-white truncate">{peerName}</p>
+                <p className="text-sm font-semibold text-white truncate">{peerName}</p>
               </div>
             </div>
-            <div className="mt-4 flex gap-2.5">
+            <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 onClick={acceptIncomingCall}
-                className="flex-1 h-10 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer"
+                className="flex-1 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {mode === 'video' ? <Video className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
+                {mode === 'video' ? <Video className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
                 Answer
               </button>
               <button
                 type="button"
                 onClick={declineIncomingCall}
-                className="flex-1 h-10 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-500/30 cursor-pointer"
+                className="flex-1 h-9 rounded-lg bg-rose-600/20 border border-rose-500/30 hover:bg-rose-600/30 text-rose-300 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <PhoneOff className="w-4 h-4" />
+                <PhoneOff className="w-3.5 h-3.5" />
                 Decline
               </button>
             </div>
           </motion.div>
         )}
 
-        {(phase === 'outgoing' || phase === 'connected') && (
+        {(phase === 'outgoing' || phase === 'connecting' || phase === 'connected') && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
+            initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
+            exit={{ opacity: 0, scale: 0.97 }}
             className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#070b1a] overflow-hidden shadow-2xl flex flex-col">
-              {/* Top Bar */}
+            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#141417] overflow-hidden shadow-2xl flex flex-col">
               <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-extrabold text-white">{peerName}</p>
-                  <p className="text-[11px] text-emerald-300 font-semibold">
+                  <p className="text-sm font-semibold text-white">{peerName}</p>
+                  <p className="text-xs text-zinc-400">
                     {phase === 'outgoing'
-                      ? `Calling (${mode === 'video' ? 'Video' : 'Audio'})...`
-                      : `Connected · ${formatDuration(durationSec)}`}
+                      ? 'Ringing...'
+                      : phase === 'connecting'
+                      ? 'Connecting...'
+                      : formatDuration(durationSec)}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold text-slate-300 uppercase">
-                  P2P Encrypted
+                <span className="text-xs text-zinc-500">
+                  {mode === 'video' ? 'Video call' : 'Voice call'}
                 </span>
               </div>
 
-              {/* Media Stage */}
-              <div className="relative h-72 sm:h-96 bg-[#030612] flex items-center justify-center overflow-hidden">
+              <div className="relative h-72 sm:h-96 bg-[#0c0c0e] flex items-center justify-center overflow-hidden">
                 {mode === 'video' ? (
                   <>
                     <video
@@ -580,63 +587,62 @@ export function ChatCallOverlay() {
                       autoPlay
                       muted
                       playsInline
-                      className="absolute bottom-4 right-4 w-28 sm:w-36 aspect-video object-cover rounded-2xl border border-white/20 shadow-xl -scale-x-100 bg-[#0b1024]"
+                      className="absolute bottom-4 right-4 w-28 sm:w-36 aspect-video object-cover rounded-xl border border-white/15 shadow-lg -scale-x-100 bg-zinc-900"
                     />
                   </>
                 ) : (
-                  <div className="flex flex-col items-center gap-4">
-                    <div
-                      className={`w-24 h-24 rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center text-3xl font-black text-white shadow-2xl shadow-indigo-500/30 ${
-                        phase === 'outgoing' ? 'animate-pulse' : ''
-                      }`}
-                    >
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="w-20 h-20 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-2xl font-semibold text-white">
                       {peerName.charAt(0).toUpperCase()}
                     </div>
-                    <p className="text-sm font-semibold text-slate-300">
-                      {phase === 'outgoing' ? 'Ringing...' : formatDuration(durationSec)}
+                    <p className="text-xs text-zinc-400">
+                      {phase === 'outgoing'
+                        ? 'Calling...'
+                        : phase === 'connecting'
+                        ? 'Connecting audio...'
+                        : formatDuration(durationSec)}
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* Call Controls */}
-              <div className="px-5 py-4 bg-[#050816] border-t border-white/[0.08] flex items-center justify-center gap-3">
+              <div className="px-5 py-4 bg-[#0f0f12] border-t border-white/[0.08] flex items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={toggleMic}
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors cursor-pointer ${
+                  className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                     micMuted
-                      ? 'bg-rose-500/20 border-rose-400/40 text-rose-300'
-                      : 'bg-white/[0.06] border-white/10 text-white hover:bg-white/[0.12]'
+                      ? 'bg-rose-500/20 border-rose-500/35 text-rose-300'
+                      : 'bg-zinc-800 border-white/10 text-white hover:bg-zinc-700'
                   }`}
                   aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
                 >
-                  {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                  {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
 
                 {mode === 'video' && (
                   <button
                     type="button"
                     onClick={toggleCamera}
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center border transition-colors cursor-pointer ${
+                    className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                       camOff
-                        ? 'bg-rose-500/20 border-rose-400/40 text-rose-300'
-                        : 'bg-white/[0.06] border-white/10 text-white hover:bg-white/[0.12]'
+                        ? 'bg-rose-500/20 border-rose-500/35 text-rose-300'
+                        : 'bg-zinc-800 border-white/10 text-white hover:bg-zinc-700'
                     }`}
                     aria-label={camOff ? 'Turn camera on' : 'Turn camera off'}
                   >
-                    {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+                    {camOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={endCall}
-                  className="px-6 h-12 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold flex items-center gap-2 transition-colors cursor-pointer"
+                  className="px-5 h-11 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                   aria-label="End call"
                 >
                   <PhoneOff className="w-4 h-4" />
-                  End Call
+                  End
                 </button>
               </div>
             </div>

@@ -99,7 +99,7 @@ export default function LeaderboardPage() {
                 <motion.span
                   layoutId="leaderboard-scope-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 shadow-md shadow-indigo-500/30 -z-10"
+                  className="absolute inset-0 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] shadow-md shadow-indigo-500/30 -z-10"
                 />
               )}
               {tab.label}
@@ -146,13 +146,13 @@ export default function LeaderboardPage() {
                 <p className="font-bold text-white truncate">
                   {entry.displayName}{' '}
                   {entry.isCurrentUser && (
-                    <span className="text-[10px] text-indigo-300">(You)</span>
+                    <span className="text-[10px] text-blue-400">(You)</span>
                   )}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   @{entry.username} · Lv.{entry.level}
                 </p>
-                <p className="text-xl font-extrabold font-mono text-indigo-300 mt-2">
+                <p className="text-xl font-extrabold font-mono text-blue-400 mt-2">
                   <AnimatedCounter value={entry.xp} suffix=" XP" />
                 </p>
               </SpotlightCard>
@@ -185,7 +185,7 @@ export default function LeaderboardPage() {
                   <div
                     className={`p-3.5 rounded-xl border space-y-2.5 transition-all hover:bg-white/[0.06] ${
                       entry.isCurrentUser
-                        ? 'bg-indigo-500/15 border-indigo-400/50 shadow-[0_0_20px_rgba(99,102,241,0.18)]'
+                        ? 'bg-blue-500/12 border-blue-500/45 '
                         : 'bg-white/[0.03] border-white/10'
                     }`}
                   >
@@ -208,7 +208,7 @@ export default function LeaderboardPage() {
                           <p className="text-sm font-bold text-white truncate">
                             {entry.displayName}{' '}
                             {entry.isCurrentUser && (
-                              <span className="text-[10px] text-indigo-300 ml-1">(You)</span>
+                              <span className="text-[10px] text-blue-400 ml-1">(You)</span>
                             )}
                           </p>
                           <p className="text-[11px] text-slate-400">
@@ -219,7 +219,7 @@ export default function LeaderboardPage() {
 
                       <div className="flex items-center gap-5 text-xs">
                         <div className="text-right">
-                          <p className="font-mono font-bold text-indigo-300">{entry.xp} XP</p>
+                          <p className="font-mono font-bold text-blue-400">{entry.xp} XP</p>
                           <p className="text-[10px] text-slate-400">{entry.averageAccuracy}% acc</p>
                         </div>
                         <div className="text-right hidden sm:block">
@@ -254,7 +254,7 @@ export default function LeaderboardPage() {
               <Award className="w-4 h-4 text-purple-400" />
               Achievements
             </h2>
-            <span className="text-[11px] font-mono font-bold text-purple-300">
+            <span className="text-[11px] font-mono font-bold text-zinc-300">
               {unlockedCount}/{achievements.length}
             </span>
           </div>

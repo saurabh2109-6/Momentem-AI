@@ -628,7 +628,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       : 'fuchsia';
 
   return (
-    <div className="relative isolate min-h-screen flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-6 overflow-x-hidden bg-[#030612]">
+    <div className="relative isolate min-h-screen flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-6 overflow-x-hidden bg-[#0c0c0e]">
       <AuroraBackground variant="auth" />
       <div
         aria-hidden="true"
@@ -643,7 +643,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
         className="relative z-20 max-w-6xl w-full mx-auto flex items-center justify-between gap-4 mb-6"
       >
         <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-sky-400 font-black text-white shadow-lg shadow-indigo-500/30 animate-pulse-glow group-hover:scale-105 transition-transform">
+          <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-sky-400 font-black text-white  animate-pulse-glow group-hover:scale-105 transition-transform">
             M
           </span>
           <div className="leading-tight">
@@ -676,7 +676,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           className="hidden lg:flex lg:col-span-6 flex-col space-y-6 pr-2"
         >
-          <div className="inline-flex w-fit items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-400/25 text-xs font-semibold text-indigo-200 backdrop-blur-md">
+          <div className="inline-flex w-fit items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25 text-xs font-semibold text-blue-200 backdrop-blur-md">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
@@ -704,7 +704,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
             >
               <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500/30 to-indigo-500/30 border border-purple-400/40 flex items-center justify-center text-purple-300">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500/30 to-indigo-500/30 border border-purple-400/40 flex items-center justify-center text-zinc-300">
                     <Zap className="w-4 h-4" />
                   </div>
                   <div>
@@ -739,7 +739,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               spotlightColor="rgba(56, 189, 248, 0.24)"
             >
               <div className="flex items-center justify-between text-xs mb-2.5">
-                <span className="inline-flex items-center gap-1.5 font-bold text-sky-300">
+                <span className="inline-flex items-center gap-1.5 font-bold text-zinc-300">
                   <Swords className="w-3.5 h-3.5" /> Live 1v1 Quiz Battle
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
@@ -749,14 +749,14 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               <div className="grid grid-cols-3 items-center gap-2 text-center">
                 <div className="p-2 rounded-xl bg-white/[0.04] border border-white/10">
                   <p className="text-[10px] text-slate-400">You</p>
-                  <p className="text-sm font-extrabold font-mono text-indigo-300">145 pts</p>
+                  <p className="text-sm font-extrabold font-mono text-blue-400">145 pts</p>
                 </div>
                 <span className="text-[11px] font-black tracking-widest text-fuchsia-300">
                   VS
                 </span>
                 <div className="p-2 rounded-xl bg-white/[0.04] border border-white/10">
                   <p className="text-[10px] text-slate-400">Rival</p>
-                  <p className="text-sm font-extrabold font-mono text-sky-300">120 pts</p>
+                  <p className="text-sm font-extrabold font-mono text-zinc-300">120 pts</p>
                 </div>
               </div>
               <div className="mt-3">
@@ -838,7 +838,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     <motion.span
                       layoutId="auth-mode-pill"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 shadow-lg shadow-indigo-500/30 -z-10"
+                      className="absolute inset-0 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8]  -z-10"
                     />
                   )}
                   {tab.label}
@@ -848,7 +848,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
 
           {/* Icon Header */}
           <div className="text-center space-y-1.5 mb-6">
-            <div className="inline-flex w-11 h-11 rounded-2xl bg-gradient-to-tr from-primary to-secondary items-center justify-center font-bold text-lg text-white shadow-lg shadow-primary/20 mb-1">
+            <div className="inline-flex w-11 h-11 rounded-2xl bg-zinc-800 border border-white/10 items-center justify-center font-bold text-lg text-white shadow-lg shadow-primary/20 mb-1">
               M
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight text-white">
@@ -1296,7 +1296,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.985 }}
               disabled={isLoading || ((mode === 'otp-verify' || mode === 'reset') && otpCode.length !== 6)}
-              className="btn-shimmer w-full h-11 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 animate-gradient-x text-white text-sm font-bold flex items-center justify-center gap-1.5 transition-shadow hover:shadow-[0_0_28px_rgba(124,92,255,0.45)] disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/25 mt-4 cursor-pointer"
+              className="btn-shimmer w-full h-11 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] animate-gradient-x text-white text-sm font-bold flex items-center justify-center gap-1.5 transition-shadow hover:shadow-[0_0_28px_rgba(124,92,255,0.45)] disabled:opacity-50 disabled:cursor-not-allowed  mt-4 cursor-pointer"
             >
               {isLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
