@@ -192,7 +192,13 @@ export function MomentumScene({
     scene.environment = envTex;
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
-    camera.position.set(0, 0.15, variant === 'hero' ? 8.2 : variant === 'step' ? 7.6 : 7.8);
+    const computeBaseZ = (w: number, h: number) => {
+      const aspect = w / Math.max(1, h);
+      const base = variant === 'hero' ? 11.2 : variant === 'step' ? 10.8 : 8.6;
+      return aspect < 1.05 ? base * (1.05 / Math.max(0.82, aspect)) : base;
+    };
+    let restCameraZ = computeBaseZ(width, height);
+    camera.position.set(0, 0.1, restCameraZ);
 
     // Architectural studio lighting rig
     const ambient = new THREE.AmbientLight('#1A1D3D', 0.55);
@@ -273,11 +279,11 @@ export function MomentumScene({
 
     const ringSpecs =
       variant === 'auth'
-        ? [{ radius: 2.95, tube: 0.022, color: '#36D9FF', opacity: 0.5, rx: 1.15, ry: 0.35 }]
+        ? [{ radius: 2.85, tube: 0.022, color: '#36D9FF', opacity: 0.52, rx: 1.15, ry: 0.35 }]
         : [
-            { radius: 2.75, tube: 0.022, color: '#36D9FF', opacity: 0.62, rx: 1.2, ry: 0.32 },
-            { radius: 3.18, tube: 0.016, color: '#9146FF', opacity: 0.46, rx: 1.0, ry: -0.68 },
-            { radius: 3.55, tube: 0.012, color: '#397BFF', opacity: 0.32, rx: 1.48, ry: 0.92 },
+            { radius: 2.45, tube: 0.022, color: '#36D9FF', opacity: 0.62, rx: 1.2, ry: 0.32 },
+            { radius: 2.82, tube: 0.016, color: '#9146FF', opacity: 0.48, rx: 1.0, ry: -0.68 },
+            { radius: 3.16, tube: 0.012, color: '#397BFF', opacity: 0.34, rx: 1.48, ry: 0.92 },
           ];
 
     const ringMeshes: THREE.Mesh[] = [];
@@ -333,7 +339,7 @@ export function MomentumScene({
 
     for (let i = 0; i < nodeCount; i++) {
       const mesh = new THREE.Mesh(nodeGeo, i % 2 === 0 ? nodeMatCyan : nodeMatPurple);
-      const radius = 2.75 + (i % 3) * 0.42;
+      const radius = 2.4 + (i % 3) * 0.34;
       const scale = 0.72 + ((i * 37) % 10) * 0.08;
       mesh.scale.setScalar(scale);
       scene.add(mesh);
@@ -347,20 +353,8 @@ export function MomentumScene({
       });
     }
 
-    // Soft architectural ground reflection disc for hero grounding
-    let floorMesh: THREE.Mesh | null = null;
-    if (variant === 'hero') {
-      const floorGeo = new THREE.CircleGeometry(3.8, 64);
-      const floorMat = new THREE.MeshBasicMaterial({
-        color: '#21123F',
-        transparent: true,
-        opacity: 0.22,
-      });
-      floorMesh = new THREE.Mesh(floorGeo, floorMat);
-      floorMesh.rotation.x = -Math.PI / 2;
-      floorMesh.position.y = -2.65;
-      scene.add(floorMesh);
-    }
+    // Seamless floating void — no clipped floor plane edge
+    const floorMesh: THREE.Mesh | null = null;
 
     // Pointer + Scroll tracking
     const targetPointer = { x: 0, y: 0 };
@@ -387,6 +381,8 @@ export function MomentumScene({
         const h = entry.contentRect.height;
         if (w <= 0 || h <= 0) continue;
         camera.aspect = w / h;
+        restCameraZ = computeBaseZ(w, h);
+        camera.position.z = restCameraZ;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
       }
@@ -434,7 +430,7 @@ export function MomentumScene({
         rig.position.y = Math.sin(t * 0.8) * 0.14 - (variant === 'hero' ? scrollRatio * 0.25 : 0);
 
         if (variant === 'hero') {
-          camera.position.z = 8.2 + Math.min(1.6, scrollRatio * 1.1);
+          camera.position.z = restCameraZ + Math.min(1.4, scrollRatio * 0.9);
         }
 
         ringMeshes.forEach((rm, idx) => {
@@ -480,8 +476,8 @@ export function MomentumScene({
       nodeMatCyan.dispose();
       nodeMatPurple.dispose();
       if (floorMesh) {
-        floorMesh.geometry.dispose();
-        (floorMesh.material as THREE.Material).dispose();
+        (floorMesh as THREE.Mesh).geometry.dispose();
+        ((floorMesh as THREE.Mesh).material as THREE.Material).dispose();
       }
       envTex.dispose();
       renderer.dispose();
