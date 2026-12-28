@@ -4,6 +4,38 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+const FALLBACK_TABLE_FILES = {
+  users: 'prisma_users.json',
+  profiles: 'prisma_profiles.json',
+  sessions: 'prisma_sessions.json',
+  goals: 'prisma_goals.json',
+  friendships: 'prisma_friendships.json',
+  comments: 'prisma_comments.json',
+  reactions: 'prisma_reactions.json',
+  habits: 'prisma_habits.json',
+  securityKeys: 'prisma_security_keys.json',
+  chatRooms: 'prisma_chat_rooms.json',
+  chatMessages: 'prisma_chat_messages.json',
+  auditLogs: 'prisma_audit_logs.json',
+  exams: 'prisma_studymate_exams.json',
+  subjects: 'prisma_studymate_subjects.json',
+  topics: 'prisma_studymate_topics.json',
+  quizzes: 'prisma_studymate_quizzes.json',
+  questions: 'prisma_studymate_questions.json',
+  quizAttempts: 'prisma_studymate_quiz_attempts.json',
+  userAnswers: 'prisma_studymate_user_answers.json',
+  challenges: 'prisma_studymate_challenges.json',
+  battles: 'prisma_studymate_battles.json',
+  battleParticipants: 'prisma_studymate_battle_participants.json',
+  battleAnswers: 'prisma_studymate_battle_answers.json',
+  achievements: 'prisma_studymate_achievements.json',
+  userAchievements: 'prisma_studymate_user_achievements.json',
+  userStatistics: 'prisma_studymate_user_statistics.json',
+  aiTutorHistory: 'prisma_ai_tutor_history.json',
+} as const;
+
+export type FallbackTableKey = keyof typeof FALLBACK_TABLE_FILES;
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
@@ -11,20 +43,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private dbPath = process.env.VERCEL
     ? path.join(os.tmpdir(), 'momentum-db')
     : path.join(process.cwd(), '.db');
-  
-  // File Paths for local fallback tables
-  private usersFile = path.join(this.dbPath, 'prisma_users.json');
-  private profilesFile = path.join(this.dbPath, 'prisma_profiles.json');
-  private sessionsFile = path.join(this.dbPath, 'prisma_sessions.json');
-  private goalsFile = path.join(this.dbPath, 'prisma_goals.json');
-  private friendshipsFile = path.join(this.dbPath, 'prisma_friendships.json');
-  private commentsFile = path.join(this.dbPath, 'prisma_comments.json');
-  private reactionsFile = path.join(this.dbPath, 'prisma_reactions.json');
-  private habitsFile = path.join(this.dbPath, 'prisma_habits.json');
-  private securityKeysFile = path.join(this.dbPath, 'prisma_security_keys.json');
-  private chatRoomsFile = path.join(this.dbPath, 'prisma_chat_rooms.json');
-  private chatMessagesFile = path.join(this.dbPath, 'prisma_chat_messages.json');
-  private auditLogsFile = path.join(this.dbPath, 'prisma_audit_logs.json');
+
+  private tablePath(key: FallbackTableKey): string {
+    return path.join(this.dbPath, FALLBACK_TABLE_FILES[key]);
+  }
 
   async onModuleInit() {
     try {
@@ -36,7 +58,22 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "firstName" TEXT, ADD COLUMN IF NOT EXISTS "lastName" TEXT, ADD COLUMN IF NOT EXISTS "age" INTEGER;',
         );
         await this.$executeRawUnsafe(
+          'ALTER TABLE "Profile" ADD COLUMN IF NOT EXISTS "selectedExams" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN IF NOT EXISTS "selectedSubjects" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN IF NOT EXISTS "preferredDifficulty" TEXT NOT NULL DEFAULT \'MEDIUM\', ADD COLUMN IF NOT EXISTS "progressiveMode" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "negativeMarking" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "soundEnabled" BOOLEAN NOT NULL DEFAULT TRUE, ADD COLUMN IF NOT EXISTS "preferredLanguage" TEXT NOT NULL DEFAULT \'en\';',
+        );
+        await this.$executeRawUnsafe(
           'CREATE TABLE IF NOT EXISTS "AppCache" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "expiresAt" TIMESTAMPTZ);',
+        );
+        await this.$executeRawUnsafe(
+          'CREATE TABLE IF NOT EXISTS "SecurityKey" ("userId" TEXT PRIMARY KEY, "identityPublicKey" TEXT NOT NULL, "signedPreKey" TEXT NOT NULL, "preKeySignature" TEXT NOT NULL, "oneTimePreKeys" TEXT NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+        );
+        await this.$executeRawUnsafe(
+          'CREATE TABLE IF NOT EXISTS "ChatRoom" ("id" TEXT PRIMARY KEY, "isGroup" BOOLEAN NOT NULL DEFAULT FALSE, "name" TEXT, "participants" TEXT NOT NULL, "lastMessage" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(), "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+        );
+        await this.$executeRawUnsafe(
+          'CREATE TABLE IF NOT EXISTS "ChatMessage" ("id" TEXT PRIMARY KEY, "roomId" TEXT NOT NULL, "senderId" TEXT NOT NULL, "encryptedBody" TEXT NOT NULL, "nonce" TEXT NOT NULL, "isMedia" BOOLEAN NOT NULL DEFAULT FALSE, "mediaUrl" TEXT, "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+        );
+        await this.$executeRawUnsafe(
+          'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
         );
       } catch (migrationErr: any) {
         this.logger.warn(`Schema sync skipped: ${migrationErr.message}`);
@@ -60,78 +97,76 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     if (!fs.existsSync(this.dbPath)) {
       fs.mkdirSync(this.dbPath, { recursive: true });
     }
-    const files = [
-      this.usersFile,
-      this.profilesFile,
-      this.sessionsFile,
-      this.goalsFile,
-      this.friendshipsFile,
-      this.commentsFile,
-      this.reactionsFile,
-      this.habitsFile,
-      this.securityKeysFile,
-      this.chatRoomsFile,
-      this.chatMessagesFile,
-      this.auditLogsFile,
-    ];
-    for (const file of files) {
-      if (!fs.existsSync(file)) {
-        fs.writeFileSync(file, JSON.stringify([]));
-      }
+    for (const key of Object.keys(FALLBACK_TABLE_FILES) as FallbackTableKey[]) {
+      this.ensureFile(this.tablePath(key));
     }
   }
 
   // --- HELPER GENERIC READ/WRITE FOR FALLBACK TABLES ---
 
-  private readTable(filePath: string): any[] {
+  private ensureFile(filePath: string) {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    if (!fs.existsSync(filePath)) {
+      fs.writeFileSync(filePath, JSON.stringify([]));
+    }
+  }
+
+  getMockTable<T = any>(key: FallbackTableKey): T[] {
+    const filePath = this.tablePath(key);
     try {
+      this.ensureFile(filePath);
       const data = fs.readFileSync(filePath, 'utf8');
       const parsed = JSON.parse(data);
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
     } catch {
       return [];
     }
   }
 
-  private writeTable(filePath: string, data: any[]) {
+  saveMockTable<T = any>(key: FallbackTableKey, data: T[]) {
+    const filePath = this.tablePath(key);
+    this.ensureFile(filePath);
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
   }
 
-  // --- MOCK TABLES GET / SET APIs ---
+  // --- EXISTING MOCK TABLE ACCESSORS ---
 
-  getMockUsers() { return this.readTable(this.usersFile); }
-  saveMockUsers(data: any[]) { this.writeTable(this.usersFile, data); }
+  getMockUsers() { return this.getMockTable('users'); }
+  saveMockUsers(data: any[]) { this.saveMockTable('users', data); }
 
-  getMockProfiles() { return this.readTable(this.profilesFile); }
-  saveMockProfiles(data: any[]) { this.writeTable(this.profilesFile, data); }
+  getMockProfiles() { return this.getMockTable('profiles'); }
+  saveMockProfiles(data: any[]) { this.saveMockTable('profiles', data); }
 
-  getMockSessions() { return this.readTable(this.sessionsFile); }
-  saveMockSessions(data: any[]) { this.writeTable(this.sessionsFile, data); }
+  getMockSessions() { return this.getMockTable('sessions'); }
+  saveMockSessions(data: any[]) { this.saveMockTable('sessions', data); }
 
-  getMockGoals() { return this.readTable(this.goalsFile); }
-  saveMockGoals(data: any[]) { this.writeTable(this.goalsFile, data); }
+  getMockGoals() { return this.getMockTable('goals'); }
+  saveMockGoals(data: any[]) { this.saveMockTable('goals', data); }
 
-  getMockFriendships() { return this.readTable(this.friendshipsFile); }
-  saveMockFriendships(data: any[]) { this.writeTable(this.friendshipsFile, data); }
+  getMockFriendships() { return this.getMockTable('friendships'); }
+  saveMockFriendships(data: any[]) { this.saveMockTable('friendships', data); }
 
-  getMockComments() { return this.readTable(this.commentsFile); }
-  saveMockComments(data: any[]) { this.writeTable(this.commentsFile, data); }
+  getMockComments() { return this.getMockTable('comments'); }
+  saveMockComments(data: any[]) { this.saveMockTable('comments', data); }
 
-  getMockReactions() { return this.readTable(this.reactionsFile); }
-  saveMockReactions(data: any[]) { this.writeTable(this.reactionsFile, data); }
+  getMockReactions() { return this.getMockTable('reactions'); }
+  saveMockReactions(data: any[]) { this.saveMockTable('reactions', data); }
 
-  getMockHabits() { return this.readTable(this.habitsFile); }
-  saveMockHabits(data: any[]) { this.writeTable(this.habitsFile, data); }
+  getMockHabits() { return this.getMockTable('habits'); }
+  saveMockHabits(data: any[]) { this.saveMockTable('habits', data); }
 
-  getMockSecurityKeys() { return this.readTable(this.securityKeysFile); }
-  saveMockSecurityKeys(data: any[]) { this.writeTable(this.securityKeysFile, data); }
+  getMockSecurityKeys() { return this.getMockTable('securityKeys'); }
+  saveMockSecurityKeys(data: any[]) { this.saveMockTable('securityKeys', data); }
 
-  getMockChatRooms() { return this.readTable(this.chatRoomsFile); }
-  saveMockChatRooms(data: any[]) { this.writeTable(this.chatRoomsFile, data); }
+  getMockChatRooms() { return this.getMockTable('chatRooms'); }
+  saveMockChatRooms(data: any[]) { this.saveMockTable('chatRooms', data); }
 
-  getMockChatMessages() { return this.readTable(this.chatMessagesFile); }
-  saveMockChatMessages(data: any[]) { this.writeTable(this.chatMessagesFile, data); }
+  getMockChatMessages() { return this.getMockTable('chatMessages'); }
+  saveMockChatMessages(data: any[]) { this.saveMockTable('chatMessages', data); }
 
-  getMockAuditLogs() { return this.readTable(this.auditLogsFile); }
-  saveMockAuditLogs(data: any[]) { this.writeTable(this.auditLogsFile, data); }
+  getMockAuditLogs() { return this.getMockTable('auditLogs'); }
+  saveMockAuditLogs(data: any[]) { this.saveMockTable('auditLogs', data); }
 }

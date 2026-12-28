@@ -42,8 +42,20 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    const requestUrl = originalRequest?.url || '';
+    const isAuthEndpoint =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register') ||
+      requestUrl.includes('/auth/otp/') ||
+      requestUrl.includes('/auth/refresh') ||
+      requestUrl.includes('/auth/logout');
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthEndpoint
+    ) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -59,13 +71,26 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        // Call refresh endpoint. The refresh token is automatically sent by the browser in the HTTP-only cookie.
+        const storedRefreshToken =
+          typeof window !== 'undefined'
+            ? localStorage.getItem('momentum_refresh_token')
+            : null;
+        // Send stored refresh token as fallback alongside HTTP-only cookie
         const response = await axios.post(
           `${api.defaults.baseURL}/auth/refresh`,
-          {},
+          storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
           { withCredentials: true }
         );
-        const { accessToken } = response.data;
+        const { accessToken, refreshToken: newRefreshToken } = response.data;
+
+        if (typeof window !== 'undefined') {
+          if (accessToken) {
+            localStorage.setItem('momentum_token', accessToken);
+          }
+          if (newRefreshToken) {
+            localStorage.setItem('momentum_refresh_token', newRefreshToken);
+          }
+        }
 
         // Set default Authorization header
         api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
@@ -77,7 +102,12 @@ api.interceptors.response.use(
         processQueue(refreshError, null);
         // Clear tokens and redirect to login if session expired
         if (typeof window !== 'undefined') {
-          window.location.href = '/auth';
+          localStorage.removeItem('momentum_token');
+          localStorage.removeItem('momentum_refresh_token');
+          localStorage.removeItem('momentum_user');
+          if (window.location.pathname !== '/auth') {
+            window.location.href = '/auth';
+          }
         }
         return Promise.reject(refreshError);
       } finally {

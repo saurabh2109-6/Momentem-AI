@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, UseGuards } from '@nestjs/common';
 import { FriendsService } from './friends.service';
 import { SendFriendRequestDto, UpdateFriendshipDto } from './dto/friend-request.dto';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
@@ -57,5 +57,13 @@ export class FriendsController {
   @Get('pending')
   async getPendingRequests(@GetUser('id') userId: string) {
     return this.friendsService.listPendingRequests(userId);
+  }
+
+  @Delete(':friendId')
+  async removeFriend(
+    @GetUser('id') userId: string,
+    @Param('friendId') friendId: string,
+  ) {
+    return this.friendsService.removeFriend(userId, friendId);
   }
 }

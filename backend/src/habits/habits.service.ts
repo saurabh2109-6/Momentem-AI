@@ -75,9 +75,15 @@ export class HabitsService {
   }
 
   /**
-   * Updates an existing habit.
+   * Updates an existing habit without overwriting omitted DTO fields.
    */
   async updateHabit(userId: string, habitId: string, dto: UpdateHabitDto) {
+    const patch: Record<string, any> = {};
+    if (dto.name !== undefined) patch.name = dto.name;
+    if (dto.description !== undefined) patch.description = dto.description;
+    if (dto.frequency !== undefined) patch.frequency = dto.frequency;
+    if (dto.daysOfWeek !== undefined) patch.daysOfWeek = dto.daysOfWeek;
+
     if (this.prisma.isFallbackMode) {
       const habits = this.prisma.getMockHabits();
       const index = habits.findIndex((h) => h.id === habitId);
@@ -92,7 +98,7 @@ export class HabitsService {
 
       habits[index] = {
         ...habit,
-        ...dto,
+        ...patch,
         updatedAt: new Date().toISOString(),
       };
       this.prisma.saveMockHabits(habits);
@@ -109,9 +115,7 @@ export class HabitsService {
 
     return this.prisma.habit.update({
       where: { id: habitId },
-      data: {
-        ...dto,
-      },
+      data: patch,
     });
   }
 
@@ -170,7 +174,7 @@ export class HabitsService {
     const updatedLogs = { ...logs };
     updatedLogs[dto.date] = dto.completed;
 
-    const streakResult = this.calculateStreaks(updatedLogs);
+    const streakResult = this.calculateStreaks(updatedLogs, dto.date);
 
     if (this.prisma.isFallbackMode) {
       const habits = this.prisma.getMockHabits();
@@ -201,41 +205,57 @@ export class HabitsService {
   }
 
   /**
-   * Core algorithm to compute streaks from date maps.
+   * Core algorithm to compute streaks from date maps (YYYY-MM-DD).
    */
-  private calculateStreaks(logs: Record<string, boolean>) {
+  private calculateStreaks(logs: Record<string, boolean>, referenceDateStr?: string) {
     const completedDates = Object.keys(logs)
       .filter((dateStr) => logs[dateStr] === true)
-      .sort((a, b) => b.localeCompare(a)); // sort descending (newest first)
+      .sort((a, b) => b.localeCompare(a));
 
     if (completedDates.length === 0) {
       return { currentStreak: 0, longestStreak: 0 };
     }
 
-    const formatDate = (d: Date) => d.toISOString().split('T')[0];
+    const parseUtcDay = (dateStr: string) => {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+    };
+    const formatUtcDay = (d: Date) => d.toISOString().split('T')[0];
+
+    const utcTodayStr = formatUtcDay(new Date());
+    const utcTomorrowDate = parseUtcDay(utcTodayStr);
+    utcTomorrowDate.setUTCDate(utcTomorrowDate.getUTCDate() + 1);
+    const utcTomorrowStr = formatUtcDay(utcTomorrowDate);
+
+    // Anchor "today" to the client's local date when within +/- 1 day of UTC
+    let anchorTodayStr = utcTodayStr;
+    if (referenceDateStr && /^\d{4}-\d{2}-\d{2}$/.test(referenceDateStr)) {
+      const diffMs = Math.abs(parseUtcDay(referenceDateStr).getTime() - parseUtcDay(utcTodayStr).getTime());
+      if (diffMs <= 86_400_000) {
+        anchorTodayStr = referenceDateStr;
+      }
+    }
+
+    const anchorToday = parseUtcDay(anchorTodayStr);
+    const anchorYesterday = new Date(anchorToday.getTime() - 86_400_000);
+    const anchorYesterdayStr = formatUtcDay(anchorYesterday);
 
     // 1. Calculate Current Streak
     let currentStreak = 0;
-    const today = new Date();
-    const todayStr = formatDate(today);
-    
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = formatDate(yesterday);
+    const startDate =
+      logs[utcTomorrowStr] === true && utcTomorrowStr > anchorTodayStr
+        ? parseUtcDay(utcTomorrowStr)
+        : logs[anchorTodayStr] === true
+          ? anchorToday
+          : logs[anchorYesterdayStr] === true
+            ? anchorYesterday
+            : null;
 
-    const isTodayCompleted = logs[todayStr] === true;
-    const isYesterdayCompleted = logs[yesterdayStr] === true;
-
-    if (isTodayCompleted || isYesterdayCompleted) {
-      const walkDate = isTodayCompleted ? today : yesterday;
-      while (true) {
-        const walkStr = formatDate(walkDate);
-        if (logs[walkStr] === true) {
-          currentStreak++;
-          walkDate.setDate(walkDate.getDate() - 1); // step back 1 day
-        } else {
-          break;
-        }
+    if (startDate) {
+      const walkDate = new Date(startDate.getTime());
+      while (logs[formatUtcDay(walkDate)] === true) {
+        currentStreak++;
+        walkDate.setUTCDate(walkDate.getUTCDate() - 1);
       }
     }
 
@@ -246,28 +266,21 @@ export class HabitsService {
     let prevDate: Date | null = null;
 
     for (const dateStr of sortedAsc) {
-      const currentDate = new Date(dateStr);
+      const currentDate = parseUtcDay(dateStr);
       if (prevDate === null) {
         tempStreak = 1;
       } else {
-        const diffTime = Math.abs(currentDate.getTime() - prevDate.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        const diffDays = Math.round((currentDate.getTime() - prevDate.getTime()) / 86_400_000);
         if (diffDays === 1) {
           tempStreak++;
         } else if (diffDays > 1) {
-          if (tempStreak > longestStreak) {
-            longestStreak = tempStreak;
-          }
+          longestStreak = Math.max(longestStreak, tempStreak);
           tempStreak = 1;
         }
       }
-      prevDate = new Date(dateStr); // match walk exactly
+      prevDate = currentDate;
     }
-    if (tempStreak > longestStreak) {
-      longestStreak = tempStreak;
-    }
-
-    longestStreak = Math.max(longestStreak, currentStreak);
+    longestStreak = Math.max(longestStreak, tempStreak, currentStreak);
 
     return { currentStreak, longestStreak };
   }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { RealtimeChallengeBanner } from "@/components/RealtimeChallengeBanner";
+import { LanguageProvider } from "@/contexts/LanguageContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Momentum | AI-Powered Daily Planner & Productivity Ecosystem",
-  description: "Organize your life with AI recommendations, E2EE chats, and advanced analytics in a premium glassmorphic interface.",
+  title: "Momentum | Daily Planner, AI Study & Quiz Arena",
+  description: "Plan your day, study with structured AI notes & quizzes, compete in real-time 1v1 battles, and chat securely inside one unified platform.",
 };
 
 export default function RootLayout({
@@ -30,7 +32,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full bg-background text-foreground flex flex-col font-sans">
-        {children}
+        <LanguageProvider>
+          {children}
+          <RealtimeChallengeBanner />
+        </LanguageProvider>
       </body>
     </html>
   );

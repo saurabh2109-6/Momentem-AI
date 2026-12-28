@@ -4,6 +4,8 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { CheckEmailDto, RequestOtpDto, VerifyOtpDto } from './dto/otp.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { FirebaseAuthGuard } from './guards/firebase-auth.guard';
 import { GetUser } from './decorators/get-user.decorator';
 
@@ -11,13 +13,13 @@ import { GetUser } from './decorators/get-user.decorator';
 export class AuthController {
   constructor(private authService: AuthService) {}
 
-  private setRefreshTokenCookie(res: Response, token: string) {
+  private setRefreshTokenCookie(res: Response, token: string, maxAgeMs = 7 * 24 * 60 * 60 * 1000) {
     const isProd = process.env.NODE_ENV === 'production';
     res.cookie('refreshToken', token, {
       httpOnly: true,
       secure: isProd,
       sameSite: isProd ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      maxAge: maxAgeMs,
       path: '/api/auth', // only send to auth endpoints
     });
   }
@@ -42,6 +44,7 @@ export class AuthController {
     return {
       user: result.user,
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
     };
   }
 
@@ -52,10 +55,12 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.login(dto);
-    this.setRefreshTokenCookie(res, result.refreshToken);
+    const maxAgeMs = dto.rememberMe === true ? 30 * 24 * 60 * 60 * 1000 : dto.rememberMe === false ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
+    this.setRefreshTokenCookie(res, result.refreshToken, maxAgeMs);
     return {
       user: result.user,
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
     };
   }
 
@@ -75,6 +80,7 @@ export class AuthController {
     this.setRefreshTokenCookie(res, result.refreshToken);
     return {
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
     };
   }
 
@@ -125,6 +131,7 @@ export class AuthController {
         isNewUser: false,
         user: authResult.user,
         accessToken: authResult.accessToken,
+        refreshToken: authResult.refreshToken,
       };
     }
     return result;
@@ -134,5 +141,27 @@ export class AuthController {
   @UseGuards(FirebaseAuthGuard)
   getMe(@GetUser() user: any) {
     return user;
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(FirebaseAuthGuard)
+  changePassword(
+    @GetUser('id') userId: string,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(userId, dto);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
@@ -21,6 +21,15 @@ export class ProfileController {
     @Body() dto: UpdateProfileDto,
   ) {
     return this.profileService.updateProfile(userId, dto);
+  }
+
+  @Get('search')
+  @UseGuards(FirebaseAuthGuard)
+  async searchProfiles(
+    @GetUser('id') userId: string,
+    @Query('q') query: string = '',
+  ) {
+    return this.profileService.searchProfiles(userId, query);
   }
 
   @Get('code/:code')

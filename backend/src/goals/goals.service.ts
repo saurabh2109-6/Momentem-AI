@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGoalDto, UpdateGoalDto } from './dto/create-goal.dto';
 import * as crypto from 'crypto';
@@ -8,9 +8,21 @@ export class GoalsService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Creates a new goal.
+   * Creates a new goal. Only present (today) and future dates are allowed.
    */
   async createGoal(userId: string, dto: CreateGoalDto) {
+    const startMs = new Date(dto.startAt).getTime();
+    if (Number.isNaN(startMs)) {
+      throw new BadRequestException('Invalid start date');
+    }
+
+    // Reject dates earlier than today across timezones (UTC midnight minus 14h max offset)
+    const now = new Date();
+    const utcTodayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const minAllowedStartMs = utcTodayStart - 14 * 60 * 60 * 1000;
+    if (startMs < minAllowedStartMs) {
+      throw new BadRequestException('Tasks can only be scheduled for today or future dates');
+    }
     if (this.prisma.isFallbackMode) {
       const goals = this.prisma.getMockGoals();
       const newGoal = {
@@ -91,8 +103,32 @@ export class GoalsService {
     return goal;
   }
 
+  private buildGoalUpdatePatch(dto: UpdateGoalDto, dateAsObject: boolean) {
+    const patch: Record<string, any> = {};
+    if (dto.title !== undefined) patch.title = dto.title;
+    if (dto.description !== undefined) patch.description = dto.description;
+    if (dto.status !== undefined) patch.status = dto.status;
+    if (dto.priority !== undefined) patch.priority = dto.priority;
+    if (dto.category !== undefined) patch.category = dto.category;
+    if (dto.estimatedTime !== undefined) patch.estimatedTime = dto.estimatedTime;
+    if (dto.actualTime !== undefined) patch.actualTime = dto.actualTime;
+    if (dto.startAt !== undefined) {
+      patch.startAt = dateAsObject ? new Date(dto.startAt) : new Date(dto.startAt).toISOString();
+    }
+    if (dto.endAt !== undefined) {
+      patch.endAt = dateAsObject ? new Date(dto.endAt) : new Date(dto.endAt).toISOString();
+    }
+    if (!dateAsObject) {
+      if (dto.colorLabel !== undefined) patch.colorLabel = dto.colorLabel;
+      if (dto.isRecurring !== undefined) patch.isRecurring = dto.isRecurring;
+      if (dto.recurrenceRule !== undefined) patch.recurrenceRule = dto.recurrenceRule;
+      if (dto.parentId !== undefined) patch.parentId = dto.parentId;
+    }
+    return patch;
+  }
+
   /**
-   * Updates an existing goal. Logs an activity if completed.
+   * Updates an existing goal without overwriting omitted DTO fields.
    */
   async updateGoal(userId: string, goalId: string, dto: UpdateGoalDto) {
     if (this.prisma.isFallbackMode) {
@@ -107,9 +143,10 @@ export class GoalsService {
         throw new ForbiddenException('You are not authorized to update this goal');
       }
 
+      const patch = this.buildGoalUpdatePatch(dto, false);
       goals[index] = {
         ...currentGoal,
-        ...dto,
+        ...patch,
         updatedAt: new Date().toISOString(),
       };
       this.prisma.saveMockGoals(goals);
@@ -124,10 +161,7 @@ export class GoalsService {
       throw new ForbiddenException('You are not authorized to update this goal');
     }
 
-    // Convert string inputs to Date objects if updating start/end dates
-    const dataUpdate: any = { ...dto };
-    if (dto.startAt) dataUpdate.startAt = new Date(dto.startAt);
-    if (dto.endAt) dataUpdate.endAt = new Date(dto.endAt);
+    const dataUpdate = this.buildGoalUpdatePatch(dto, true);
 
     return this.prisma.goal.update({
       where: { id: goalId },
@@ -168,13 +202,14 @@ export class GoalsService {
 
   /**
    * Lists goals for a user (with optional start and end date filters).
+   * Retains all past, present, future, and archived plannings permanently.
    */
   async listGoals(userId: string, startAt?: string, endAt?: string) {
     if (this.prisma.isFallbackMode) {
       let goals = this.prisma.getMockGoals().filter((g) => g.userId === userId);
-      if (startAt) goals = goals.filter((g) => g.startAt >= startAt);
-      if (endAt) goals = goals.filter((g) => g.startAt <= endAt);
-      return goals;
+      if (startAt) goals = goals.filter((g) => g.startAt && g.startAt >= startAt);
+      if (endAt) goals = goals.filter((g) => g.startAt && g.startAt <= endAt);
+      return goals.sort((a, b) => String(a.startAt || '').localeCompare(String(b.startAt || '')));
     }
 
     const filters: any = { userId };
@@ -194,7 +229,7 @@ export class GoalsService {
    * Add a comment to a goal (Social features).
    */
   async addComment(userId: string, goalId: string, content: string) {
-    const goal = await this.getGoal(userId, goalId);
+    await this.getGoal(userId, goalId);
 
     if (this.prisma.isFallbackMode) {
       const comments = this.prisma.getMockComments();
@@ -205,9 +240,9 @@ export class GoalsService {
         id: crypto.randomUUID(),
         goalId,
         userId,
-        displayName: profile.displayName || 'Anonymous User',
+        displayName: profile.displayName || 'User',
         avatarUrl: profile.avatarUrl || null,
-        content,
+        content: content.trim(),
         createdAt: new Date().toISOString(),
       };
       comments.push(newComment);
@@ -215,17 +250,32 @@ export class GoalsService {
       return newComment;
     }
 
-    return this.prisma.comment.create({
+    const comment = await this.prisma.comment.create({
       data: {
         goalId,
         userId,
-        content,
+        content: content.trim(),
+      },
+      include: {
+        user: {
+          include: { profile: true },
+        },
       },
     });
+
+    return {
+      id: comment.id,
+      goalId: comment.goalId,
+      userId: comment.userId,
+      displayName: comment.user.profile?.displayName || comment.user.username,
+      avatarUrl: comment.user.profile?.avatarUrl || null,
+      content: comment.content,
+      createdAt: comment.createdAt.toISOString(),
+    };
   }
 
   /**
-   * Add an emoji reaction to a goal.
+   * Toggles an emoji reaction on a goal.
    */
   async addReaction(userId: string, goalId: string, emoji: string) {
     await this.getGoal(userId, goalId);
@@ -233,34 +283,45 @@ export class GoalsService {
     if (this.prisma.isFallbackMode) {
       const reactions = this.prisma.getMockReactions();
       const docId = `${goalId}_${userId}_${encodeURIComponent(emoji)}`;
-      
-      // Upsert reaction
       const index = reactions.findIndex((r) => r.id === docId);
-      const newReaction = {
+
+      if (index > -1) {
+        reactions.splice(index, 1);
+        this.prisma.saveMockReactions(reactions);
+        return { message: 'Reaction removed', emoji, reacted: false };
+      }
+
+      reactions.push({
         id: docId,
         goalId,
         userId,
         emoji,
         createdAt: new Date().toISOString(),
-      };
-      if (index > -1) {
-        reactions[index] = newReaction;
-      } else {
-        reactions.push(newReaction);
-      }
+      });
       this.prisma.saveMockReactions(reactions);
-      return { message: 'Reaction added successfully', emoji };
+      return { message: 'Reaction added successfully', emoji, reacted: true };
     }
 
-    await this.prisma.reaction.upsert({
+    const existing = await this.prisma.reaction.findUnique({
       where: {
         goalId_userId_emoji: { goalId, userId, emoji },
       },
-      create: { goalId, userId, emoji },
-      update: { emoji },
     });
 
-    return { message: 'Reaction added successfully', emoji };
+    if (existing) {
+      await this.prisma.reaction.delete({
+        where: {
+          goalId_userId_emoji: { goalId, userId, emoji },
+        },
+      });
+      return { message: 'Reaction removed', emoji, reacted: false };
+    }
+
+    await this.prisma.reaction.create({
+      data: { goalId, userId, emoji },
+    });
+
+    return { message: 'Reaction added successfully', emoji, reacted: true };
   }
 
   /**
@@ -276,7 +337,8 @@ export class GoalsService {
     const [comments, reactions] = await Promise.all([
       this.prisma.comment.findMany({
         where: { goalId },
-        include: { user: { select: { username: true } } },
+        include: { user: { select: { username: true, profile: { select: { displayName: true } } } } },
+        orderBy: { createdAt: 'asc' },
       }),
       this.prisma.reaction.findMany({
         where: { goalId },
@@ -306,24 +368,40 @@ export class GoalsService {
         .filter((g) => friendIds.has(g.userId) && g.status === 'COMPLETED');
 
       const profiles = this.prisma.getMockProfiles();
+      const allComments = this.prisma.getMockComments();
+      const allReactions = this.prisma.getMockReactions();
+
       const hydrated = completedGoals.map((g) => {
         const profile = profiles.find((p) => p.userId === g.userId) || {};
+        const goalComments = allComments
+          .filter((c) => c.goalId === g.id)
+          .map((c) => ({
+            id: c.id,
+            user: c.userId === userId ? 'You' : c.displayName || 'Friend',
+            text: c.content,
+          }));
+        const goalReactions = Array.from(
+          new Set(allReactions.filter((r) => r.goalId === g.id).map((r) => r.emoji as string)),
+        );
+
         return {
           id: g.id,
           userId: g.userId,
           type: 'GOAL_COMPLETED',
           createdAt: g.updatedAt,
-          displayName: profile.displayName || 'Unknown Friend',
+          displayName: g.userId === userId ? 'You' : profile.displayName || 'Unknown Friend',
           avatarUrl: profile.avatarUrl || null,
           content: JSON.stringify({
             goalId: g.id,
             title: g.title,
             completedAt: g.updatedAt,
           }),
+          comments: goalComments,
+          reactions: goalReactions,
         };
       });
 
-      return hydrated.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return hydrated.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     }
 
     const friendships = await this.prisma.friendship.findMany({
@@ -346,6 +424,11 @@ export class GoalsService {
         user: {
           include: { profile: true },
         },
+        comments: {
+          include: { user: { include: { profile: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+        reactions: true,
       },
       orderBy: { updatedAt: 'desc' },
     });
@@ -355,13 +438,19 @@ export class GoalsService {
       userId: g.userId,
       type: 'GOAL_COMPLETED',
       createdAt: g.updatedAt.toISOString(),
-      displayName: g.user.profile?.displayName || g.user.username,
+      displayName: g.userId === userId ? 'You' : g.user.profile?.displayName || g.user.username,
       avatarUrl: g.user.profile?.avatarUrl || null,
       content: JSON.stringify({
         goalId: g.id,
         title: g.title,
         completedAt: g.updatedAt.toISOString(),
       }),
+      comments: g.comments.map((c) => ({
+        id: c.id,
+        user: c.userId === userId ? 'You' : c.user.profile?.displayName || c.user.username,
+        text: c.content,
+      })),
+      reactions: Array.from(new Set(g.reactions.map((r) => r.emoji))),
     }));
   }
 

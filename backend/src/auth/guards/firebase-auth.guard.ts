@@ -21,7 +21,10 @@ export class FirebaseAuthGuard implements CanActivate {
 
     try {
       const decoded = await this.jwtService.verifyAsync(token, {
-        secret: process.env.JWT_SECRET || 'momentum-secure-access-token-secret-key-12345',
+        secret:
+          process.env.JWT_SECRET ||
+          process.env.AUTH_SECRET ||
+          'momentum-secure-access-token-secret-key-12345',
       });
       
       // Fetch details from PostgreSQL using Prisma (or local mock fallback)

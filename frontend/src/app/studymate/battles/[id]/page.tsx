@@ -1,0 +1,523 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, Clock, Loader2, ShieldCheck, Swords } from 'lucide-react';
+import { api } from '@/utils/api';
+import { getBattleSocket } from '@/utils/socket';
+import { StudyMateShell } from '@/components/StudyMateShell';
+import { LanguageSelector } from '@/components/LanguageSelector';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { normalizeQuestionLanguage, type SupportedLanguageCode } from '@/utils/i18n';
+import { AnimatedProgressBar, SpotlightCard } from '@/components/ui/MotionPrimitives';
+
+interface BattleParticipant {
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isReady: boolean;
+  score: number;
+  correctCount: number;
+  hasAnsweredCurrent: boolean;
+}
+
+interface BattleQuestion {
+  id: string;
+  orderIndex: number;
+  questionType: 'MCQ' | 'MULTI_SELECT' | 'TRUE_FALSE' | 'NUMERICAL';
+  statement: string;
+  options: string[];
+  difficulty: string;
+  topicName: string;
+}
+
+interface BattleStatePayload {
+  battle: {
+    id: string;
+    status: 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    currentQuestionIndex: number;
+    totalQuestions: number;
+    timePerQuestionSec: number;
+    remainingMs: number;
+    language?: string;
+  };
+  quiz: {
+    title: string;
+    examName: string;
+    subjectName: string;
+    difficulty: string;
+  };
+  participants: BattleParticipant[];
+  submittedUserIdsForCurrent: string[];
+  currentQuestion: BattleQuestion | null;
+}
+
+export default function LiveBattleArenaPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const battleId = params.id;
+
+  const [state, setState] = useState<BattleStatePayload | null>(null);
+  const [myUserId] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const rawUser = JSON.parse(localStorage.getItem('momentum_user') || '{}');
+      return rawUser?.id || '';
+    } catch {
+      return '';
+    }
+  });
+  const [secondsLeft, setSecondsLeft] = useState<number>(30);
+  const [selectedAnswer, setSelectedAnswer] = useState<unknown>(null);
+  const [hasSubmittedCurrent, setHasSubmittedCurrent] = useState(false);
+  const [opponentSubmitted, setOpponentSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { setLanguage } = useLanguage();
+  const [battleDisplayLang, setBattleDisplayLang] = useState<SupportedLanguageCode>('en');
+  const [translationCache, setTranslationCache] = useState<
+    Partial<Record<SupportedLanguageCode, Record<string, { statement: string; options: string[] }>>>
+  >({});
+  const [translating, setTranslating] = useState(false);
+
+  const applySyncedState = useCallback(
+    (nextState: BattleStatePayload, uid: string) => {
+      if (nextState.battle.status === 'COMPLETED') {
+        router.replace(`/studymate/battles/${battleId}/results`);
+        return;
+      }
+
+      setState(nextState);
+      if (nextState.battle?.language) {
+        const normalized = normalizeQuestionLanguage(nextState.battle.language);
+        setBattleDisplayLang((prev) => prev || normalized);
+      }
+      setSecondsLeft(Math.max(0, Math.ceil((nextState.battle.remainingMs || 0) / 1000)));
+
+      const submittedSet = new Set(nextState.submittedUserIdsForCurrent || []);
+      setHasSubmittedCurrent(submittedSet.has(uid));
+      const opp = nextState.participants.find((p) => p.userId !== uid);
+      setOpponentSubmitted(opp ? submittedSet.has(opp.userId) : false);
+    },
+    [battleId, router],
+  );
+
+  useEffect(() => {
+    const userIdLocal = myUserId;
+
+    api
+      .get(`/studymate/battles/${battleId}`)
+      .then((res) => applySyncedState(res.data, userIdLocal))
+      .catch(() => setError('Could not load battle arena.'));
+
+    const socket = getBattleSocket();
+    if (!socket) return;
+
+    const joinAndSync = () => {
+      socket.emit('battle:join', { battleId });
+    };
+
+    const onSync = (payload: BattleStatePayload) => {
+      applySyncedState(payload, userIdLocal);
+    };
+
+    const onNextQuestion = (payload: BattleStatePayload) => {
+      setSelectedAnswer(null);
+      applySyncedState(payload, userIdLocal);
+    };
+
+    const onAnswerStatus = (evt: { userId: string; questionIndex: number }) => {
+      if (evt.userId === userIdLocal) {
+        setHasSubmittedCurrent(true);
+      } else {
+        setOpponentSubmitted(true);
+      }
+    };
+
+    const onCompleted = () => {
+      router.replace(`/studymate/battles/${battleId}/results`);
+    };
+
+    socket.on('connect', joinAndSync);
+    socket.on('battle:state_sync', onSync);
+    socket.on('battle:started', onSync);
+    socket.on('battle:next_question', onNextQuestion);
+    socket.on('battle:answer_status', onAnswerStatus);
+    socket.on('battle:completed', onCompleted);
+
+    if (socket.connected) {
+      joinAndSync();
+    }
+
+    return () => {
+      socket.off('connect', joinAndSync);
+      socket.off('battle:state_sync', onSync);
+      socket.off('battle:started', onSync);
+      socket.off('battle:next_question', onNextQuestion);
+      socket.off('battle:answer_status', onAnswerStatus);
+      socket.off('battle:completed', onCompleted);
+    };
+  }, [applySyncedState, battleId, myUserId, router]);
+
+  useEffect(() => {
+    if (!state || state.battle.status !== 'IN_PROGRESS') return;
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [state]);
+
+  const handleReady = () => {
+    const socket = getBattleSocket();
+    if (!socket) return;
+    socket.emit('battle:ready', { battleId });
+  };
+
+  const handleSubmitAnswer = () => {
+    const q = state?.currentQuestion;
+    const socket = getBattleSocket();
+    if (!q || !socket || hasSubmittedCurrent || submitting) return;
+    if (
+      selectedAnswer === null ||
+      selectedAnswer === undefined ||
+      (typeof selectedAnswer === 'string' && selectedAnswer.trim() === '') ||
+      (Array.isArray(selectedAnswer) && selectedAnswer.length === 0)
+    ) {
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    socket.emit(
+      'battle:submit_answer',
+      {
+        battleId,
+        questionId: q.id,
+        submittedAnswer: selectedAnswer,
+      },
+      (ack?: { ok?: boolean; error?: string }) => {
+        setSubmitting(false);
+        if (ack && !ack.ok) {
+          setError(ack.error || 'Submission rejected');
+        } else {
+          setHasSubmittedCurrent(true);
+        }
+      },
+    );
+  };
+
+  const handleBattleLanguageSwitch = async (targetCode: SupportedLanguageCode) => {
+    const normalized = normalizeQuestionLanguage(targetCode);
+    setBattleDisplayLang(normalized);
+    void setLanguage(normalized, true);
+
+    const baseLang = normalizeQuestionLanguage(state?.battle?.language);
+    if (normalized === baseLang) {
+      setError(null);
+      return;
+    }
+
+    if (translationCache[normalized] && state?.currentQuestion && translationCache[normalized]?.[state.currentQuestion.id]) {
+      setError(null);
+      return;
+    }
+
+    setTranslating(true);
+    setError(null);
+    try {
+      const res = await api.post(`/studymate/battles/${battleId}/translate`, {
+        targetLanguage: normalized,
+      });
+      const items: Array<{ id: string; statement: string; options: string[] }> =
+        Array.isArray(res.data?.items) ? res.data.items : [];
+      setTranslationCache((prev) => ({
+        ...prev,
+        [normalized]: Object.fromEntries(items.map((it) => [it.id, it])),
+      }));
+    } catch {
+      setError('Could not translate battle questions right now.');
+    } finally {
+      setTranslating(false);
+    }
+  };
+
+  if (!state) {
+    return (
+      <StudyMateShell
+        title="Multiplayer Battle Arena"
+        subtitle="Synchronizing room via Socket.IO..."
+      >
+        <div className="h-72 rounded-2xl bg-white/5 border border-white/10 animate-pulse flex items-center justify-center">
+          {error ? (
+            <p className="text-rose-400 text-sm">{error}</p>
+          ) : (
+            <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+          )}
+        </div>
+      </StudyMateShell>
+    );
+  }
+
+  const baseLang = normalizeQuestionLanguage(state.battle?.language);
+  const activeTranslations =
+    battleDisplayLang !== baseLang ? translationCache[battleDisplayLang] || {} : {};
+  const me = state.participants.find((p) => p.userId === myUserId) || state.participants[0];
+  const opponent = state.participants.find((p) => p.userId !== me?.userId) || state.participants[1];
+  const q = state.currentQuestion;
+  const maxTime = Math.max(1, state.battle.timePerQuestionSec || 30);
+
+  return (
+    <StudyMateShell
+      title={state.quiz.title}
+      subtitle={`${state.quiz.examName} • ${state.quiz.subjectName} • ${state.quiz.difficulty}`}
+      headerAction={
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <LanguageSelector
+            compact
+            value={battleDisplayLang}
+            loading={translating}
+            onChange={handleBattleLanguageSwitch}
+            ariaLabel="Switch battle question language between English and Hindi"
+          />
+          {state.battle.status === 'IN_PROGRESS' && (
+            <div
+              className={`px-4 py-2 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 ${
+                secondsLeft <= 8
+                  ? 'bg-rose-500/20 border-rose-400/50 text-rose-300 animate-pulse'
+                  : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              {secondsLeft}s
+            </div>
+          )}
+        </div>
+      }
+    >
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300"
+          >
+            {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Scoreboard Header */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 items-center">
+        {me && (
+          <SpotlightCard className="p-4 border-indigo-400/45 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/25">
+                {me.displayName.charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-xs font-bold text-white">{me.displayName} (You)</p>
+                <p className="text-[11px] text-slate-400">@{me.username}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xl font-extrabold text-indigo-300 font-mono">{me.score}</p>
+              <p className="text-[10px] text-slate-400">
+                {hasSubmittedCurrent ? 'Answer submitted' : 'Answering'}
+              </p>
+            </div>
+          </SpotlightCard>
+        )}
+
+        <div className="text-center space-y-2.5">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.05] border border-white/10 text-xs font-bold text-slate-200">
+            <Swords className="w-3.5 h-3.5 text-fuchsia-400" />
+            Question {state.battle.currentQuestionIndex + 1} / {state.battle.totalQuestions}
+          </div>
+          <AnimatedProgressBar
+            value={state.battle.currentQuestionIndex + 1}
+            max={Math.max(1, state.battle.totalQuestions)}
+            tone="fuchsia"
+            heightClass="h-2"
+            className="max-w-xs mx-auto"
+          />
+          {state.battle.status === 'IN_PROGRESS' && (
+            <AnimatedProgressBar
+              value={secondsLeft}
+              max={maxTime}
+              tone={secondsLeft <= 8 ? 'fuchsia' : 'amber'}
+              heightClass="h-1"
+              className="max-w-xs mx-auto"
+              delay={0}
+            />
+          )}
+        </div>
+
+        {opponent && (
+          <SpotlightCard
+            className="p-4 flex items-center justify-between"
+            spotlightColor="rgba(56,189,248,0.22)"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center font-bold text-white">
+                {opponent.displayName.charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-xs font-bold text-white">{opponent.displayName}</p>
+                <p className="text-[11px] text-slate-400">@{opponent.username}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xl font-extrabold text-sky-300 font-mono">{opponent.score}</p>
+              <p className="text-[10px] text-emerald-300">
+                {opponentSubmitted ? 'Answer submitted' : 'Thinking...'}
+              </p>
+            </div>
+          </SpotlightCard>
+        )}
+      </div>
+
+      {state.battle.status === 'WAITING' ? (
+        <SpotlightCard hoverLift={false} className="p-8 text-center space-y-5">
+          <ShieldCheck className="w-10 h-10 text-indigo-300 mx-auto animate-float" />
+          <div className="space-y-1">
+            <h2 className="text-xl font-bold text-white">Battle Lobby Ready Check</h2>
+            <p className="text-xs text-slate-400">
+              Both players receive identical AI-generated questions and synchronized server clocks.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-4 text-xs">
+            {state.participants.map((p) => (
+              <span
+                key={p.userId}
+                className={`px-3.5 py-2 rounded-xl border font-bold transition-all ${
+                  p.isReady
+                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                    : 'bg-white/5 border-white/10 text-slate-400'
+                }`}
+              >
+                {p.displayName}: {p.isReady ? 'Ready ✓' : 'Waiting'}
+              </span>
+            ))}
+          </div>
+          <motion.button
+            whileHover={{ scale: me?.isReady ? 1 : 1.02 }}
+            whileTap={{ scale: me?.isReady ? 1 : 0.98 }}
+            onClick={handleReady}
+            disabled={Boolean(me?.isReady)}
+            className="btn-shimmer px-7 py-3 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+          >
+            {me?.isReady ? 'Waiting for Opponent...' : 'I am Ready — Start Battle'}
+          </motion.button>
+        </SpotlightCard>
+      ) : q ? (
+        <SpotlightCard hoverLift={false} className="p-5 sm:p-7 space-y-5 overflow-hidden">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${q.id}-${battleDisplayLang}`}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 font-bold">
+                  {q.topicName} &middot; {q.questionType}
+                </span>
+                {hasSubmittedCurrent && (
+                  <span className="inline-flex items-center gap-1.5 text-emerald-400 font-bold">
+                    <CheckCircle2 className="w-4 h-4" /> Answer submitted — waiting for next sync...
+                  </span>
+                )}
+              </div>
+
+              <h2 className="text-base sm:text-lg font-semibold text-white leading-relaxed">
+                {activeTranslations[q.id]?.statement || q.statement}
+              </h2>
+
+              {q.questionType === 'NUMERICAL' ? (
+                <input
+                  type="text"
+                  disabled={hasSubmittedCurrent}
+                  value={String(selectedAnswer ?? '')}
+                  onChange={(e) => setSelectedAnswer(e.target.value)}
+                  placeholder="Enter numeric value..."
+                  className="w-full sm:w-72 h-11 px-4 rounded-xl glass-input text-sm text-white font-mono disabled:opacity-60"
+                />
+              ) : (
+                <div className="space-y-2.5">
+                  {q.options.map((canonicalOpt, idx) => {
+                    const displayOpt = activeTranslations[q.id]?.options?.[idx] || canonicalOpt;
+                    const isSelected =
+                      q.questionType === 'MULTI_SELECT'
+                        ? Array.isArray(selectedAnswer) && selectedAnswer.includes(canonicalOpt)
+                        : selectedAnswer === canonicalOpt;
+                    return (
+                      <motion.button
+                        key={canonicalOpt}
+                        type="button"
+                        whileHover={hasSubmittedCurrent ? undefined : { x: 4 }}
+                        whileTap={hasSubmittedCurrent ? undefined : { scale: 0.99 }}
+                        disabled={hasSubmittedCurrent}
+                        onClick={() => {
+                          if (q.questionType === 'MULTI_SELECT') {
+                            const prev = Array.isArray(selectedAnswer)
+                              ? (selectedAnswer as string[])
+                              : [];
+                            setSelectedAnswer(
+                              prev.includes(canonicalOpt)
+                                ? prev.filter((x) => x !== canonicalOpt)
+                                : [...prev, canonicalOpt],
+                            );
+                          } else {
+                            setSelectedAnswer(canonicalOpt);
+                          }
+                        }}
+                        className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 text-sm cursor-pointer disabled:cursor-not-allowed ${
+                          isSelected
+                            ? 'bg-indigo-500/25 border-indigo-400 text-white font-semibold'
+                            : 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.07]'
+                        }`}
+                      >
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                            isSelected
+                              ? 'bg-gradient-to-br from-indigo-500 to-purple-500 text-white'
+                              : 'bg-white/10 text-slate-300'
+                          }`}
+                        >
+                          {String.fromCharCode(65 + idx)}
+                        </span>
+                        <span>{displayOpt}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+          <div className="pt-3 flex justify-end">
+            <motion.button
+              type="button"
+              whileHover={{ scale: hasSubmittedCurrent || submitting ? 1 : 1.02 }}
+              whileTap={{ scale: hasSubmittedCurrent || submitting ? 1 : 0.98 }}
+              disabled={hasSubmittedCurrent || submitting || selectedAnswer === null}
+              onClick={handleSubmitAnswer}
+              className="btn-shimmer px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 text-white text-xs font-bold disabled:opacity-45 cursor-pointer"
+            >
+              {hasSubmittedCurrent
+                ? 'Answer Locked'
+                : submitting
+                ? 'Submitting...'
+                : 'Lock In Answer'}
+            </motion.button>
+          </div>
+        </SpotlightCard>
+      ) : null}
+    </StudyMateShell>
+  );
+}

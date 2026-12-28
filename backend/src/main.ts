@@ -1,12 +1,17 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser = require('cookie-parser');
 import { AppModule } from './app.module';
 import * as dns from 'dns';
 
 async function bootstrap() {
   dns.setDefaultResultOrder('ipv4first');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Allow larger payloads (e.g. avatar Data URLs) without hitting Express's 100kb default
+  app.useBodyParser('json', { limit: '5mb' });
+  app.useBodyParser('urlencoded', { limit: '5mb', extended: true });
 
   // Global prefix for API routes
   app.setGlobalPrefix('api');

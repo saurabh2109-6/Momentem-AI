@@ -27,6 +27,49 @@ enum GoalPriority {
   URGENT
 }
 
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuestionType {
+  MCQ
+  MULTI_SELECT
+  TRUE_FALSE
+  NUMERICAL
+}
+
+enum QuizMode {
+  SOLO
+  BATTLE
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ChallengeStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum BattleStatus {
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum BattleRole {
+  CHALLENGER
+  OPPONENT
+}
+
 model User {
   id            String       @id @default(uuid())
   email         String       @unique
@@ -45,13 +88,21 @@ model User {
   updatedAt     DateTime     @updatedAt
   deletedAt     DateTime?    // Soft delete support
 
-  profile       Profile?
-  sessions      Session[]
-  goals         Goal[]
-  habits        Habit[]
-  comments      Comment[]
-  reactions     Reaction[]
-  auditLogs     AuditLog[]
+  profile             Profile?
+  statistics          UserStatistics?
+  sessions            Session[]
+  goals               Goal[]
+  habits              Habit[]
+  comments            Comment[]
+  reactions           Reaction[]
+  auditLogs           AuditLog[]
+  createdQuizzes      Quiz[]
+  quizAttempts        QuizAttempt[]
+  battleParticipants  BattleParticipant[]
+  wonBattles          Battle[]          @relation("BattleWinner")
+  sentChallenges      Challenge[]       @relation("SentChallenges")
+  receivedChallenges  Challenge[]       @relation("ReceivedChallenges")
+  userAchievements    UserAchievement[]
 
   // Accountability relations
   sentRequests     Friendship[] @relation("SentFriendships")
@@ -62,17 +113,24 @@ model User {
 }
 
 model Profile {
-  id          String   @id @default(uuid())
-  userId      String   @unique
-  displayName String
-  bio         String?
-  avatarUrl   String?
-  timezone    String   @default("UTC")
-  country     String?
-  friendCode  String   @unique
-  updatedAt   DateTime @updatedAt
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  displayName         String
+  bio                 String?
+  avatarUrl           String?
+  timezone            String   @default("UTC")
+  country             String?
+  friendCode          String   @unique
+  selectedExams       String[] @default([])
+  selectedSubjects    String[] @default([])
+  preferredDifficulty String   @default("MEDIUM")
+  progressiveMode     Boolean  @default(false)
+  negativeMarking     Boolean  @default(false)
+  soundEnabled        Boolean  @default(true)
+  preferredLanguage   String   @default("en")
+  updatedAt           DateTime @updatedAt
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Friendship {
@@ -185,4 +243,313 @@ model AuditLog {
 
   @@index([userId])
   @@index([timestamp])
+}
+
+// ==============================================================================
+// STUDYMATE AI MODELS
+// ==============================================================================
+
+model Exam {
+  id                     String      @id @default(uuid())
+  slug                   String      @unique
+  name                   String
+  category               String      @default("COMPETITIVE") // "COMPETITIVE" | "UNIVERSITY" | "CUSTOM"
+  description            String?
+  university             String?
+  course                 String?
+  semester               String?
+  isCustom               Boolean     @default(false)
+  createdById            String?
+  negativeMarkingDefault Boolean     @default(false)
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  subjects               Subject[]
+  quizzes                Quiz[]
+  challenges             Challenge[]
+
+  @@index([category])
+  @@index([createdById])
+}
+
+model Subject {
+  id          String      @id @default(uuid())
+  examId      String
+  slug        String
+  name        String
+  description String?
+  university  String?
+  course      String?
+  semester    String?
+  isCustom    Boolean     @default(false)
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  exam        Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  topics      Topic[]
+  quizzes     Quiz[]
+  challenges  Challenge[]
+
+  @@unique([examId, slug])
+  @@index([examId])
+}
+
+model Topic {
+  id          String   @id @default(uuid())
+  subjectId   String
+  slug        String
+  name        String
+  description String?
+  isCustom    Boolean  @default(false)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectId, slug])
+  @@index([subjectId])
+}
+
+model Quiz {
+  id                 String          @id @default(uuid())
+  creatorId          String
+  examId             String
+  subjectId          String
+  topicIds           Json            // String[]
+  topicNames         Json            // String[]
+  title              String
+  mode               QuizMode        @default(SOLO)
+  difficulty         DifficultyLevel @default(MEDIUM)
+  progressiveMode    Boolean         @default(false)
+  negativeMarking    Boolean         @default(false)
+  language           String          @default("en")
+  totalQuestions     Int
+  timePerQuestionSec Int             @default(30)
+  createdAt          DateTime        @default(now())
+
+  creator            User            @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  exam               Exam            @relation(fields: [examId], references: [id], onDelete: Restrict)
+  subject            Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  questions          Question[]
+  attempts           QuizAttempt[]
+  battles            Battle[]
+
+  @@index([creatorId])
+  @@index([examId])
+  @@index([subjectId])
+}
+
+model Question {
+  id            String          @id @default(uuid())
+  quizId        String
+  orderIndex    Int
+  questionType  QuestionType    @default(MCQ)
+  statement     String
+  options       Json            // String[]
+  correctAnswer Json            // string | string[]
+  explanation   String
+  difficulty    DifficultyLevel @default(MEDIUM)
+  subjectName   String
+  topicName     String
+  createdAt     DateTime        @default(now())
+
+  quiz          Quiz            @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  userAnswers   UserAnswer[]
+  battleAnswers BattleAnswer[]
+
+  @@unique([quizId, orderIndex])
+  @@index([quizId])
+}
+
+model QuizAttempt {
+  id             String        @id @default(uuid())
+  userId         String
+  quizId         String
+  status         AttemptStatus @default(IN_PROGRESS)
+  score          Float         @default(0)
+  maxScore       Float         @default(0)
+  correctCount   Int           @default(0)
+  incorrectCount Int           @default(0)
+  accuracy       Float         @default(0)
+  timeTakenSec   Int           @default(0)
+  xpEarned       Int           @default(0)
+  weakTopics     Json?
+  startedAt      DateTime      @default(now())
+  completedAt    DateTime?
+
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz           Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers        UserAnswer[]
+
+  @@index([userId])
+  @@index([quizId])
+}
+
+model UserAnswer {
+  id              String      @id @default(uuid())
+  attemptId       String
+  questionId      String
+  submittedAnswer Json
+  isCorrect       Boolean
+  pointsAwarded   Float
+  timeSpentSec    Int         @default(0)
+  answeredAt      DateTime    @default(now())
+
+  attempt         QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question        Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+model Challenge {
+  id                 String          @id @default(uuid())
+  senderId           String
+  receiverId         String
+  examId             String
+  subjectId          String
+  topicIds           Json            // String[]
+  topicNames         Json            // String[]
+  difficulty         DifficultyLevel @default(MEDIUM)
+  questionTypes      Json            // QuestionType[]
+  questionCount      Int             @default(5)
+  timePerQuestionSec Int             @default(30)
+  negativeMarking    Boolean         @default(false)
+  language           String          @default("en")
+  status             ChallengeStatus @default(PENDING)
+  battleId           String?         @unique
+  expiresAt          DateTime
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  sender             User            @relation("SentChallenges", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver           User            @relation("ReceivedChallenges", fields: [receiverId], references: [id], onDelete: Cascade)
+  exam               Exam            @relation(fields: [examId], references: [id], onDelete: Restrict)
+  subject            Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  battle             Battle?         @relation(fields: [battleId], references: [id], onDelete: SetNull)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([status])
+}
+
+model Battle {
+  id                   String              @id @default(uuid())
+  quizId               String
+  status               BattleStatus        @default(WAITING)
+  winnerId             String?
+  isDraw               Boolean             @default(false)
+  currentQuestionIndex Int                 @default(0)
+  questionStartedAt    DateTime?
+  timePerQuestionSec   Int                 @default(30)
+  negativeMarking      Boolean             @default(false)
+  language             String              @default("en")
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime            @default(now())
+
+  quiz                 Quiz                @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  winner               User?               @relation("BattleWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  challenge            Challenge?
+  participants         BattleParticipant[]
+  answers              BattleAnswer[]
+
+  @@index([status])
+  @@index([winnerId])
+}
+
+model BattleParticipant {
+  id              String         @id @default(uuid())
+  battleId        String
+  userId          String
+  role            BattleRole
+  isReady         Boolean        @default(false)
+  score           Float          @default(0)
+  correctCount    Int            @default(0)
+  incorrectCount  Int            @default(0)
+  accuracy        Float          @default(0)
+  xpEarned        Int            @default(0)
+  totalResponseMs Int            @default(0)
+  joinedAt        DateTime       @default(now())
+
+  battle          Battle         @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers         BattleAnswer[]
+
+  @@unique([battleId, userId])
+  @@index([userId])
+}
+
+model BattleAnswer {
+  id              String            @id @default(uuid())
+  battleId        String
+  participantId   String
+  userId          String
+  questionId      String
+  questionIndex   Int
+  submittedAnswer Json
+  isCorrect       Boolean
+  basePoints      Float
+  speedBonus      Float             @default(0)
+  totalPoints     Float
+  responseMs      Int
+  answeredAt      DateTime          @default(now())
+
+  battle          Battle            @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  participant     BattleParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  question        Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([battleId, participantId, questionId])
+  @@index([battleId])
+}
+
+model Achievement {
+  id          String            @id @default(uuid())
+  code        String            @unique
+  title       String
+  description String
+  icon        String
+  xpReward    Int               @default(50)
+  createdAt   DateTime          @default(now())
+
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(uuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime    @default(now())
+
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+model UserStatistics {
+  id                    String    @id @default(uuid())
+  userId                String    @unique
+  totalQuizzesCompleted Int       @default(0)
+  totalQuestionsSolved  Int       @default(0)
+  totalCorrectAnswers   Int       @default(0)
+  totalBattlesPlayed    Int       @default(0)
+  totalWins             Int       @default(0)
+  totalLosses           Int       @default(0)
+  totalDraws            Int       @default(0)
+  winStreak             Int       @default(0)
+  bestWinStreak         Int       @default(0)
+  totalStudyTimeSec     Int       @default(0)
+  averageAccuracy       Float     @default(0)
+  weeklyXp              Int       @default(0)
+  monthlyXp             Int       @default(0)
+  weeklyPeriodKey       String    @default("")
+  monthlyPeriodKey      String    @default("")
+  lastStudiedAt         DateTime?
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

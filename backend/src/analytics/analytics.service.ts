@@ -5,6 +5,16 @@ import { PrismaService } from '../prisma/prisma.service';
 export class AnalyticsService {
   constructor(private prisma: PrismaService) {}
 
+  private toIsoStringSafe(value: unknown): string | null {
+    if (!value) return null;
+    if (typeof value === 'string') return value;
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return value.toISOString();
+    }
+    const parsed = new Date(value as any);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+
   /**
    * Computes productivity metrics, success/miss ratios, streak logs,
    * burnout risks, and success heatmaps.
@@ -24,16 +34,24 @@ export class AnalyticsService {
     }
 
     // Compute Goal Statistics
+    const nowMs = Date.now();
     const totalGoals = goals.length;
     const completedGoals = goals.filter((g: any) => g.status === 'COMPLETED').length;
-    const missedGoals = goals.filter((g: any) => g.status === 'MISSED').length;
-    const todoGoals = goals.filter((g: any) => g.status === 'TODO' || g.status === 'IN_PROGRESS').length;
+    const missedGoals = goals.filter(
+      (g: any) =>
+        g.status === 'MISSED' ||
+        ((g.status === 'TODO' || g.status === 'IN_PROGRESS') &&
+          g.endAt &&
+          new Date(g.endAt).getTime() < nowMs),
+    ).length;
+    const todoGoals = Math.max(0, totalGoals - completedGoals - missedGoals);
 
     const successRate = totalGoals > 0 ? Math.round((completedGoals / totalGoals) * 100) : 0;
     const missRate = totalGoals > 0 ? Math.round((missedGoals / totalGoals) * 100) : 0;
 
     // Compute Habit Streaks & Consistency
     let longestStreak = 0;
+    let currentStreakMax = 0;
     let totalHabitCompletionsLast30Days = 0;
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -41,6 +59,7 @@ export class AnalyticsService {
 
     habits.forEach((habit: any) => {
       longestStreak = Math.max(longestStreak, habit.longestStreak || 0);
+      currentStreakMax = Math.max(currentStreakMax, habit.currentStreak || 0);
       
       const logs = (habit.logs as Record<string, boolean>) || {};
       Object.keys(logs).forEach((dateStr) => {
@@ -67,10 +86,13 @@ export class AnalyticsService {
 
     // Add goal completions to heatmap
     goals.forEach((g: any) => {
-      if (g.status === 'COMPLETED' && g.updatedAt) {
-        const dateStr = (typeof g.updatedAt === 'string' ? g.updatedAt : g.updatedAt.toISOString()).split('T')[0];
-        if (heatmap[dateStr] !== undefined) {
-          heatmap[dateStr]++;
+      if (g.status === 'COMPLETED') {
+        const updatedIso = this.toIsoStringSafe(g.updatedAt);
+        if (updatedIso) {
+          const dateStr = updatedIso.split('T')[0];
+          if (heatmap[dateStr] !== undefined) {
+            heatmap[dateStr]++;
+          }
         }
       }
     });
@@ -95,8 +117,8 @@ export class AnalyticsService {
     let highIntensityDays = 0;
     last3Days.forEach((dateStr) => {
       const dailyGoals = goals.filter((g: any) => {
-        const goalStart = typeof g.startAt === 'string' ? g.startAt : g.startAt.toISOString();
-        return goalStart && goalStart.startsWith(dateStr);
+        const goalStart = this.toIsoStringSafe(g.startAt);
+        return Boolean(goalStart && goalStart.startsWith(dateStr));
       });
       const totalEstimatedMinutes = dailyGoals.reduce((sum: number, g: any) => sum + (g.estimatedTime || 0), 0);
       const urgentCount = dailyGoals.filter((g: any) => g.priority === 'URGENT' || g.priority === 'HIGH').length;
@@ -133,6 +155,7 @@ export class AnalyticsService {
         missRate,
       },
       habitStats: {
+        currentStreak: currentStreakMax,
         longestStreak,
         consistency: habitConsistency,
       },

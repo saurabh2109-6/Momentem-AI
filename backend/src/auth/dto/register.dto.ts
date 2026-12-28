@@ -20,31 +20,38 @@ const normalizeEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 export class RegisterDto {
+  @IsOptional()
   @Transform(trimString)
   @IsString()
-  @IsNotEmpty({ message: 'First name is required' })
+  @MinLength(2, { message: 'Full name must be at least 2 characters' })
+  @MaxLength(100, { message: 'Full name must be under 100 characters' })
+  fullName?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
   @MinLength(2, { message: 'First name must be at least 2 characters' })
   @MaxLength(50, { message: 'First name must be under 50 characters' })
   @Matches(/^[a-zA-Z\s'-]+$/, {
     message: 'First name can only contain letters, spaces, hyphens, and apostrophes',
   })
-  firstName!: string;
+  firstName?: string;
 
+  @IsOptional()
   @Transform(trimString)
   @IsString()
-  @IsNotEmpty({ message: 'Last name is required' })
-  @MinLength(1, { message: 'Last name is required' })
   @MaxLength(50, { message: 'Last name must be under 50 characters' })
-  @Matches(/^[a-zA-Z\s'-]+$/, {
+  @Matches(/^[a-zA-Z\s'-]*$/, {
     message: 'Last name can only contain letters, spaces, hyphens, and apostrophes',
   })
-  lastName!: string;
+  lastName?: string;
 
+  @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'Age must be a valid whole number' })
   @Min(10, { message: 'Age must be at least 10' })
   @Max(120, { message: 'Please enter a valid age between 10 and 120' })
-  age!: number;
+  age?: number;
 
   @Transform(normalizeEmail)
   @IsEmail({}, { message: 'Please enter a valid email address' })
@@ -64,6 +71,10 @@ export class RegisterDto {
   @IsNotEmpty({ message: 'Password is required' })
   @MinLength(8, { message: 'Password must be at least 8 characters long' })
   password!: string;
+
+  @IsOptional()
+  @IsString()
+  confirmPassword?: string;
 
   @IsOptional()
   @Transform(trimString)

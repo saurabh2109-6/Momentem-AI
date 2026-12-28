@@ -17,6 +17,7 @@ import { ChatModule } from './chat/chat.module';
 import { AiModule } from './ai/ai.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
+import { StudyMateModule } from './studymate/studymate.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { RedisModule } from './redis/redis.module';
     RemindersModule,
     ChatModule,
     AiModule,
+    StudyMateModule,
   ],
   controllers: [AppController],
   providers: [

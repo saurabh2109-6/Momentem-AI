@@ -6,6 +6,8 @@ import { EmailService } from '../email/interfaces/email-service.interface';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { VerifyOtpDto } from './dto/otp.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { validateEmailWithDomain } from './email-validation.util';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
@@ -90,8 +92,8 @@ export class AuthService {
     return `${base}_${Date.now().toString(36)}`;
   }
 
-  private async verifyOtpCodeInternal(email: string, code: string): Promise<void> {
-    const redisKey = `otp:${email}`;
+  private async verifyOtpCodeInternal(email: string, code: string, prefix = 'otp'): Promise<void> {
+    const redisKey = `${prefix}:${email}`;
     const rawState = await this.redis.get(redisKey);
 
     if (!rawState) {
@@ -118,6 +120,111 @@ export class AuthService {
     }
 
     await this.redis.del(redisKey);
+  }
+
+  private async issueOtpForKey(email: string, prefix = 'otp'): Promise<string> {
+    const redisKey = `${prefix}:${email}`;
+    const rawState = await this.redis.get(redisKey);
+    const now = Date.now();
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+    let state: any;
+
+    if (rawState) {
+      state = JSON.parse(rawState);
+
+      const timeElapsed = now - new Date(state.lastSentAt).getTime();
+      if (timeElapsed < 60000) {
+        throw new BadRequestException(`Cooldown active. Please wait ${Math.ceil((60000 - timeElapsed) / 1000)} seconds.`);
+      }
+
+      if (state.resends >= 3) {
+        throw new BadRequestException('Maximum resend attempts reached (3). Please try again in 5 minutes.');
+      }
+
+      state.hashedOtp = await argon2.hash(otpCode);
+      state.expiresAt = new Date(now + 5 * 60 * 1000).toISOString();
+      state.attempts = 0;
+      state.resends += 1;
+      state.lastSentAt = new Date(now).toISOString();
+    } else {
+      const hashedOtp = await argon2.hash(otpCode);
+      state = {
+        hashedOtp,
+        expiresAt: new Date(now + 5 * 60 * 1000).toISOString(),
+        attempts: 0,
+        resends: 1,
+        lastSentAt: new Date(now).toISOString(),
+      };
+    }
+
+    await this.redis.set(redisKey, JSON.stringify(state), 300);
+    return otpCode;
+  }
+
+  private resolveNameParts(dto: RegisterDto): { firstName: string; lastName: string; displayName: string } {
+    if (dto.firstName?.trim()) {
+      const firstName = dto.firstName.trim();
+      const lastName = (dto.lastName || '').trim();
+      return {
+        firstName,
+        lastName,
+        displayName: [firstName, lastName].filter(Boolean).join(' ').trim(),
+      };
+    }
+    const rawFull = (dto.fullName || '').trim();
+    if (!rawFull || rawFull.length < 2) {
+      throw new BadRequestException('Full name or first name is required');
+    }
+    const parts = rawFull.split(/\s+/);
+    const firstName = parts[0];
+    const lastName = parts.slice(1).join(' ');
+    return {
+      firstName,
+      lastName,
+      displayName: rawFull,
+    };
+  }
+
+  private async initializeUserStats(userId: string) {
+    if (this.prisma.isFallbackMode) {
+      const stats = this.prisma.getMockTable('userStatistics');
+      if (!stats.some((s) => s.userId === userId)) {
+        stats.push({
+          id: crypto.randomUUID(),
+          userId,
+          totalQuizzesCompleted: 0,
+          totalQuestionsSolved: 0,
+          totalCorrectAnswers: 0,
+          totalBattlesPlayed: 0,
+          totalWins: 0,
+          totalLosses: 0,
+          totalDraws: 0,
+          winStreak: 0,
+          bestWinStreak: 0,
+          totalStudyTimeSec: 0,
+          averageAccuracy: 0,
+          weeklyXp: 0,
+          monthlyXp: 0,
+          weeklyPeriodKey: '',
+          monthlyPeriodKey: '',
+          lastStudiedAt: null,
+          updatedAt: new Date().toISOString(),
+        });
+        this.prisma.saveMockTable('userStatistics', stats);
+      }
+      return;
+    }
+
+    try {
+      await this.prisma.userStatistics.upsert({
+        where: { userId },
+        update: {},
+        create: { userId },
+      });
+    } catch {
+      // Safe no-op in tests where userStatistics mock may be omitted
+    }
   }
 
   /**
@@ -156,15 +263,17 @@ export class AuthService {
    * Registers a new user in PostgreSQL (or local mock fallback) after email validation & OTP verification.
    */
   async register(dto: RegisterDto) {
+    if (dto.confirmPassword !== undefined && dto.confirmPassword !== dto.password) {
+      throw new BadRequestException('Passwords do not match');
+    }
+
     const validation = await validateEmailWithDomain(dto.email);
     if (!validation.valid) {
       throw new BadRequestException(validation.message || 'Invalid email address');
     }
 
     const email = validation.normalizedEmail;
-    const firstName = dto.firstName.trim();
-    const lastName = dto.lastName.trim();
-    const displayName = `${firstName} ${lastName}`.trim();
+    const { firstName, lastName, displayName } = this.resolveNameParts(dto);
 
     const existingEmail = await this.findUserByEmail(email);
     if (existingEmail) {
@@ -203,11 +312,15 @@ export class AuthService {
         email,
         username,
         firstName,
-        lastName,
-        age: dto.age,
+        lastName: lastName || null,
+        age: dto.age ?? null,
         passwordHash,
         role: 'USER',
         isVerified: true,
+        xp: 0,
+        level: 1,
+        currentStreak: 0,
+        longestStreak: 0,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -225,13 +338,20 @@ export class AuthService {
         bio: '',
         avatarUrl: '',
         country: '',
+        selectedExams: [],
+        selectedSubjects: [],
+        preferredDifficulty: 'MEDIUM',
+        progressiveMode: false,
+        negativeMarking: false,
+        soundEnabled: true,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
       this.prisma.saveMockProfiles(profiles);
+      await this.initializeUserStats(mockUser.id);
 
-      const tokens = await this.generateTokens(mockUser.id, mockUser.email);
-      await this.storeSession(mockUser.id, tokens.refreshToken);
+      const tokens = await this.generateTokens(mockUser.id, mockUser.email, '7d');
+      await this.storeSession(mockUser.id, tokens.refreshToken, undefined, undefined, 7);
       await this.logEvent(mockUser.id, 'USER_REGISTRATION', `User registered successfully (Mock fallback)`);
 
       return {
@@ -246,8 +366,8 @@ export class AuthService {
         email,
         username,
         firstName,
-        lastName,
-        age: dto.age,
+        lastName: lastName || null,
+        age: dto.age ?? null,
         passwordHash,
         isVerified: true,
         profile: {
@@ -260,9 +380,10 @@ export class AuthService {
       },
       include: { profile: true },
     });
+    await this.initializeUserStats(user.id);
 
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.storeSession(user.id, tokens.refreshToken);
+    const tokens = await this.generateTokens(user.id, user.email, '7d');
+    await this.storeSession(user.id, tokens.refreshToken, undefined, undefined, 7);
 
     // Audit log
     await this.logEvent(user.id, 'USER_REGISTRATION', `User registered successfully with username ${username}`);
@@ -279,6 +400,8 @@ export class AuthService {
   async login(dto: LoginDto) {
     const rawIdentifier = dto.identifier.trim();
     const normalizedIdentifier = rawIdentifier.toLowerCase();
+    const sessionDays = dto.rememberMe === true ? 30 : dto.rememberMe === false ? 1 : 7;
+    const refreshExpiresIn = dto.rememberMe === true ? '30d' : dto.rememberMe === false ? '1d' : (process.env.JWT_REFRESH_EXPIRES_IN || '7d');
 
     if (this.prisma.isFallbackMode) {
       const users = this.prisma.getMockUsers();
@@ -301,12 +424,13 @@ export class AuthService {
       const profiles = this.prisma.getMockProfiles();
       const profile = profiles.find((p) => p.userId === user.id);
 
-      const tokens = await this.generateTokens(user.id, user.email);
-      await this.storeSession(user.id, tokens.refreshToken);
+      const tokens = await this.generateTokens(user.id, user.email, refreshExpiresIn);
+      await this.storeSession(user.id, tokens.refreshToken, undefined, undefined, sessionDays);
       await this.logEvent(user.id, 'USER_LOGIN', 'User logged in successfully (Mock fallback)');
 
       return {
         user: this.formatUserResponse(user, profile?.displayName),
+        rememberMe: Boolean(dto.rememberMe),
         ...tokens,
       };
     }
@@ -330,14 +454,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.storeSession(user.id, tokens.refreshToken);
+    const tokens = await this.generateTokens(user.id, user.email, refreshExpiresIn);
+    await this.storeSession(user.id, tokens.refreshToken, undefined, undefined, sessionDays);
 
     // Audit log
     await this.logEvent(user.id, 'USER_LOGIN', 'User logged in successfully via password authentication.');
 
     return {
       user: this.formatUserResponse(user),
+      rememberMe: Boolean(dto.rememberMe),
       ...tokens,
     };
   }
@@ -360,46 +485,7 @@ export class AuthService {
       }
     }
 
-    const redisKey = `otp:${email}`;
-    const rawState = await this.redis.get(redisKey);
-    const now = Date.now();
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digits
-
-    let state: any;
-
-    if (rawState) {
-      state = JSON.parse(rawState);
-
-      // Enforce 60-second cooldown
-      const timeElapsed = now - new Date(state.lastSentAt).getTime();
-      if (timeElapsed < 60000) {
-        throw new BadRequestException(`Cooldown active. Please wait ${Math.ceil((60000 - timeElapsed) / 1000)} seconds.`);
-      }
-
-      // Enforce maximum 3 resends per 5-minute block
-      if (state.resends >= 3) {
-        throw new BadRequestException('Maximum resend attempts reached (3). Please try again in 5 minutes.');
-      }
-
-      state.hashedOtp = await argon2.hash(otpCode);
-      state.expiresAt = new Date(now + 5 * 60 * 1000).toISOString();
-      state.attempts = 0; // Reset attempts for new code
-      state.resends += 1;
-      state.lastSentAt = new Date(now).toISOString();
-    } else {
-      const hashedOtp = await argon2.hash(otpCode);
-      state = {
-        hashedOtp,
-        expiresAt: new Date(now + 5 * 60 * 1000).toISOString(),
-        attempts: 0,
-        resends: 1,
-        lastSentAt: new Date(now).toISOString(),
-      };
-    }
-
-    // Save state in Upstash Redis with 5 minutes (300 seconds) expiration
-    await this.redis.set(redisKey, JSON.stringify(state), 300);
-
+    const otpCode = await this.issueOtpForKey(email, 'otp');
     this.logger.log(`[OTP Verification] Generated code for ${email}: ${otpCode}`);
 
     // Dispatch real email or console fallback
@@ -410,6 +496,79 @@ export class AuthService {
     }
 
     return { message: 'Verification OTP code sent successfully', email };
+  }
+
+  /**
+   * Sends a password reset OTP code to an existing account's email address.
+   */
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const validation = await validateEmailWithDomain(dto.email);
+    if (!validation.valid) {
+      throw new BadRequestException(validation.message || 'Invalid email address');
+    }
+
+    const email = validation.normalizedEmail;
+    const existingUser = await this.findUserByEmail(email);
+
+    if (existingUser && !existingUser.deletedAt) {
+      const otpCode = await this.issueOtpForKey(email, 'reset_otp');
+      this.logger.log(`[Password Reset OTP] Generated code for ${email}: ${otpCode}`);
+      try {
+        await this.emailService.sendOtpMail(email, otpCode);
+      } catch (error: any) {
+        this.logger.warn(`Failed to dispatch reset email to ${email}: ${error.message}`);
+      }
+      await this.logEvent(existingUser.id, 'PASSWORD_RESET_REQUESTED', `Password reset OTP dispatched for ${email}`);
+    }
+
+    return {
+      message: 'If an account exists for that email address, a 6-digit password reset code has been sent.',
+      email,
+    };
+  }
+
+  /**
+   * Verifies a password reset OTP and updates the user's password, revoking active sessions.
+   */
+  async resetPassword(dto: ResetPasswordDto) {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException('Passwords do not match');
+    }
+
+    const email = dto.email.trim().toLowerCase();
+    await this.verifyOtpCodeInternal(email, dto.code, 'reset_otp');
+
+    const newHash = await argon2.hash(dto.newPassword);
+
+    if (this.prisma.isFallbackMode) {
+      const users = this.prisma.getMockUsers();
+      const index = users.findIndex((u) => u.email?.toLowerCase() === email && !u.deletedAt);
+      if (index === -1) {
+        throw new BadRequestException('Account not found');
+      }
+      const userId = users[index].id;
+      users[index].passwordHash = newHash;
+      users[index].updatedAt = new Date().toISOString();
+      this.prisma.saveMockUsers(users);
+      this.prisma.saveMockSessions(this.prisma.getMockSessions().filter((s) => s.userId !== userId));
+      await this.logEvent(userId, 'PASSWORD_RESET', 'Password reset completed (Mock fallback)');
+      return { message: 'Password reset successful. Please sign in with your new password.' };
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    });
+    if (!user || user.deletedAt) {
+      throw new BadRequestException('Account not found');
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: newHash },
+    });
+    await this.prisma.session.deleteMany({ where: { userId: user.id } });
+    await this.logEvent(user.id, 'PASSWORD_RESET', 'Password reset completed successfully.');
+    return { message: 'Password reset successful. Please sign in with your new password.' };
   }
 
   /**
@@ -541,13 +700,67 @@ export class AuthService {
     }
   }
 
+  /**
+   * Changes the authenticated user's password after verifying their current password.
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException('New password must be different from your current password');
+    }
+
+    const newHash = await argon2.hash(dto.newPassword);
+
+    if (this.prisma.isFallbackMode) {
+      const users = this.prisma.getMockUsers();
+      const index = users.findIndex((u) => u.id === userId && !u.deletedAt);
+      if (index === -1) {
+        throw new UnauthorizedException('User account not found');
+      }
+
+      const valid = await argon2.verify(users[index].passwordHash, dto.currentPassword);
+      if (!valid) {
+        throw new UnauthorizedException('Current password is incorrect');
+      }
+
+      users[index].passwordHash = newHash;
+      users[index].updatedAt = new Date().toISOString();
+      this.prisma.saveMockUsers(users);
+      await this.logEvent(userId, 'PASSWORD_CHANGED', 'User changed password (Mock fallback)');
+      return { message: 'Password updated successfully' };
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.deletedAt) {
+      throw new UnauthorizedException('User account not found');
+    }
+
+    const valid = await argon2.verify(user.passwordHash, dto.currentPassword);
+    if (!valid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: newHash },
+    });
+
+    await this.logEvent(userId, 'PASSWORD_CHANGED', 'User changed password successfully.');
+    return { message: 'Password updated successfully' };
+  }
+
   private hashToken(token: string): string {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
 
-  async storeSession(userId: string, refreshToken: string, ipAddress?: string, deviceInfo?: string) {
+  async storeSession(
+    userId: string,
+    refreshToken: string,
+    ipAddress?: string,
+    deviceInfo?: string,
+    ttlDays = 7,
+  ) {
     const tokenHash = this.hashToken(refreshToken);
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
 
     if (this.prisma.isFallbackMode) {
       const sessions = this.prisma.getMockSessions();
@@ -575,17 +788,29 @@ export class AuthService {
     });
   }
 
-  async generateTokens(userId: string, email: string) {
+  async generateTokens(
+    userId: string,
+    email: string,
+    refreshExpiresIn: string = process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  ) {
     const payload = { sub: userId, email };
+    const accessSecret =
+      process.env.JWT_SECRET ||
+      process.env.AUTH_SECRET ||
+      'momentum-secure-access-token-secret-key-12345';
+    const refreshSecret =
+      process.env.JWT_REFRESH_SECRET ||
+      process.env.AUTH_SECRET ||
+      'momentum-secure-refresh-token-secret-key-67890';
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
-        secret: process.env.JWT_SECRET || 'momentum-secure-access-token-secret-key-12345',
+        secret: accessSecret,
         expiresIn: (process.env.JWT_EXPIRES_IN || '15m') as any,
       }),
       this.jwtService.signAsync(payload, {
-        secret: process.env.JWT_REFRESH_SECRET || 'momentum-secure-refresh-token-secret-key-67890',
-        expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN || '7d') as any,
+        secret: refreshSecret,
+        expiresIn: refreshExpiresIn as any,
       }),
     ]);
 

@@ -122,3 +122,15 @@ export class UpdateGoalDto {
   @IsOptional()
   parentId?: string;
 }
+
+export class AddCommentDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Comment content is required' })
+  content!: string;
+}
+
+export class AddReactionDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Emoji is required' })
+  emoji!: string;
+}

@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { GoalsService } from './goals.service';
-import { CreateGoalDto, UpdateGoalDto } from './dto/create-goal.dto';
+import { CreateGoalDto, UpdateGoalDto, AddCommentDto, AddReactionDto } from './dto/create-goal.dto';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
 import { GetUser } from '../auth/decorators/get-user.decorator';
 
@@ -60,18 +60,18 @@ export class GoalsController {
   async addComment(
     @GetUser('id') userId: string,
     @Param('id') goalId: string,
-    @Body('content') content: string,
+    @Body() dto: AddCommentDto,
   ) {
-    return this.goalsService.addComment(userId, goalId, content);
+    return this.goalsService.addComment(userId, goalId, dto.content);
   }
 
   @Post(':id/react')
   async addReaction(
     @GetUser('id') userId: string,
     @Param('id') goalId: string,
-    @Body('emoji') emoji: string,
+    @Body() dto: AddReactionDto,
   ) {
-    return this.goalsService.addReaction(userId, goalId, emoji);
+    return this.goalsService.addReaction(userId, goalId, dto.emoji);
   }
 
   @Get(':id/social')

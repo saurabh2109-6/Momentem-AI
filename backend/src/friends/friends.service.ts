@@ -395,4 +395,43 @@ export class FriendsService {
       sentAt: f.createdAt.toISOString(),
     }));
   }
+
+  /**
+   * Removes an accepted friend connection.
+   */
+  async removeFriend(userId: string, friendId: string) {
+    if (this.prisma.isFallbackMode) {
+      const friendships = this.prisma.getMockFriendships();
+      const filtered = friendships.filter(
+        (f) =>
+          !(
+            ((f.senderId === userId && f.receiverId === friendId) ||
+              (f.senderId === friendId && f.receiverId === userId)) &&
+            f.status === 'ACCEPTED'
+          ),
+      );
+      if (filtered.length === friendships.length) {
+        throw new NotFoundException('Friendship not found');
+      }
+      this.prisma.saveMockFriendships(filtered);
+      return { message: 'Friend removed successfully' };
+    }
+
+    const friendship = await this.prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { senderId: userId, receiverId: friendId },
+          { senderId: friendId, receiverId: userId },
+        ],
+        status: 'ACCEPTED',
+      },
+    });
+
+    if (!friendship) {
+      throw new NotFoundException('Friendship not found');
+    }
+
+    await this.prisma.friendship.delete({ where: { id: friendship.id } });
+    return { message: 'Friend removed successfully' };
+  }
 }
