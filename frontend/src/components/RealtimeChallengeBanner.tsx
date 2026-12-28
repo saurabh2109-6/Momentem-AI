@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Swords, X, Check, Loader2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, Loader2, MessageSquare, Swords, X } from 'lucide-react';
 import { api } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
+import { decryptRoomText } from '@/utils/chatCrypto';
 
 interface IncomingChallengeToast {
   id: string;
@@ -19,58 +21,276 @@ interface IncomingChallengeToast {
   } | null;
 }
 
+interface IncomingMessageToast {
+  id: string;
+  roomId: string;
+  senderId: string;
+  senderName: string;
+  preview: string;
+  sentAt: string;
+}
+
+declare global {
+  interface Window {
+    __momentumActiveRoomId?: string | null;
+  }
+}
+
+const PUBLIC_PATHS = new Set(['/', '/auth', '/login', '/signup', '/forgot-password']);
+
+function getMyUserId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = JSON.parse(localStorage.getItem('momentum_user') || '{}');
+    return raw?.id || null;
+  } catch {
+    return null;
+  }
+}
+
 export function RealtimeChallengeBanner() {
   const pathname = usePathname();
   const router = useRouter();
-  const [incoming, setIncoming] = useState<IncomingChallengeToast | null>(null);
+  const [incomingChallenge, setIncomingChallenge] = useState<IncomingChallengeToast | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
+  const [messageToasts, setMessageToasts] = useState<IncomingMessageToast[]>([]);
+
+  const seenChallengeIdsRef = useRef<Set<string>>(new Set());
+  const seenMessageKeysRef = useRef<Set<string>>(new Set());
+  const baselineReadyRef = useRef(false);
+  const dismissTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const myUserIdRef = useRef<string | null>(null);
+
+  const isAuthPage = PUBLIC_PATHS.has(pathname);
+
+  const pushMessageToast = (toast: IncomingMessageToast) => {
+    // Skip messages sent by me or for the chat room currently open in the foreground
+    const myId = myUserIdRef.current || getMyUserId();
+    if (myId && toast.senderId === myId) return;
+    if (typeof window !== 'undefined' && window.__momentumActiveRoomId === toast.roomId) return;
+    if (seenMessageKeysRef.current.has(toast.id)) return;
+    seenMessageKeysRef.current.add(toast.id);
+
+    setMessageToasts((prev) => {
+      const next = [...prev.filter((t) => t.id !== toast.id), toast];
+      return next.slice(-3);
+    });
+
+    const existing = dismissTimersRef.current.get(toast.id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      setMessageToasts((prev) => prev.filter((t) => t.id !== toast.id));
+      dismissTimersRef.current.delete(toast.id);
+    }, 8000);
+    dismissTimersRef.current.set(toast.id, timer);
+  };
 
   useEffect(() => {
-    if (
-      pathname === '/' ||
-      pathname === '/auth' ||
-      pathname === '/login' ||
-      pathname === '/signup' ||
-      pathname === '/forgot-password'
-    ) {
-      return;
-    }
+    if (isAuthPage) return;
+    const token = localStorage.getItem('momentum_token');
+    const refreshToken = localStorage.getItem('momentum_refresh_token');
+    if (!token && !refreshToken) return;
 
-    const socket = getBattleSocket();
-    if (!socket) return;
+    myUserIdRef.current = getMyUserId();
+    let cancelled = false;
 
-    const onReceived = (challenge: IncomingChallengeToast) => {
-      setIncoming(challenge);
+    const showChallenge = (challenge: IncomingChallengeToast) => {
+      if (!challenge?.id) return;
+      if (pathname.startsWith('/studymate/battles/')) return;
+      if (seenChallengeIdsRef.current.has(challenge.id)) return;
+      seenChallengeIdsRef.current.add(challenge.id);
+      setIncomingChallenge(challenge);
     };
 
-    const onAccepted = (payload: { battleId?: string }) => {
+    // --- 1. Socket.IO Instant Real-Time Listeners ---
+    const socket = getBattleSocket();
+
+    const onChallengeReceived = (challenge: IncomingChallengeToast) => {
+      showChallenge(challenge);
+    };
+
+    const onChallengeAccepted = (payload: { battleId?: string }) => {
       if (payload?.battleId && !pathname.startsWith(`/studymate/battles/${payload.battleId}`)) {
         router.push(`/studymate/battles/${payload.battleId}`);
       }
     };
 
-    socket.on('challenge:received', onReceived);
-    socket.on('challenge:accepted', onAccepted);
+    const onChatMessage = async (msg: any) => {
+      if (!msg?.id || !msg?.roomId || !msg?.senderId) return;
+      const myId = myUserIdRef.current || getMyUserId();
+      if (myId && msg.senderId === myId) return;
+      if (typeof window !== 'undefined' && window.__momentumActiveRoomId === msg.roomId) {
+        seenMessageKeysRef.current.add(msg.id);
+        return;
+      }
+      if (seenMessageKeysRef.current.has(msg.id)) return;
+
+      let preview = 'Sent you a message';
+      if (msg.encryptedBody && msg.nonce && Array.isArray(msg.participants)) {
+        const res = await decryptRoomText(msg.encryptedBody, msg.nonce, msg.roomId, msg.participants);
+        if (res.text) preview = res.text;
+      }
+
+      if (cancelled) return;
+      pushMessageToast({
+        id: msg.id,
+        roomId: msg.roomId,
+        senderId: msg.senderId,
+        senderName: msg.senderName || 'A friend',
+        preview: preview.length > 90 ? `${preview.slice(0, 87)}...` : preview,
+        sentAt: msg.sentAt || new Date().toISOString(),
+      });
+    };
+
+    if (socket) {
+      socket.on('challenge:received', onChallengeReceived);
+      socket.on('challenge:accepted', onChallengeAccepted);
+      socket.on('chat:message', onChatMessage);
+    }
+
+    // --- 2. Lightweight Fallback Sync (guarantees pop-ups even across separate serverless instances) ---
+    const checkPendingChallenges = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      if (pathname.startsWith('/studymate/battles/')) return;
+      try {
+        const res = await api.get('/studymate/challenges');
+        const incomingList = Array.isArray(res.data?.incoming) ? res.data.incoming : [];
+        const pending = incomingList.find(
+          (c: any) => c.status === 'PENDING' && !seenChallengeIdsRef.current.has(c.id),
+        );
+        if (pending && !cancelled) {
+          showChallenge(pending);
+        }
+      } catch {
+        // Silent — handled globally by api interceptor on 401
+      }
+    };
+
+    const checkNewMessages = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      try {
+        const res = await api.get('/chat/rooms');
+        const rooms = Array.isArray(res.data) ? res.data : [];
+        const myId = myUserIdRef.current || getMyUserId();
+
+        if (!baselineReadyRef.current) {
+          // Seed existing latest messages so old history does not pop up on page load
+          for (const room of rooms) {
+            const key = room?.lastMessage?.messageId || `${room.id}:${room?.lastMessage?.sentAt || ''}`;
+            if (room?.lastMessage?.sentAt) {
+              seenMessageKeysRef.current.add(key);
+            }
+          }
+          baselineReadyRef.current = true;
+          return;
+        }
+
+        for (const room of rooms) {
+          const last = room?.lastMessage;
+          if (!last?.sentAt || !last?.senderId) continue;
+          if (myId && last.senderId === myId) continue;
+          const dedupeKey = last.messageId || `${room.id}:${last.sentAt}`;
+          if (typeof window !== 'undefined' && window.__momentumActiveRoomId === room.id) {
+            seenMessageKeysRef.current.add(dedupeKey);
+            continue;
+          }
+          if (seenMessageKeysRef.current.has(dedupeKey)) continue;
+
+          const recipient = Array.isArray(room.recipients)
+            ? room.recipients.find((r: any) => r.userId === last.senderId) || room.recipients[0]
+            : null;
+          const senderName =
+            last.senderName || recipient?.displayName || recipient?.username || 'A friend';
+
+          let preview = 'Sent you a message';
+          if (last.encryptedBody && last.nonce && Array.isArray(room.participants)) {
+            const decrypted = await decryptRoomText(
+              last.encryptedBody,
+              last.nonce,
+              room.id,
+              room.participants,
+            );
+            if (decrypted.text) preview = decrypted.text;
+          }
+
+          if (cancelled) return;
+          pushMessageToast({
+            id: dedupeKey,
+            roomId: room.id,
+            senderId: last.senderId,
+            senderName,
+            preview: preview.length > 90 ? `${preview.slice(0, 87)}...` : preview,
+            sentAt: last.sentAt,
+          });
+        }
+      } catch {
+        // Silent
+      }
+    };
+
+    // Initial baseline load (non-blocking)
+    checkNewMessages();
+    checkPendingChallenges();
+
+    const msgTimer = setInterval(checkNewMessages, 4000);
+    const chalTimer = setInterval(checkPendingChallenges, 7000);
 
     return () => {
-      socket.off('challenge:received', onReceived);
-      socket.off('challenge:accepted', onAccepted);
+      cancelled = true;
+      clearInterval(msgTimer);
+      clearInterval(chalTimer);
+      if (socket) {
+        socket.off('challenge:received', onChallengeReceived);
+        socket.off('challenge:accepted', onChallengeAccepted);
+        socket.off('chat:message', onChatMessage);
+      }
     };
-  }, [pathname, router]);
+  }, [isAuthPage, pathname, router]);
 
-  if (!incoming) return null;
+  useEffect(() => {
+    const timers = dismissTimersRef.current;
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+      timers.clear();
+    };
+  }, []);
+
+  if (isAuthPage || (!incomingChallenge && messageToasts.length === 0)) return null;
+
+  const dismissMessage = (id: string) => {
+    const timer = dismissTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      dismissTimersRef.current.delete(id);
+    }
+    setMessageToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const openChatFromToast = (toast: IncomingMessageToast) => {
+    dismissMessage(toast.id);
+    if (pathname === '/dashboard') {
+      window.dispatchEvent(
+        new CustomEvent('momentum:open-chat', {
+          detail: { friendId: toast.senderId, roomId: toast.roomId },
+        }),
+      );
+      return;
+    }
+    router.push(`/dashboard?view=chat&friend=${encodeURIComponent(toast.senderId)}`);
+  };
 
   const handleAccept = async () => {
+    if (!incomingChallenge) return;
     setIsAccepting(true);
     try {
-      const res = await api.post(`/studymate/challenges/${incoming.id}/accept`);
+      const res = await api.post(`/studymate/challenges/${incomingChallenge.id}/accept`);
       const battleId = res.data?.battleId as string | undefined;
-      setIncoming(null);
+      setIncomingChallenge(null);
       if (battleId) {
         router.push(`/studymate/battles/${battleId}`);
       }
     } catch {
-      setIncoming(null);
+      setIncomingChallenge(null);
       router.push('/studymate/challenges');
     } finally {
       setIsAccepting(false);
@@ -78,8 +298,9 @@ export function RealtimeChallengeBanner() {
   };
 
   const handleReject = async () => {
-    const challengeId = incoming.id;
-    setIncoming(null);
+    if (!incomingChallenge) return;
+    const challengeId = incomingChallenge.id;
+    setIncomingChallenge(null);
     try {
       await api.post(`/studymate/challenges/${challengeId}/reject`);
     } catch {
@@ -88,52 +309,126 @@ export function RealtimeChallengeBanner() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100%-2.5rem)] rounded-2xl border border-primary/40 bg-[#0b1024]/98 p-4 shadow-2xl shadow-primary/20">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white shrink-0">
-            <Swords className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-primary">
-              Live Quiz Battle Challenge
-            </p>
-            <p className="text-sm font-semibold text-white">
-              {incoming.sender?.displayName || incoming.sender?.username || 'A friend'} challenged you
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={handleReject}
-          className="text-slate-400 hover:text-white p-1"
-          aria-label="Dismiss challenge"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+    <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100%-2.5rem)] flex flex-col gap-3 pointer-events-none">
+      <AnimatePresence>
+        {messageToasts.map((toast) => (
+          <motion.div
+            key={`msg-${toast.id}`}
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+            className="pointer-events-auto rounded-2xl border border-indigo-400/40 bg-[#0b1024]/98 p-4 shadow-2xl shadow-indigo-950/60"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-400 flex items-center justify-center text-white shrink-0">
+                  <MessageSquare className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                    New Message
+                  </p>
+                  <p className="text-sm font-semibold text-white truncate">
+                    {toast.senderName}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => dismissMessage(toast.id)}
+                className="text-slate-400 hover:text-white p-1 shrink-0 cursor-pointer"
+                aria-label="Dismiss message notification"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-      <p className="mt-2.5 text-xs text-slate-300">
-        {incoming.examName} &middot; {incoming.subjectName} &middot; {incoming.difficulty} &middot;{' '}
-        {incoming.questionCount}Q ({incoming.timePerQuestionSec}s/Q)
-      </p>
+            <p className="mt-2 text-xs text-slate-300 line-clamp-2 break-words">
+              {toast.preview}
+            </p>
 
-      <div className="mt-3 flex items-center gap-2">
-        <button
-          onClick={handleAccept}
-          disabled={isAccepting}
-          className="flex-1 h-9 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50"
-        >
-          {isAccepting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-          {isAccepting ? 'Preparing Quiz...' : 'Accept Battle'}
-        </button>
-        <button
-          onClick={handleReject}
-          disabled={isAccepting}
-          className="px-3 h-9 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 hover:bg-white/10"
-        >
-          Decline
-        </button>
-      </div>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={() => openChatFromToast(toast)}
+                className="flex-1 h-8 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 text-white text-xs font-bold hover:opacity-95 transition-opacity cursor-pointer"
+              >
+                Open Chat
+              </button>
+              <button
+                onClick={() => dismissMessage(toast.id)}
+                className="px-3 h-8 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 hover:bg-white/10 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </motion.div>
+        ))}
+
+        {incomingChallenge && (
+          <motion.div
+            key={`chal-${incomingChallenge.id}`}
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+            className="pointer-events-auto rounded-2xl border border-primary/45 bg-[#0b1024]/98 p-4 shadow-2xl shadow-primary/25"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white shrink-0">
+                  <Swords className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                    Live Quiz Battle Invite
+                  </p>
+                  <p className="text-sm font-semibold text-white truncate">
+                    {incomingChallenge.sender?.displayName ||
+                      incomingChallenge.sender?.username ||
+                      'A friend'}{' '}
+                    challenged you
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={handleReject}
+                className="text-slate-400 hover:text-white p-1 shrink-0 cursor-pointer"
+                aria-label="Dismiss challenge"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="mt-2 text-xs text-slate-300">
+              {incomingChallenge.examName} &middot; {incomingChallenge.subjectName} &middot;{' '}
+              {incomingChallenge.difficulty} &middot; {incomingChallenge.questionCount}Q (
+              {incomingChallenge.timePerQuestionSec}s/Q)
+            </p>
+
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={handleAccept}
+                disabled={isAccepting}
+                className="flex-1 h-9 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50 cursor-pointer"
+              >
+                {isAccepting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Check className="w-3.5 h-3.5" />
+                )}
+                {isAccepting ? 'Preparing Quiz...' : 'Accept Battle'}
+              </button>
+              <button
+                onClick={handleReject}
+                disabled={isAccepting}
+                className="px-3 h-9 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 hover:bg-white/10 cursor-pointer"
+              >
+                Decline
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -131,6 +131,27 @@ export class BattlesGateway implements OnGatewayConnection, OnGatewayDisconnect 
     this.server.to(`user:${challenge.senderId}`).emit('challenge:rejected', challenge);
   }
 
+  emitChatMessage(participantIds: string[], message: any) {
+    if (!this.server || !Array.isArray(participantIds)) return;
+    for (const userId of participantIds) {
+      if (userId) {
+        this.server.to(`user:${userId}`).emit('chat:message', message);
+      }
+    }
+  }
+
+  emitChatMessageDeleted(
+    participantIds: string[],
+    payload: { roomId: string; messageId: string; lastMessage: any },
+  ) {
+    if (!this.server || !Array.isArray(participantIds)) return;
+    for (const userId of participantIds) {
+      if (userId) {
+        this.server.to(`user:${userId}`).emit('chat:message:deleted', payload);
+      }
+    }
+  }
+
   private clearBattleTimer(battleId: string) {
     const existing = this.activeQuestionTimers.get(battleId);
     if (existing) {

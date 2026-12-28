@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ChatService } from './chat.service';
 import { RegisterKeysDto, CreateRoomDto, SendMessageDto } from './dto/keys.dto';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
@@ -39,8 +39,9 @@ export class ChatController {
   async getMessages(
     @GetUser('id') userId: string,
     @Param('roomId') roomId: string,
+    @Query('since') since?: string,
   ) {
-    return this.chatService.listMessages(userId, roomId);
+    return this.chatService.listMessages(userId, roomId, since);
   }
 
   @Post('rooms/:roomId/messages')
@@ -50,5 +51,14 @@ export class ChatController {
     @Body() dto: SendMessageDto,
   ) {
     return this.chatService.sendMessage(userId, roomId, dto);
+  }
+
+  @Delete('rooms/:roomId/messages/:messageId')
+  async deleteMessage(
+    @GetUser('id') userId: string,
+    @Param('roomId') roomId: string,
+    @Param('messageId') messageId: string,
+  ) {
+    return this.chatService.deleteMessage(userId, roomId, messageId);
   }
 }

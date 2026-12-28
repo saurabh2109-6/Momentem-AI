@@ -27,6 +27,7 @@ import { StudyMateController } from './studymate.controller';
     StudyStatsService,
     QuizService,
     BattlesService,
+    BattlesGateway,
   ],
 })
 export class StudyMateModule {}

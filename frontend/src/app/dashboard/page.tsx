@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import {
@@ -36,6 +36,8 @@ import {
   Trophy,
 } from 'lucide-react';
 import { api } from '@/utils/api';
+import { getBattleSocket } from '@/utils/socket';
+import { encryptRoomText, decryptRoomText } from '@/utils/chatCrypto';
 import { UnifiedSidebar, type DashboardViewId } from '@/components/UnifiedSidebar';
 
 function isSilentFetchError(err: unknown): boolean {
@@ -182,81 +184,6 @@ function extractError(err: any, fallback: string): string {
   return fallback;
 }
 
-// Web Crypto AES-256-GCM helpers for E2EE chat messages
-async function deriveRoomAesKey(roomId: string, participants: string[]): Promise<CryptoKey> {
-  const seed = `momentum-e2ee:${roomId}:${[...participants].sort().join(':')}`;
-  const raw = new TextEncoder().encode(seed);
-  const digest = await crypto.subtle.digest('SHA-256', raw);
-  return crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  bytes.forEach((b) => {
-    binary += String.fromCharCode(b);
-  });
-  return btoa(binary);
-}
-
-function base64ToBytes(b64: string): Uint8Array {
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-async function encryptRoomText(
-  plaintext: string,
-  roomId: string,
-  participants: string[],
-): Promise<{ encryptedBody: string; nonce: string }> {
-  if (typeof crypto === 'undefined' || !crypto.subtle) {
-    return { encryptedBody: btoa(unescape(encodeURIComponent(plaintext))), nonce: 'plain-fallback' };
-  }
-  const key = await deriveRoomAesKey(roomId, participants);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(plaintext);
-  const cipherBuffer = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv.buffer as ArrayBuffer },
-    key,
-    encoded,
-  );
-  return {
-    encryptedBody: bytesToBase64(new Uint8Array(cipherBuffer)),
-    nonce: bytesToBase64(iv),
-  };
-}
-
-async function decryptRoomText(
-  encryptedBody: string,
-  nonce: string,
-  roomId: string,
-  participants: string[],
-): Promise<{ text: string; encrypted: boolean }> {
-  if (nonce === 'plain-fallback' || typeof crypto === 'undefined' || !crypto.subtle) {
-    try {
-      return { text: decodeURIComponent(escape(atob(encryptedBody))), encrypted: false };
-    } catch {
-      return { text: encryptedBody, encrypted: false };
-    }
-  }
-  try {
-    const key = await deriveRoomAesKey(roomId, participants);
-    const iv = base64ToBytes(nonce);
-    const cipherBytes = base64ToBytes(encryptedBody);
-    const decrypted = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: iv.buffer as ArrayBuffer },
-      key,
-      cipherBytes.buffer as ArrayBuffer,
-    );
-    return { text: new TextDecoder().decode(decrypted), encrypted: true };
-  } catch {
-    return { text: '[Encrypted message - key mismatch]', encrypted: true };
-  }
-}
-
 async function resizeAvatarImage(file: File, maxDim = 256): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file.');
@@ -296,12 +223,22 @@ export default function DashboardPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const v = params.get('view');
+    const friendParam = params.get('friend');
     const allowed: DashboardViewId[] = ['overview', 'calendar', 'chat', 'friends', 'analytics', 'ai'];
     if (v && allowed.includes(v as DashboardViewId)) {
-      const id = setTimeout(() => setActiveView(v as DashboardViewId), 0);
+      const id = setTimeout(() => {
+        setActiveView(v as DashboardViewId);
+        if (v === 'chat' && friendParam) {
+          setActiveFriendId(friendParam);
+        }
+      }, 0);
       return () => clearTimeout(id);
     }
   }, []);
+
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const lastMsgSentAtRef = useRef<string | null>(null);
+  const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
 
   const handleSelectDashboardView = useCallback((view: DashboardViewId) => {
     setActiveView(view);
@@ -482,10 +419,19 @@ export default function DashboardPage() {
     }
   }, []);
 
-  const loadRoomMessages = useCallback(async (room: ChatRoom) => {
+  const loadRoomMessages = useCallback(async (room: ChatRoom, incremental = false) => {
     try {
-      const res = await api.get(`/chat/rooms/${room.id}/messages`);
+      const since = incremental ? lastMsgSentAtRef.current : null;
+      const url = since
+        ? `/chat/rooms/${room.id}/messages?since=${encodeURIComponent(since)}`
+        : `/chat/rooms/${room.id}/messages`;
+      const res = await api.get(url);
       const rawMessages = Array.isArray(res.data) ? res.data : [];
+
+      if (incremental && rawMessages.length === 0) {
+        return;
+      }
+
       const decrypted = await Promise.all(
         rawMessages.map(async (m: any) => {
           const result = await decryptRoomText(
@@ -503,7 +449,22 @@ export default function DashboardPage() {
           };
         }),
       );
-      setRoomMessages(decrypted);
+
+      if (incremental) {
+        setRoomMessages((prev) => {
+          const existingIds = new Set(prev.map((m) => m.id));
+          const additions = decrypted.filter((m) => !existingIds.has(m.id));
+          if (additions.length === 0) return prev;
+          const merged = [...prev, ...additions].sort((a, b) =>
+            String(a.sentAt).localeCompare(String(b.sentAt)),
+          );
+          lastMsgSentAtRef.current = merged[merged.length - 1]?.sentAt || lastMsgSentAtRef.current;
+          return merged;
+        });
+      } else {
+        setRoomMessages(decrypted);
+        lastMsgSentAtRef.current = decrypted[decrypted.length - 1]?.sentAt || null;
+      }
     } catch (err) {
       if (!isSilentFetchError(err)) {
         console.warn('Failed to load chat messages:', extractError(err, 'Unknown error'));
@@ -520,10 +481,11 @@ export default function DashboardPage() {
           recipientId: friendUserId,
         });
         const room: ChatRoom = res.data;
+        lastMsgSentAtRef.current = null;
         setActiveRoom(room);
         const storedKeyFlag = localStorage.getItem(`momentum_e2ee_room_${room.id}`);
         setIsE2EESecured(storedKeyFlag === 'true');
-        await loadRoomMessages(room);
+        await loadRoomMessages(room, false);
         await fetchChatRooms();
       } catch (err: any) {
         setBannerError(extractError(err, 'Could not open chat room.'));
@@ -646,6 +608,29 @@ export default function DashboardPage() {
     };
   }, [fetchHabits, fetchAnalytics]);
 
+  // Open room directly when clicking "Open Chat" on a message pop-up while already on /dashboard
+  useEffect(() => {
+    const onOpenChat = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ friendId?: string }>).detail;
+      setActiveView('chat');
+      window.history.replaceState(null, '', '/dashboard?view=chat');
+      if (detail?.friendId) {
+        openChatWithFriend(detail.friendId);
+      }
+    };
+    window.addEventListener('momentum:open-chat', onOpenChat);
+    return () => window.removeEventListener('momentum:open-chat', onOpenChat);
+  }, [openChatWithFriend]);
+
+  // Let the global notification banner suppress pop-ups for the room currently in view
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.__momentumActiveRoomId = activeView === 'chat' && activeRoom ? activeRoom.id : null;
+    return () => {
+      window.__momentumActiveRoomId = null;
+    };
+  }, [activeView, activeRoom]);
+
   // Open room when switching to chat tab with an active friend
   useEffect(() => {
     if (activeView === 'chat' && activeFriendId && (!activeRoom || !activeRoom.participants.includes(activeFriendId))) {
@@ -653,14 +638,81 @@ export default function DashboardPage() {
     }
   }, [activeView, activeFriendId, activeRoom, openChatWithFriend]);
 
-  // Poll active chat room while viewing Chat tab
+  // Real-time Socket.IO chat updates + fast incremental fallback sync across serverless instances
   useEffect(() => {
     if (activeView !== 'chat' || !activeRoom) return;
-    const interval = setInterval(() => {
-      loadRoomMessages(activeRoom);
-    }, 5000);
-    return () => clearInterval(interval);
+    const room = activeRoom;
+    const socket = getBattleSocket();
+
+    const onChatMessage = async (msg: any) => {
+      if (!msg?.id || msg.roomId !== room.id) return;
+      const result = await decryptRoomText(
+        msg.encryptedBody,
+        msg.nonce,
+        room.id,
+        room.participants || [],
+      );
+      setRoomMessages((prev) => {
+        if (prev.some((m) => m.id === msg.id)) return prev;
+        const next = [
+          ...prev,
+          {
+            id: msg.id,
+            senderId: msg.senderId,
+            text: result.text,
+            encrypted: result.encrypted,
+            sentAt: msg.sentAt,
+          },
+        ].sort((a, b) => String(a.sentAt).localeCompare(String(b.sentAt)));
+        lastMsgSentAtRef.current = next[next.length - 1]?.sentAt || lastMsgSentAtRef.current;
+        return next;
+      });
+    };
+
+    const onChatDeleted = (payload: { roomId?: string; messageId?: string }) => {
+      if (!payload?.messageId || payload.roomId !== room.id) return;
+      setRoomMessages((prev) => {
+        const next = prev.filter((m) => m.id !== payload.messageId);
+        lastMsgSentAtRef.current = next[next.length - 1]?.sentAt || null;
+        return next;
+      });
+    };
+
+    if (socket) {
+      socket.on('chat:message', onChatMessage);
+      socket.on('chat:message:deleted', onChatDeleted);
+    }
+
+    // Fast incremental sync every 2.5s for cross-instance delivery
+    const incrementalTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadRoomMessages(room, true);
+      }
+    }, 2500);
+
+    // Periodic full reconciliation every 12s to reflect remote deletions across instances
+    const reconcileTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadRoomMessages(room, false);
+      }
+    }, 12000);
+
+    return () => {
+      clearInterval(incrementalTimer);
+      clearInterval(reconcileTimer);
+      if (socket) {
+        socket.off('chat:message', onChatMessage);
+        socket.off('chat:message:deleted', onChatDeleted);
+      }
+    };
   }, [activeView, activeRoom, loadRoomMessages]);
+
+  // Smoothly auto-scroll to newest message
+  useEffect(() => {
+    if (activeView === 'chat') {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [roomMessages.length, activeView]);
 
   const handleSelectDate = (dateKey: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
@@ -1137,23 +1189,82 @@ export default function DashboardPage() {
     e.preventDefault();
     if (!messageText.trim() || !activeRoom) return;
 
+    const text = messageText.trim();
+    const room = activeRoom;
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticSentAt = new Date().toISOString();
+
+    // Instant optimistic append so sending feels immediate
+    setMessageText('');
     setIsSendingChat(true);
+    setRoomMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        senderId: currentUserId,
+        text,
+        encrypted: true,
+        sentAt: optimisticSentAt,
+      },
+    ]);
+
     try {
       const { encryptedBody, nonce } = await encryptRoomText(
-        messageText.trim(),
-        activeRoom.id,
-        activeRoom.participants || [],
+        text,
+        room.id,
+        room.participants || [],
       );
-      await api.post(`/chat/rooms/${activeRoom.id}/messages`, {
+      const res = await api.post(`/chat/rooms/${room.id}/messages`, {
         encryptedBody,
         nonce,
       });
-      setMessageText('');
-      await loadRoomMessages(activeRoom);
+      const saved = res.data;
+      if (saved?.id) {
+        setRoomMessages((prev) => {
+          // Avoid duplicate if Socket.IO delivered the saved message first
+          const alreadyHasReal = prev.some((m) => m.id === saved.id);
+          const replaced = alreadyHasReal
+            ? prev.filter((m) => m.id !== tempId)
+            : prev.map((m) =>
+                m.id === tempId
+                  ? { ...m, id: saved.id, sentAt: saved.sentAt || m.sentAt }
+                  : m,
+              );
+          lastMsgSentAtRef.current = replaced[replaced.length - 1]?.sentAt || lastMsgSentAtRef.current;
+          return replaced;
+        });
+      }
     } catch (err: any) {
+      setRoomMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setMessageText(text);
       setBannerError(extractError(err, 'Failed to send message.'));
     } finally {
       setIsSendingChat(false);
+    }
+  };
+
+  const handleDeleteChatMessage = async (messageId: string) => {
+    if (!activeRoom || messageId.startsWith('temp-')) return;
+    const roomId = activeRoom.id;
+    const snapshot = roomMessages;
+
+    setDeletingMessageId(messageId);
+    // Instant optimistic removal
+    setRoomMessages((prev) => {
+      const next = prev.filter((m) => m.id !== messageId);
+      lastMsgSentAtRef.current = next[next.length - 1]?.sentAt || null;
+      return next;
+    });
+
+    try {
+      await api.delete(`/chat/rooms/${roomId}/messages/${messageId}`);
+    } catch (err: any) {
+      // Restore on failure
+      setRoomMessages(snapshot);
+      lastMsgSentAtRef.current = snapshot[snapshot.length - 1]?.sentAt || null;
+      setBannerError(extractError(err, 'Failed to delete message.'));
+    } finally {
+      setDeletingMessageId(null);
     }
   };
 
@@ -2834,29 +2945,52 @@ export default function DashboardPage() {
                       ) : (
                         roomMessages.map((msg) => {
                           const isMe = msg.senderId === currentUserId;
+                          const isPending = msg.id.startsWith('temp-');
+                          const isDeleting = deletingMessageId === msg.id;
+                          const timeLabel = msg.sentAt
+                            ? new Date(msg.sentAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : '';
                           return (
                             <div
                               key={msg.id}
-                              className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
+                              className={`group flex items-end gap-1.5 ${isMe ? 'justify-end' : 'justify-start'}`}
                             >
+                              {isMe && !isPending && (
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => handleDeleteChatMessage(msg.id)}
+                                  title="Delete message"
+                                  aria-label="Delete message"
+                                  className="p-1.5 rounded-lg text-slate-400/70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer disabled:opacity-40"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               <div
-                                className={`max-w-[70%] p-3.5 rounded-2xl text-xs space-y-1 ${
+                                className={`max-w-[75%] p-3.5 rounded-2xl text-xs space-y-1 transition-opacity ${
+                                  isPending ? 'opacity-70' : 'opacity-100'
+                                } ${
                                   isMe
                                     ? 'bg-primary text-primary-foreground rounded-tr-none'
                                     : 'bg-white/5 border border-white/10 text-white rounded-tl-none'
                                 }`}
                               >
-                                <p>{msg.text}</p>
-                                {msg.encrypted && (
-                                  <span className="text-[8px] text-white/55 block text-right font-mono tracking-wider">
-                                    AES-GCM Client-Side
-                                  </span>
-                                )}
+                                <p className="break-words whitespace-pre-wrap">{msg.text}</p>
+                                <div className="flex items-center justify-end gap-2 text-[9px] text-white/55 font-mono">
+                                  {isPending && <span>Sending...</span>}
+                                  {!isPending && msg.encrypted && <span>AES-GCM</span>}
+                                  {timeLabel && <span>{timeLabel}</span>}
+                                </div>
                               </div>
                             </div>
                           );
                         })
                       )}
+                      <div ref={chatEndRef} />
                     </div>
 
                     <form

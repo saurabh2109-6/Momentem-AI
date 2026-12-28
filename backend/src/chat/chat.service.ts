@@ -1,11 +1,15 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { BattlesGateway } from '../studymate/battles.gateway';
 import { RegisterKeysDto, CreateRoomDto, SendMessageDto } from './dto/keys.dto';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class ChatService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private battlesGateway?: BattlesGateway,
+  ) {}
 
   /**
    * Registers or updates a user's E2EE cryptographic public keys.
@@ -240,7 +244,8 @@ export class ChatService {
       });
     } else {
       const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-        'SELECT "id", "isGroup", "name", "participants", "lastMessage", "createdAt", "updatedAt" FROM "ChatRoom"',
+        'SELECT "id", "isGroup", "name", "participants", "lastMessage", "createdAt", "updatedAt" FROM "ChatRoom" WHERE "participants" LIKE $1',
+        `%"${userId}"%`,
       );
       rooms = rows.map((r) => this.parseRoomRow(r)).filter((r) => r.participants.includes(userId));
 
@@ -287,7 +292,7 @@ export class ChatService {
   }
 
   /**
-   * Saves an encrypted message to the room.
+   * Saves an encrypted message to the room and emits it in real time via Socket.IO.
    */
   async sendMessage(userId: string, roomId: string, dto: SendMessageDto) {
     if (this.prisma.isFallbackMode) {
@@ -300,7 +305,12 @@ export class ChatService {
         throw new ForbiddenException('You are not authorized to send messages in this room');
       }
 
+      const senderUser = this.prisma.getMockUsers().find((u) => u.id === userId);
+      const senderProfile = this.prisma.getMockProfiles().find((p) => p.userId === userId);
+      const senderName = senderProfile?.displayName || senderUser?.username || 'Someone';
+
       const messages = this.prisma.getMockChatMessages();
+      const sentAt = new Date().toISOString();
       const newMessage = {
         id: crypto.randomUUID(),
         roomId,
@@ -309,25 +319,43 @@ export class ChatService {
         nonce: dto.nonce,
         isMedia: dto.isMedia || false,
         mediaUrl: dto.mediaUrl || null,
-        sentAt: new Date().toISOString(),
+        sentAt,
       };
       messages.push(newMessage);
       this.prisma.saveMockChatMessages(messages);
 
       rooms[roomIndex].lastMessage = {
+        messageId: newMessage.id,
         text: '🔒 Encrypted Message',
+        encryptedBody: dto.encryptedBody,
+        nonce: dto.nonce,
         senderId: userId,
-        sentAt: newMessage.sentAt,
+        senderName,
+        sentAt,
       };
-      rooms[roomIndex].updatedAt = new Date().toISOString();
+      rooms[roomIndex].updatedAt = sentAt;
       this.prisma.saveMockChatRooms(rooms);
+
+      this.battlesGateway?.emitChatMessage(room.participants, {
+        ...newMessage,
+        participants: room.participants,
+        senderName,
+      });
+
       return newMessage;
     }
 
-    const roomRows = await this.prisma.$queryRawUnsafe<Array<any>>(
-      'SELECT "id", "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1',
-      roomId,
-    );
+    const [roomRows, sender] = await Promise.all([
+      this.prisma.$queryRawUnsafe<Array<any>>(
+        'SELECT "id", "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1',
+        roomId,
+      ),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { username: true, profile: { select: { displayName: true } } },
+      }),
+    ]);
+
     if (!roomRows?.[0]) {
       throw new NotFoundException('Chat room not found');
     }
@@ -337,37 +365,43 @@ export class ChatService {
       throw new ForbiddenException('You are not authorized to send messages in this room');
     }
 
+    const senderName = sender?.profile?.displayName || sender?.username || 'Someone';
     const id = crypto.randomUUID();
     const now = new Date();
     const sentAt = now.toISOString();
 
-    await this.prisma.$executeRawUnsafe(
-      `INSERT INTO "ChatMessage" ("id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt")
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      id,
-      roomId,
-      userId,
-      dto.encryptedBody,
-      dto.nonce,
-      Boolean(dto.isMedia),
-      dto.mediaUrl || null,
-      now,
-    );
-
     const lastMessage = {
+      messageId: id,
       text: '🔒 Encrypted Message',
+      encryptedBody: dto.encryptedBody,
+      nonce: dto.nonce,
       senderId: userId,
+      senderName,
       sentAt,
     };
 
-    await this.prisma.$executeRawUnsafe(
-      'UPDATE "ChatRoom" SET "lastMessage" = $1, "updatedAt" = $2 WHERE "id" = $3',
-      JSON.stringify(lastMessage),
-      now,
-      roomId,
-    );
+    await Promise.all([
+      this.prisma.$executeRawUnsafe(
+        `INSERT INTO "ChatMessage" ("id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        id,
+        roomId,
+        userId,
+        dto.encryptedBody,
+        dto.nonce,
+        Boolean(dto.isMedia),
+        dto.mediaUrl || null,
+        now,
+      ),
+      this.prisma.$executeRawUnsafe(
+        'UPDATE "ChatRoom" SET "lastMessage" = $1, "updatedAt" = $2 WHERE "id" = $3',
+        JSON.stringify(lastMessage),
+        now,
+        roomId,
+      ),
+    ]);
 
-    return {
+    const createdMessage = {
       id,
       roomId,
       senderId: userId,
@@ -377,12 +411,142 @@ export class ChatService {
       mediaUrl: dto.mediaUrl || null,
       sentAt,
     };
+
+    this.battlesGateway?.emitChatMessage(participants, {
+      ...createdMessage,
+      participants,
+      senderName,
+    });
+
+    return createdMessage;
   }
 
   /**
-   * Lists historical messages in a room.
+   * Deletes a message sent by the requesting user and notifies room participants in real time.
    */
-  async listMessages(userId: string, roomId: string) {
+  async deleteMessage(userId: string, roomId: string, messageId: string) {
+    if (this.prisma.isFallbackMode) {
+      const rooms = this.prisma.getMockChatRooms();
+      const roomIndex = rooms.findIndex((r) => r.id === roomId);
+      if (roomIndex === -1) throw new NotFoundException('Chat room not found');
+
+      const room = rooms[roomIndex];
+      if (!room.participants.includes(userId)) {
+        throw new ForbiddenException('You are not authorized to access this room');
+      }
+
+      const messages = this.prisma.getMockChatMessages();
+      const msgIndex = messages.findIndex((m) => m.id === messageId && m.roomId === roomId);
+      if (msgIndex === -1) {
+        throw new NotFoundException('Message not found');
+      }
+      if (messages[msgIndex].senderId !== userId) {
+        throw new ForbiddenException('You can only delete messages you have sent');
+      }
+
+      messages.splice(msgIndex, 1);
+      this.prisma.saveMockChatMessages(messages);
+
+      const remaining = messages
+        .filter((m) => m.roomId === roomId)
+        .sort((a: any, b: any) => String(b.sentAt).localeCompare(String(a.sentAt)));
+      const newest = remaining[0];
+      const lastMessage = newest
+        ? {
+            messageId: newest.id,
+            text: '🔒 Encrypted Message',
+            encryptedBody: newest.encryptedBody,
+            nonce: newest.nonce,
+            senderId: newest.senderId,
+            sentAt: newest.sentAt,
+          }
+        : null;
+
+      rooms[roomIndex].lastMessage = lastMessage;
+      rooms[roomIndex].updatedAt = new Date().toISOString();
+      this.prisma.saveMockChatRooms(rooms);
+
+      this.battlesGateway?.emitChatMessageDeleted(room.participants, {
+        roomId,
+        messageId,
+        lastMessage,
+      });
+
+      return { deleted: true, roomId, messageId, lastMessage };
+    }
+
+    const [roomRows, msgRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<Array<any>>(
+        'SELECT "id", "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1',
+        roomId,
+      ),
+      this.prisma.$queryRawUnsafe<Array<any>>(
+        'SELECT "id", "senderId" FROM "ChatMessage" WHERE "id" = $1 AND "roomId" = $2 LIMIT 1',
+        messageId,
+        roomId,
+      ),
+    ]);
+
+    if (!roomRows?.[0]) {
+      throw new NotFoundException('Chat room not found');
+    }
+
+    const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
+    if (!participants.includes(userId)) {
+      throw new ForbiddenException('You are not authorized to access this room');
+    }
+
+    if (!msgRows?.[0]) {
+      throw new NotFoundException('Message not found');
+    }
+    if (msgRows[0].senderId !== userId) {
+      throw new ForbiddenException('You can only delete messages you have sent');
+    }
+
+    await this.prisma.$executeRawUnsafe(
+      'DELETE FROM "ChatMessage" WHERE "id" = $1 AND "roomId" = $2 AND "senderId" = $3',
+      messageId,
+      roomId,
+      userId,
+    );
+
+    const latestRows = await this.prisma.$queryRawUnsafe<Array<any>>(
+      'SELECT "id", "senderId", "encryptedBody", "nonce", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 1',
+      roomId,
+    );
+    const newest = latestRows?.[0];
+    const lastMessage = newest
+      ? {
+          messageId: newest.id,
+          text: '🔒 Encrypted Message',
+          encryptedBody: newest.encryptedBody,
+          nonce: newest.nonce,
+          senderId: newest.senderId,
+          sentAt: newest.sentAt instanceof Date ? newest.sentAt.toISOString() : newest.sentAt,
+        }
+      : null;
+
+    await this.prisma.$executeRawUnsafe(
+      'UPDATE "ChatRoom" SET "lastMessage" = $1, "updatedAt" = NOW() WHERE "id" = $2',
+      lastMessage ? JSON.stringify(lastMessage) : null,
+      roomId,
+    );
+
+    this.battlesGateway?.emitChatMessageDeleted(participants, {
+      roomId,
+      messageId,
+      lastMessage,
+    });
+
+    return { deleted: true, roomId, messageId, lastMessage };
+  }
+
+  /**
+   * Lists historical messages in a room (supports optional `since` ISO timestamp for fast incremental sync).
+   */
+  async listMessages(userId: string, roomId: string, since?: string) {
+    const parsedSince = since && !Number.isNaN(new Date(since).getTime()) ? new Date(since) : null;
+
     if (this.prisma.isFallbackMode) {
       const rooms = this.prisma.getMockChatRooms();
       const room = rooms.find((r) => r.id === roomId);
@@ -391,9 +555,12 @@ export class ChatService {
         throw new ForbiddenException('You are not authorized to view messages in this room');
       }
 
-      const messages = this.prisma.getMockChatMessages().filter((m) => m.roomId === roomId);
-      messages.sort((a: any, b: any) => a.sentAt.localeCompare(b.sentAt));
-      return messages;
+      let messages = this.prisma.getMockChatMessages().filter((m) => m.roomId === roomId);
+      if (parsedSince) {
+        messages = messages.filter((m: any) => new Date(m.sentAt).getTime() > parsedSince.getTime());
+      }
+      messages.sort((a: any, b: any) => String(a.sentAt).localeCompare(String(b.sentAt)));
+      return parsedSince ? messages : messages.slice(-150);
     }
 
     const roomRows = await this.prisma.$queryRawUnsafe<Array<any>>(
@@ -409,14 +576,28 @@ export class ChatService {
       throw new ForbiddenException('You are not authorized to view messages in this room');
     }
 
+    if (parsedSince) {
+      const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
+        'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 AND "sentAt" > $2 ORDER BY "sentAt" ASC LIMIT 100',
+        roomId,
+        parsedSince,
+      );
+      return rows.map((m) => ({
+        ...m,
+        sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
+      }));
+    }
+
     const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-      'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" ASC',
+      'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 150',
       roomId,
     );
 
-    return rows.map((m) => ({
-      ...m,
-      sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
-    }));
+    return rows
+      .reverse()
+      .map((m) => ({
+        ...m,
+        sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
+      }));
   }
 }

@@ -73,6 +73,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           'CREATE TABLE IF NOT EXISTS "ChatMessage" ("id" TEXT PRIMARY KEY, "roomId" TEXT NOT NULL, "senderId" TEXT NOT NULL, "encryptedBody" TEXT NOT NULL, "nonce" TEXT NOT NULL, "isMedia" BOOLEAN NOT NULL DEFAULT FALSE, "mediaUrl" TEXT, "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
         );
         await this.$executeRawUnsafe(
+          'CREATE INDEX IF NOT EXISTS "idx_chatmessage_room_sent" ON "ChatMessage" ("roomId", "sentAt");',
+        );
+        await this.$executeRawUnsafe(
           'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
         );
       } catch (migrationErr: any) {
