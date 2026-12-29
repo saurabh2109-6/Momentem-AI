@@ -802,10 +802,12 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
             {mode === 'register' && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="space-y-1">
-                    <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                      First Name
-                    </label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center h-4">
+                      <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground leading-none">
+                        First Name
+                      </label>
+                    </div>
                     <div className="relative">
                       <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
                       <input
@@ -816,15 +818,17 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
                         className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#7C9BFF] transition-colors focus:ring-1 focus:ring-primary/20"
-                        placeholder="Saurabh"
+                        placeholder="Enter first name"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                      Last Name
-                    </label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center h-4">
+                      <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground leading-none">
+                        Last Name
+                      </label>
+                    </div>
                     <div className="relative">
                       <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
                       <input
@@ -835,18 +839,20 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
                         className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#7C9BFF] transition-colors focus:ring-1 focus:ring-primary/20"
-                        placeholder="Chakarvarti"
+                        placeholder="Enter last name"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Age & Email Row */}
+                {/* Age & Email Row (matching h-4 label rows for exact horizontal alignment) */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-start">
-                  <div className="space-y-1">
-                    <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                      Age (Optional)
-                    </label>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center h-4">
+                      <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground leading-none">
+                        Age (Optional)
+                      </label>
+                    </div>
                     <div className="relative">
                       <Calendar className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
                       <input
@@ -861,9 +867,9 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     </div>
                   </div>
 
-                  <div className="space-y-1 sm:col-span-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <div className="flex items-center justify-between h-4">
+                      <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground leading-none">
                         Email ID
                       </label>
                       {emailStatus.state === 'checking' && (

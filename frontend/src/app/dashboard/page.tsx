@@ -3683,7 +3683,7 @@ export default function DashboardPage() {
                       value={profileDisplayName}
                       onChange={(e) => setProfileDisplayName(e.target.value)}
                       className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#7C9BFF] text-white"
-                      placeholder="e.g. Saurabh Chakarvarti"
+                      placeholder="Enter full name"
                     />
                   </div>
 
@@ -3696,7 +3696,7 @@ export default function DashboardPage() {
                       value={profileName}
                       onChange={(e) => setProfileName(e.target.value.toLowerCase().replace(/\s+/g, ''))}
                       className="w-full h-10 px-3 rounded-xl bg-white/5 border border-white/10 text-sm focus:outline-none focus:border-[#7C9BFF] text-white"
-                      placeholder="e.g. saurabh_c"
+                      placeholder="Enter username"
                     />
                   </div>
 
