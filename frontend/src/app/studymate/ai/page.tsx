@@ -325,7 +325,7 @@ function StudyAiAssistantContent() {
             type="button"
             disabled={clearing}
             onClick={handleClearHistory}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/35 text-xs font-semibold text-slate-300 hover:text-[#E99A9A] transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/35 text-xs font-semibold text-slate-300 hover:text-[#F29B9B] transition-colors cursor-pointer disabled:opacity-50"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Clear Chat
@@ -342,7 +342,7 @@ function StudyAiAssistantContent() {
             value={examName}
             onChange={(e) => setExamName(e.target.value)}
             placeholder="Exam (e.g. UPSC CSE, GATE)"
-            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#1B2933]"
+            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#171E2E]"
           />
           <datalist id="ai-exam-suggestions">
             {exams.map((ex) => (
@@ -366,7 +366,7 @@ function StudyAiAssistantContent() {
           <select
             value={difficulty}
             onChange={(e) => setDifficulty(e.target.value)}
-            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#1B2933]"
+            className="h-10 px-3 rounded-xl glass-input text-xs text-white bg-[#171E2E]"
           >
             <option value="EASY">Level: Easy</option>
             <option value="MEDIUM">Level: Medium</option>
@@ -393,9 +393,9 @@ function StudyAiAssistantContent() {
               type="button"
               disabled={loading}
               onClick={() => triggerMode(act.mode)}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#75C9C1]/40 hover:bg-[#75C9C1] hover:text-[#101820]/12 text-xs font-semibold text-slate-200 flex items-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#7C9BFF]/40 hover:bg-[#7C9BFF]/14 hover:text-[#E2E8F0] text-xs font-semibold text-slate-200 flex items-center gap-1.5 disabled:opacity-40 transition-colors cursor-pointer"
             >
-              <Icon className="w-3.5 h-3.5 text-[#A8D8E8]" />
+              <Icon className="w-3.5 h-3.5 text-[#93AEFF]" />
               {act.label}
             </button>
           );
@@ -403,7 +403,7 @@ function StudyAiAssistantContent() {
       </div>
 
       {/* Natural Document-Flow Thread (Zero inner scroll trap — scroll freely up & down!) */}
-      <div className="space-y-5 pb-28">
+      <div className="space-y-5 pb-10">
         {history.map((turn, idx) => {
           const isLatest = idx === history.length - 1;
           return (
@@ -416,13 +416,13 @@ function StudyAiAssistantContent() {
               className={`scroll-mt-24 flex ${turn.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {turn.role === 'user' ? (
-                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] shadow-lg shadow-[#75C9C1]/20 leading-relaxed">
+                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-xs sm:text-sm font-medium bg-gradient-to-r bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] shadow-lg shadow-[#7C9BFF]/20 leading-relaxed">
                   {turn.text}
                 </div>
               ) : (
-                <div className="w-full rounded-2xl rounded-tl-sm bg-[#1B2933]/95 border border-white/10 px-4 sm:px-6 py-5 shadow-[0_8px_24px_rgba(6,12,18,0.4)]">
+                <div className="w-full rounded-2xl rounded-tl-sm bg-[#171E2E]/95 border border-white/10 px-4 sm:px-6 py-5 shadow-[0_8px_24px_rgba(4,8,16,0.4)]">
                   <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/[0.08]">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#A8D8E8] flex items-center gap-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#93AEFF] flex items-center gap-1.5">
                       <Brain className="w-3.5 h-3.5" /> Momentum AI Notes
                     </p>
                     <button
@@ -432,7 +432,7 @@ function StudyAiAssistantContent() {
                     >
                       {copiedId === turn.id ? (
                         <>
-                          <Check className="w-3 h-3 text-[#8BCBB0]" /> Copied
+                          <Check className="w-3 h-3 text-[#6EE7B7]" /> Copied
                         </>
                       ) : (
                         <>
@@ -449,38 +449,40 @@ function StudyAiAssistantContent() {
         })}
 
         {loading && (
-          <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#75C9C1]/12 border border-[#75C9C1]/24 w-fit text-xs font-medium text-[#A8D8E8]">
-            <Loader2 className="w-4 h-4 animate-spin text-[#A8D8E8]" />
+          <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#7C9BFF]/12 border border-[#7C9BFF]/24 w-fit text-xs font-medium text-[#93AEFF]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#93AEFF]" />
             Preparing your study notes...
           </div>
         )}
       </div>
 
-      {/* Sticky Bottom Prompt Bar */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!input.trim() || loading) return;
-          triggerMode('chat', { message: input.trim() });
-        }}
-        className="sticky bottom-3 z-20 p-3 rounded-2xl border border-white/15 bg-[#101820]/98 shadow-[0_14px_38px_rgba(6,12,18,0.7)] flex gap-2.5"
-      >
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask a doubt, paste a wrong answer, or request revision notes..."
-          className="flex-1 h-11 px-4 rounded-xl glass-input text-sm text-white focus:border-[#75C9C1] focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={loading || !input.trim()}
-          className="btn-shimmer px-5 h-11 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
+      {/* Solid Bottom Prompt Dock (never bleeds notes text underneath) */}
+      <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-7 px-4 sm:px-7 pt-3 pb-4 bg-[#0F141E] border-t border-white/[0.08]">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!input.trim() || loading) return;
+            triggerMode('chat', { message: input.trim() });
+          }}
+          className="max-w-6xl mx-auto p-2 rounded-2xl border border-white/[0.10] bg-[#171E2E] flex gap-2.5 shadow-[0_10px_28px_rgba(4,8,16,0.45)]"
         >
-          <Send className="w-4 h-4" />
-          Ask AI
-        </button>
-      </form>
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask a doubt, paste a wrong answer, or request revision notes..."
+            className="flex-1 h-11 px-4 rounded-xl bg-[#0F141E] border border-white/[0.08] text-sm text-[#E2E8F0] placeholder-[#718096] focus:border-[#7C9BFF] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            className="btn-shimmer px-5 h-11 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
+          >
+            <Send className="w-4 h-4" />
+            Ask AI
+          </button>
+        </form>
+      </div>
 
       {/* Floating Scroll to Top button */}
       {showScrollTop && (
@@ -488,7 +490,7 @@ function StudyAiAssistantContent() {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Scroll to top"
-          className="fixed bottom-24 right-5 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#75C9C1]/90 hover:bg-[#75C9C1] hover:text-[#101820] text-[#101820] text-xs font-bold  transition-colors cursor-pointer"
+          className="fixed bottom-24 right-5 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#7C9BFF]/90 hover:bg-[#7C9BFF] hover:text-[#0F141E] text-[#E2E8F0] text-xs font-bold  transition-colors cursor-pointer"
         >
           <ArrowUp className="w-3.5 h-3.5" />
           Top
@@ -502,8 +504,8 @@ export default function StudyAiPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#101820]">
-          <Loader2 className="w-6 h-6 animate-spin text-[#A8D8E8]" />
+        <div className="min-h-screen flex items-center justify-center bg-[#0F141E]">
+          <Loader2 className="w-6 h-6 animate-spin text-[#93AEFF]" />
         </div>
       }
     >

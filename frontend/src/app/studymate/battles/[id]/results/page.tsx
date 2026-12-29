@@ -23,11 +23,13 @@ import {
   AnimatedProgressBar,
   SpotlightCard,
 } from '@/components/ui/MotionPrimitives';
+import { UserAvatar, formatDisplayName } from '@/components/ui/UiKit';
 
 interface ResultParticipant {
   userId: string;
   username: string;
   displayName: string;
+  avatarUrl?: string | null;
   score: number;
   correctCount: number;
   incorrectCount: number;
@@ -81,11 +83,11 @@ interface TranslatedItem {
 function difficultyBadge(level: string): string {
   switch (level) {
     case 'EASY':
-      return 'bg-emerald-500/12 border-[#8BCBB0]/28 text-[#8BCBB0]';
+      return 'bg-emerald-500/12 border-[#6EE7B7]/28 text-[#6EE7B7]';
     case 'HARD':
-      return 'bg-rose-500/12 border-rose-400/30 text-[#E99A9A]';
+      return 'bg-rose-500/12 border-rose-400/30 text-[#F29B9B]';
     default:
-      return 'bg-amber-500/12 border-amber-400/30 text-[#E6CFA8]';
+      return 'bg-amber-500/12 border-amber-400/30 text-[#F6C87E]';
   }
 }
 
@@ -146,7 +148,7 @@ export default function BattleResultsPage() {
     return (
       <StudyMateShell title="Battle Results">
         <div className="h-64 rounded-2xl bg-white/5 border border-white/10 animate-pulse flex items-center justify-center">
-          <Loader2 className="w-6 h-6 animate-spin text-[#A8D8E8]" />
+          <Loader2 className="w-6 h-6 animate-spin text-[#93AEFF]" />
         </div>
       </StudyMateShell>
     );
@@ -173,7 +175,7 @@ export default function BattleResultsPage() {
           />
           <Link
             href="/studymate/challenges"
-            className="btn-shimmer px-4 py-2 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold flex items-center gap-1.5 "
+            className="btn-shimmer px-4 py-2 rounded-xl bg-gradient-to-r bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center gap-1.5 "
           >
             <Swords className="w-3.5 h-3.5" />
             New Battle
@@ -183,7 +185,7 @@ export default function BattleResultsPage() {
     >
       <div className="space-y-6 min-w-0">
         {error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#E99A9A]">
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]">
             {error}
           </div>
         )}
@@ -212,7 +214,7 @@ export default function BattleResultsPage() {
                 )}
               </div>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#E6CFA8]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#F6C87E]">
                   {data.battle.isDraw ? 'Match Complete · Draw' : 'Match Complete · Champion'}
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
@@ -232,7 +234,7 @@ export default function BattleResultsPage() {
                     <span className="text-xs sm:text-sm font-bold text-white truncate max-w-full">
                       {playerA.displayName}
                     </span>
-                    <span className="text-xl sm:text-2xl font-black font-mono text-[#A8D8E8]">
+                    <span className="text-xl sm:text-2xl font-black font-mono text-[#93AEFF]">
                       <AnimatedCounter value={playerA.score} suffix=" pts" />
                     </span>
                   </div>
@@ -243,7 +245,7 @@ export default function BattleResultsPage() {
                     <span className="text-xs sm:text-sm font-bold text-white truncate max-w-full">
                       {playerB.displayName}
                     </span>
-                    <span className="text-xl sm:text-2xl font-black font-mono text-[#E6CFA8]">
+                    <span className="text-xl sm:text-2xl font-black font-mono text-[#F6C87E]">
                       <AnimatedCounter value={playerB.score} suffix=" pts" />
                     </span>
                   </div>
@@ -267,26 +269,23 @@ export default function BattleResultsPage() {
               >
                 <SpotlightCard
                   className={`p-5 h-full ${isWinner ? 'border-amber-400/45' : ''}`}
-                  spotlightColor={isWinner ? 'rgba(245,158,11,0.2)' : 'rgba(117,201,193,0.18)'}
+                  spotlightColor={isWinner ? 'rgba(245,158,11,0.2)' : 'rgba(124,155,255,0.18)'}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-black text-white shrink-0 ${
-                          isWinner
-                            ? 'bg-gradient-to-br from-amber-400 to-orange-500 '
-                            : 'bg-[#24343E] border border-white/10'
-                        }`}
-                      >
-                        {p.displayName.charAt(0).toUpperCase()}
-                      </div>
+                      <UserAvatar
+                        name={p.displayName}
+                        src={p.avatarUrl}
+                        size="lg"
+                        borderTone={isWinner ? 'border-[#F6C87E]' : 'border-[#171E2E]'}
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-base font-bold text-white truncate">
-                            {p.displayName}
+                          <p className="text-base font-bold text-[#E2E8F0] truncate">
+                            {formatDisplayName(p.displayName)}
                           </p>
                           {isWinner && (
-                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400/15 border border-amber-400/40 text-[#E6CFA8]">
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400/15 border border-amber-400/40 text-[#F6C87E]">
                               Winner
                             </span>
                           )}
@@ -297,12 +296,12 @@ export default function BattleResultsPage() {
                     <div className="text-right shrink-0">
                       <p
                         className={`text-2xl font-black font-mono ${
-                          isWinner ? 'text-[#E6CFA8]' : 'text-[#A8D8E8]'
+                          isWinner ? 'text-[#F6C87E]' : 'text-[#93AEFF]'
                         }`}
                       >
                         <AnimatedCounter value={p.score} suffix=" pts" />
                       </p>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#8BCBB0]/14 border border-emerald-400/25 text-[11px] font-bold text-[#8BCBB0] mt-1">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#6EE7B7]/14 border border-emerald-400/25 text-[11px] font-bold text-[#6EE7B7] mt-1">
                         <Zap className="w-3 h-3" />+{p.xpEarned} XP
                       </span>
                     </div>
@@ -324,7 +323,7 @@ export default function BattleResultsPage() {
                       <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
                         Correct
                       </p>
-                      <p className="text-base font-extrabold text-[#8BCBB0] mt-0.5">
+                      <p className="text-base font-extrabold text-[#6EE7B7] mt-0.5">
                         {p.correctCount}
                       </p>
                     </div>
@@ -332,7 +331,7 @@ export default function BattleResultsPage() {
                       <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
                         Missed
                       </p>
-                      <p className="text-base font-extrabold text-[#E99A9A] mt-0.5">
+                      <p className="text-base font-extrabold text-[#F29B9B] mt-0.5">
                         {p.incorrectCount}
                       </p>
                     </div>
@@ -362,7 +361,7 @@ export default function BattleResultsPage() {
             </div>
             <span className="px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] text-slate-300">
               Language:{' '}
-              <strong className="text-[#A8D8E8]">
+              <strong className="text-[#93AEFF]">
                 {questionLang === 'hi' ? 'Hindi (हिन्दी)' : 'English'}
               </strong>
             </span>
@@ -402,7 +401,7 @@ export default function BattleResultsPage() {
                   >
                     {/* Clean Non-Crowded Meta Row */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-[#75C9C1]/14 border border-[#75C9C1]/30 text-xs font-extrabold text-[#A8D8E8]">
+                      <span className="px-2.5 py-1 rounded-lg bg-[#7C9BFF]/14 border border-[#7C9BFF]/30 text-xs font-extrabold text-[#93AEFF]">
                         Q{idx + 1}
                       </span>
                       <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px] font-semibold text-slate-300">
@@ -424,9 +423,9 @@ export default function BattleResultsPage() {
 
                     {/* Dedicated Correct Answer Box (no collision on header line!) */}
                     <div className="p-3 rounded-xl bg-emerald-500/[0.08] border border-emerald-400/25 flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#8BCBB0] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[#6EE7B7] shrink-0 mt-0.5" />
                       <div className="text-xs min-w-0">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#8BCBB0] block">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6EE7B7] block">
                           Correct Answer
                         </span>
                         <span className="text-emerald-100 font-medium break-words">
@@ -445,7 +444,7 @@ export default function BattleResultsPage() {
                             key={p.userId}
                             className={`p-3.5 rounded-xl border min-w-0 ${
                               ans?.isCorrect
-                                ? 'bg-emerald-500/[0.09] border-[#8BCBB0]/28'
+                                ? 'bg-emerald-500/[0.09] border-[#6EE7B7]/28'
                                 : 'bg-rose-500/[0.08] border-rose-500/25'
                             }`}
                           >
@@ -461,8 +460,8 @@ export default function BattleResultsPage() {
                               <span
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
                                   ans?.isCorrect
-                                    ? 'bg-[#8BCBB0]/16 text-[#8BCBB0]'
-                                    : 'bg-rose-500/20 text-[#E99A9A]'
+                                    ? 'bg-[#6EE7B7]/16 text-[#6EE7B7]'
+                                    : 'bg-rose-500/20 text-[#F29B9B]'
                                 }`}
                               >
                                 {ans?.isCorrect ? (
@@ -487,7 +486,7 @@ export default function BattleResultsPage() {
                     </div>
 
                     {/* Explanation Callout */}
-                    <div className="p-3.5 rounded-xl bg-[#75C9C1]/[0.07] border border-[#75C9C1]/20 border-l-2 border-l-[#75C9C1] text-xs text-slate-200 leading-relaxed flex items-start gap-2.5">
+                    <div className="p-3.5 rounded-xl bg-[#7C9BFF]/[0.07] border border-[#7C9BFF]/20 border-l-2 border-l-[#7C9BFF] text-xs text-slate-200 leading-relaxed flex items-start gap-2.5">
                       <Lightbulb className="w-4 h-4 text-slate-200 shrink-0 mt-0.5" />
                       <div className="min-w-0">
                         <strong className="text-slate-200 font-bold">Explanation:</strong>{' '}

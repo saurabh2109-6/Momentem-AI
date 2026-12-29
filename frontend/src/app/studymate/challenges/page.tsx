@@ -30,12 +30,20 @@ import { StudyMateShell } from '@/components/StudyMateShell';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { normalizeQuestionLanguage, type SupportedLanguageCode } from '@/utils/i18n';
-import { SpotlightCard } from '@/components/ui/MotionPrimitives';
+import { AnimatedCounter, MA_EASE } from '@/components/ui/MotionPrimitives';
+import {
+  OptionPillGroup,
+  QUESTION_COUNT_OPTIONS,
+  TIME_PER_QUESTION_OPTIONS,
+  UserAvatar,
+  formatDisplayName,
+} from '@/components/ui/UiKit';
 
 interface FriendOption {
   userId: string;
   username: string;
   displayName: string;
+  avatarUrl?: string | null;
   isOnline: boolean;
 }
 
@@ -60,8 +68,8 @@ interface ChallengeRow {
   status: string;
   battleId?: string | null;
   battleStatus?: 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
-  sender?: { displayName?: string; username?: string } | null;
-  receiver?: { displayName?: string; username?: string } | null;
+  sender?: { displayName?: string; username?: string; avatarUrl?: string | null } | null;
+  receiver?: { displayName?: string; username?: string; avatarUrl?: string | null } | null;
 }
 
 const COURSE_SUGGESTIONS = [
@@ -73,46 +81,40 @@ const COURSE_SUGGESTIONS = [
   'Class 12 Science (PCM/PCB)',
 ];
 
-const QUICK_PRESETS = [
-  { label: 'Blitz', count: 3, time: 15 },
-  { label: 'Classic', count: 5, time: 30 },
-  { label: 'Pro', count: 10, time: 45 },
-];
-
 function statusStyle(status: string): string {
   switch (status) {
+    case 'COMPLETED':
+      return 'bg-[#6EE7B7]/12 border-[#6EE7B7]/30 text-[#6EE7B7]';
     case 'ACCEPTED':
-      return 'bg-[#8BCBB0]/14 border-emerald-400/35 text-[#8BCBB0]';
-    case 'REJECTED':
-      return 'bg-rose-500/15 border-rose-400/30 text-[#E99A9A]';
+      return 'bg-[#7C9BFF]/14 border-[#7C9BFF]/30 text-[#7C9BFF]';
     case 'PENDING':
-      return 'bg-amber-500/15 border-amber-400/35 text-[#E6CFA8]';
+      return 'bg-[#F6C87E]/12 border-[#F6C87E]/30 text-[#F6C87E]';
+    case 'EXPIRED':
+      return 'bg-white/[0.05] border-white/[0.10] text-[#94A3B8]';
+    case 'REJECTED':
+    case 'CANCELLED':
+      return 'bg-[#F29B9B]/12 border-[#F29B9B]/30 text-[#F29B9B]';
     default:
-      return 'bg-white/5 border-white/10 text-slate-300';
+      return 'bg-white/[0.05] border-white/[0.10] text-[#94A3B8]';
   }
 }
 
-function difficultyStyle(level: string): string {
+function difficultyBadge(level: string): string {
   switch (level) {
     case 'EASY':
-      return 'text-[#8BCBB0] bg-[#8BCBB0]/12 border-emerald-400/25';
+      return 'text-[#6EE7B7] bg-[#6EE7B7]/10 border-[#6EE7B7]/25';
     case 'HARD':
-      return 'text-[#E99A9A] bg-rose-500/10 border-rose-400/25';
+      return 'text-[#F29B9B] bg-[#F29B9B]/10 border-[#F29B9B]/25';
     default:
-      return 'text-[#E6CFA8] bg-amber-500/10 border-amber-400/25';
+      return 'text-[#F6C87E] bg-[#F6C87E]/10 border-[#F6C87E]/25';
   }
 }
 
-function avatarGradient(name: string): string {
-  const palette = [
-    'from-[#75C9C1] to-[#A8D8E8]',
-    'from-[#75C9C1] to-[#A8D8E8]',
-    'from-[#5FA8A5] to-[#75C9C1]',
-    'from-[#4B878F] to-[#A8D8E8]',
-  ];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = (hash + name.charCodeAt(i)) % palette.length;
-  return palette[hash];
+function difficultyPillTone(level: 'EASY' | 'MEDIUM' | 'HARD', active: boolean): string {
+  if (!active) return 'text-[#94A3B8] hover:text-[#E2E8F0] border-transparent bg-transparent';
+  if (level === 'EASY') return 'bg-[#6EE7B7]/18 border-[#6EE7B7]/40 text-[#6EE7B7]';
+  if (level === 'HARD') return 'bg-[#F29B9B]/18 border-[#F29B9B]/40 text-[#F29B9B]';
+  return 'bg-[#7C9BFF]/20 border-[#7C9BFF]/45 text-[#E2E8F0]';
 }
 
 function ChallengesPageContent() {
@@ -139,6 +141,7 @@ function ChallengesPageContent() {
 
   const [incoming, setIncoming] = useState<ChallengeRow[]>([]);
   const [outgoing, setOutgoing] = useState<ChallengeRow[]>([]);
+  const [inviteTab, setInviteTab] = useState<'incoming' | 'sent'>('incoming');
   const [submitting, setSubmitting] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
@@ -157,8 +160,10 @@ function ChallengesPageContent() {
       setFriends(fList);
       if (!friendUserId && fList.length > 0) setFriendUserId(fList[0].userId);
 
-      setIncoming(Array.isArray(chRes.data?.incoming) ? chRes.data.incoming : []);
-      setOutgoing(Array.isArray(chRes.data?.outgoing) ? chRes.data.outgoing : []);
+      const incList = Array.isArray(chRes.data?.incoming) ? (chRes.data.incoming as ChallengeRow[]) : [];
+      const outList = Array.isArray(chRes.data?.outgoing) ? (chRes.data.outgoing as ChallengeRow[]) : [];
+      setIncoming(incList);
+      setOutgoing(outList);
 
       const exList = Array.isArray(examsRes.data) ? (examsRes.data as ExamSuggestion[]) : [];
       setExamSuggestions(exList);
@@ -180,8 +185,13 @@ function ChallengesPageContent() {
         setFriends(fList);
         if (!friendUserId && fList.length > 0) setFriendUserId(fList[0].userId);
 
-        setIncoming(Array.isArray(chRes.data?.incoming) ? chRes.data.incoming : []);
-        setOutgoing(Array.isArray(chRes.data?.outgoing) ? chRes.data.outgoing : []);
+        const incList = Array.isArray(chRes.data?.incoming) ? (chRes.data.incoming as ChallengeRow[]) : [];
+        const outList = Array.isArray(chRes.data?.outgoing) ? (chRes.data.outgoing as ChallengeRow[]) : [];
+        setIncoming(incList);
+        setOutgoing(outList);
+        if (incList.length === 0 && outList.length > 0) {
+          setInviteTab('sent');
+        }
 
         const exList = Array.isArray(examsRes.data) ? (examsRes.data as ExamSuggestion[]) : [];
         setExamSuggestions(exList);
@@ -208,9 +218,7 @@ function ChallengesPageContent() {
       socket.on('challenge:accepted', onAccepted);
     }
 
-    // Keep invitations fresh even across separate serverless instances
     const pollTimer = setInterval(refresh, 7000);
-
     return () => {
       active = false;
       clearInterval(pollTimer);
@@ -287,8 +295,9 @@ function ChallengesPageContent() {
         negativeMarking,
         language: normalizeQuestionLanguage(battleLanguage || globalLanguage),
       });
+      setInviteTab('sent');
       setFeedback({
-        text: 'Battle invitation sent live! Your friend gets a pop-up notification right away.',
+        text: 'Challenge sent! Your friend will receive a live pop-up notification.',
         tone: 'ok',
       });
       await loadChallengesAndFriends();
@@ -333,64 +342,84 @@ function ChallengesPageContent() {
 
   const getDisplayStatus = (c: ChallengeRow): { label: string; styleKey: string } => {
     if (c.battleStatus === 'COMPLETED') return { label: 'COMPLETED', styleKey: 'COMPLETED' };
-    if (c.battleStatus === 'CANCELLED') return { label: 'CANCELLED', styleKey: 'REJECTED' };
-    if (c.battleStatus === 'IN_PROGRESS') return { label: 'LIVE', styleKey: 'PENDING' };
-    if (c.battleStatus === 'WAITING') return { label: 'WAITING', styleKey: 'ACCEPTED' };
+    if (c.battleStatus === 'CANCELLED') return { label: 'CANCELLED', styleKey: 'CANCELLED' };
+    if (c.battleStatus === 'IN_PROGRESS') return { label: 'LIVE', styleKey: 'ACCEPTED' };
+    if (c.battleStatus === 'WAITING') return { label: 'ACCEPTED', styleKey: 'ACCEPTED' };
     return { label: c.status, styleKey: c.status };
   };
+
+  const stepLabelCls =
+    'text-[10px] font-display font-bold uppercase tracking-[0.16em] text-[#7C9BFF] mb-2 flex items-center gap-1.5';
 
   return (
     <StudyMateShell
       title="1v1 Quiz Battle Arena"
-      subtitle="Pick a rival, customize the syllabus, and race on synced questions"
+      subtitle="Pick an opponent, configure your round, and compete live"
     >
       <div className="space-y-6 min-w-0">
-        {/* Arena Summary Pills */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#8BCBB0]/14 border border-emerald-400/25 flex items-center justify-center text-[#8BCBB0] shrink-0">
+        {/* Compact Top Stats Strip */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#171E2E] px-4 py-3.5 flex items-center gap-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#7C9BFF]/30">
+            <div className="w-9 h-9 rounded-xl bg-[#6EE7B7]/12 border border-[#6EE7B7]/25 flex items-center justify-center text-[#6EE7B7] shrink-0 hidden sm:flex">
               <Users className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
-                Friends Online
+              <p className="text-[10px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] truncate">
+                Online Friends
               </p>
-              <p className="text-lg font-extrabold text-white leading-tight">
-                {onlineCount} <span className="text-xs font-medium text-slate-400">/ {friends.length}</span>
+              <p className="font-display text-lg sm:text-xl font-bold text-[#E2E8F0] leading-tight tabular-nums">
+                <AnimatedCounter value={onlineCount} />
+                <span className="text-xs font-medium text-[#718096] ml-1">/ {friends.length}</span>
               </p>
             </div>
           </div>
 
-          <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#75C9C1]/12 border border-[#75C9C1]/24 flex items-center justify-center text-[#A8D8E8] shrink-0">
+          <button
+            type="button"
+            onClick={() => setInviteTab('incoming')}
+            className={`text-left rounded-2xl border px-4 py-3.5 flex items-center gap-3 transition-all duration-300 hover:-translate-y-0.5 cursor-pointer ${
+              inviteTab === 'incoming'
+                ? 'bg-[#202A3D] border-[#7C9BFF]/35'
+                : 'bg-[#171E2E] border-white/[0.08] hover:border-[#7C9BFF]/30'
+            }`}
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#7C9BFF]/14 border border-[#7C9BFF]/25 flex items-center justify-center text-[#7C9BFF] shrink-0 hidden sm:flex">
               <Inbox className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
+              <p className="text-[10px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] truncate">
                 Incoming Invites
               </p>
-              <p className="text-lg font-extrabold text-white leading-tight flex items-center gap-2">
-                {pendingIncomingCount}
+              <p className="font-display text-lg sm:text-xl font-bold text-[#E2E8F0] leading-tight tabular-nums flex items-center gap-2">
+                <AnimatedCounter value={pendingIncomingCount} />
                 {pendingIncomingCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#75C9C1]/14 text-[#A8D8E8] border border-[#75C9C1]/30">
-                    Action needed
-                  </span>
+                  <span className="w-2 h-2 rounded-full bg-[#F6C87E] shrink-0" />
                 )}
               </p>
             </div>
-          </div>
+          </button>
 
-          <div className="glass-surface-elevated rounded-2xl px-4 py-3.5 flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-slate-200 shrink-0">
+          <button
+            type="button"
+            onClick={() => setInviteTab('sent')}
+            className={`text-left rounded-2xl border px-4 py-3.5 flex items-center gap-3 transition-all duration-300 hover:-translate-y-0.5 cursor-pointer ${
+              inviteTab === 'sent'
+                ? 'bg-[#202A3D] border-[#7C9BFF]/35'
+                : 'bg-[#171E2E] border-white/[0.08] hover:border-[#7C9BFF]/30'
+            }`}
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#A78BFA]/12 border border-[#A78BFA]/25 flex items-center justify-center text-[#A78BFA] shrink-0 hidden sm:flex">
               <Swords className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
+              <p className="text-[10px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] truncate">
                 Sent Challenges
               </p>
-              <p className="text-lg font-extrabold text-white leading-tight">{outgoing.length}</p>
+              <p className="font-display text-lg sm:text-xl font-bold text-[#E2E8F0] leading-tight tabular-nums">
+                <AnimatedCounter value={outgoing.length} />
+              </p>
             </div>
-          </div>
+          </button>
         </div>
 
         <AnimatePresence>
@@ -399,10 +428,10 @@ function ChallengesPageContent() {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
+              className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
                 feedback.tone === 'ok'
-                  ? 'bg-emerald-500/12 border-[#8BCBB0]/28 text-emerald-200'
-                  : 'bg-rose-500/12 border-rose-400/30 text-[#E99A9A]'
+                  ? 'bg-[#6EE7B7]/12 border-[#6EE7B7]/30 text-[#6EE7B7]'
+                  : 'bg-[#F29B9B]/12 border-[#F29B9B]/30 text-[#F29B9B]'
               }`}
             >
               <span>{feedback.text}</span>
@@ -418,134 +447,111 @@ function ChallengesPageContent() {
           )}
         </AnimatePresence>
 
-        {/* Main 12-Col Responsive Split (never clips right edge) */}
+        {/* Balanced Two-Column Layout */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 min-w-0 items-start">
-          {/* Challenge Builder */}
-          <SpotlightCard hoverLift={false} className="xl:col-span-8 min-w-0">
-            <form onSubmit={handleSendChallenge} className="p-5 sm:p-6 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#75C9C1] hover:bg-[#8BD4CD] flex items-center justify-center text-[#101820]  shrink-0">
-                    <Swords className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="font-extrabold text-base text-white">Create Battle Challenge</h2>
-                    <p className="text-xs text-slate-400">
-                      Both players answer the exact same questions under synced timers
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {QUICK_PRESETS.map((preset) => {
-                    const selected =
-                      questionCount === preset.count && timePerQuestionSec === preset.time;
-                    return (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => {
-                          setQuestionCount(preset.count);
-                          setTimePerQuestionSec(preset.time);
-                        }}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
-                          selected
-                            ? 'bg-[#75C9C1]/14 border-[#75C9C1]/40 text-[#A8D8E8]'
-                            : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-[#101820] hover:bg-white/[0.06]'
-                        }`}
-                      >
-                        {preset.label} · {preset.count}Q
-                      </button>
-                    );
-                  })}
-                </div>
+          {/* LEFT: Step-by-step Battle Configuration */}
+          <form
+            onSubmit={handleSendChallenge}
+            className="xl:col-span-7 min-w-0 rounded-2xl border border-white/[0.08] bg-[#171E2E] p-5 sm:p-6 shadow-[0_14px_36px_rgba(4,8,16,0.36)] space-y-6"
+          >
+            <div className="pb-4 border-b border-white/[0.08] flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#7C9BFF]/14 border border-[#7C9BFF]/30 flex items-center justify-center text-[#7C9BFF] shrink-0">
+                <Swords className="w-5 h-5" />
               </div>
+              <div>
+                <h2 className="font-heading text-base font-bold text-[#E2E8F0]">
+                  Create Battle Challenge
+                </h2>
+                <p className="text-xs text-[#94A3B8]">
+                  Same AI-generated questions, synchronized timer, fair scoring
+                </p>
+              </div>
+            </div>
 
-              {friends.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-white/[0.03] border border-dashed border-white/15 text-center space-y-3">
-                  <Users className="w-8 h-8 text-[#A8D8E8]/70 mx-auto" />
-                  <p className="text-sm font-semibold text-white">No opponents added yet</p>
-                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                    Connect with at least one friend to invite them into real-time quiz battles.
+            {friends.length === 0 ? (
+              <div className="p-8 rounded-2xl bg-[#0F141E] border border-dashed border-white/[0.12] text-center space-y-3">
+                <Users className="w-8 h-8 text-[#7C9BFF]/70 mx-auto" />
+                <p className="text-sm font-semibold text-[#E2E8F0]">No opponents added yet</p>
+                <p className="text-xs text-[#94A3B8] max-w-sm mx-auto">
+                  Connect with at least one friend to invite them into real-time quiz battles.
+                </p>
+                <Link
+                  href="/friends"
+                  className="inline-flex items-center gap-1.5 px-5 h-10 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold transition-all active:scale-95"
+                >
+                  Add Friends <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            ) : (
+              <>
+                {/* STEP 1 — Opponent */}
+                <div>
+                  <p className={stepLabelCls}>
+                    <span className="w-4 h-4 rounded-md bg-[#7C9BFF]/15 text-[#7C9BFF] flex items-center justify-center text-[9px]">
+                      1
+                    </span>
+                    Step 1 — Opponent
                   </p>
-                  <Link
-                    href="/friends"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold hover:opacity-95"
-                  >
-                    Add Friends <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              ) : (
-                <>
-                  {/* Compact Opponent Selector + Pop-Up Modal Trigger */}
-                  <div>
-                    <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between gap-2 mb-2">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-[#A8D8E8]" />
-                        Opponent
-                      </span>
-                      <span className="text-[10px] font-semibold text-[#91A4AE] normal-case">
-                        {friends.length} friend{friends.length === 1 ? '' : 's'} ({onlineCount} online)
-                      </span>
-                    </label>
-                    <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-wrap items-center justify-between gap-3">
-                      {selectedFriend ? (
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="relative shrink-0">
-                            <div
-                              className={`w-11 h-11 rounded-full bg-gradient-to-br ${avatarGradient(
-                                selectedFriend.displayName,
-                              )} flex items-center justify-center font-extrabold text-sm text-white`}
-                            >
-                              {selectedFriend.displayName.charAt(0).toUpperCase()}
-                            </div>
+                  <div className="p-3.5 rounded-xl bg-[#0F141E] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+                    {selectedFriend ? (
+                      <div className="flex items-center gap-3 min-w-0">
+                        <UserAvatar
+                          name={selectedFriend.displayName}
+                          src={selectedFriend.avatarUrl}
+                          size="lg"
+                          isOnline={selectedFriend.isOnline}
+                          borderTone="border-[#0F141E]"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[#E2E8F0] truncate">
+                            {formatDisplayName(selectedFriend.displayName)}
+                          </p>
+                          <p className="text-xs text-[#94A3B8] truncate">
+                            @{selectedFriend.username} ·{' '}
                             <span
-                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#15212B] ${
-                                selectedFriend.isOnline ? 'bg-emerald-400' : 'bg-slate-500'
-                              }`}
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-white truncate">
-                              {selectedFriend.displayName}
-                            </p>
-                            <p className="text-xs text-slate-400 truncate">
-                              @{selectedFriend.username} ·{' '}
-                              <span
-                                className={
-                                  selectedFriend.isOnline ? 'text-[#8BCBB0]' : 'text-slate-400'
-                                }
-                              >
-                                {selectedFriend.isOnline ? 'Online' : 'Offline'}
-                              </span>
-                            </p>
-                          </div>
+                              className={
+                                selectedFriend.isOnline ? 'text-[#6EE7B7]' : 'text-[#718096]'
+                              }
+                            >
+                              {selectedFriend.isOnline ? 'Online' : 'Offline'}
+                            </span>
+                          </p>
                         </div>
-                      ) : (
-                        <p className="text-xs text-slate-400">No friend selected yet</p>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFriendSearch('');
-                          setFriendFilter('all');
-                          setFriendPickerOpen(true);
-                        }}
-                        className="px-4 h-9 rounded-xl bg-[#75C9C1]/14 border border-[#75C9C1]/35 hover:bg-[#75C9C1] hover:text-[#101820]/25 text-xs font-bold text-[#A8D8E8] flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        {selectedFriend ? 'Change Friend' : 'Choose Friend'}
-                      </button>
-                    </div>
-                  </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#94A3B8]">No friend selected</p>
+                    )}
 
-                  {/* Direct Game Inputs: Course, Exam, Subject, Topic */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFriendSearch('');
+                        setFriendFilter('all');
+                        setFriendPickerOpen(true);
+                      }}
+                      className="px-4 h-9 rounded-xl bg-[#202A3D] border border-white/[0.10] hover:border-[#7C9BFF]/35 text-xs font-semibold text-[#E2E8F0] flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0"
+                    >
+                      <Users className="w-3.5 h-3.5 text-[#7C9BFF]" />
+                      {selectedFriend ? 'Change Friend' : 'Choose Friend'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* STEP 2 — Exam Configuration */}
+                <div>
+                  <p className={stepLabelCls}>
+                    <span className="w-4 h-4 rounded-md bg-[#7C9BFF]/15 text-[#7C9BFF] flex items-center justify-center text-[9px]">
+                      2
+                    </span>
+                    Step 2 — Exam Configuration
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label
                         htmlFor="battle-course"
-                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
+                        className="text-[11px] font-medium text-[#94A3B8] flex items-center gap-1.5 mb-1.5"
                       >
-                        <GraduationCap className="w-3.5 h-3.5 text-slate-200" />
+                        <GraduationCap className="w-3.5 h-3.5 text-[#718096]" />
                         Course
                       </label>
                       <input
@@ -556,7 +562,7 @@ function ChallengesPageContent() {
                         value={course}
                         onChange={(e) => setCourse(e.target.value)}
                         placeholder="e.g. B.Tech CSE, UPSC Prep"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1] focus:ring-2 focus:ring-[#75C9C1]/20 transition-all"
+                        className="w-full h-10 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
                       />
                       <datalist id="battle-course-list">
                         {COURSE_SUGGESTIONS.map((c) => (
@@ -568,10 +574,10 @@ function ChallengesPageContent() {
                     <div>
                       <label
                         htmlFor="battle-exam"
-                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
+                        className="text-[11px] font-medium text-[#94A3B8] flex items-center gap-1.5 mb-1.5"
                       >
-                        <Layers className="w-3.5 h-3.5 text-slate-200" />
-                        Exam
+                        <Layers className="w-3.5 h-3.5 text-[#718096]" />
+                        Examination
                       </label>
                       <input
                         id="battle-exam"
@@ -584,7 +590,7 @@ function ChallengesPageContent() {
                           setSubjectSuggestions([]);
                         }}
                         placeholder="e.g. UPSC CSE, GATE CSE, JEE"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1] focus:ring-2 focus:ring-[#75C9C1]/20 transition-all"
+                        className="w-full h-10 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
                       />
                       <datalist id="battle-exam-list">
                         {examSuggestions.map((ex) => (
@@ -596,9 +602,9 @@ function ChallengesPageContent() {
                     <div>
                       <label
                         htmlFor="battle-subject"
-                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
+                        className="text-[11px] font-medium text-[#94A3B8] flex items-center gap-1.5 mb-1.5"
                       >
-                        <BookOpen className="w-3.5 h-3.5 text-[#A8D8E8]" />
+                        <BookOpen className="w-3.5 h-3.5 text-[#718096]" />
                         Subject
                       </label>
                       <input
@@ -609,7 +615,7 @@ function ChallengesPageContent() {
                         value={subjectName}
                         onChange={(e) => setSubjectName(e.target.value)}
                         placeholder="e.g. Indian Polity, DBMS"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1] focus:ring-2 focus:ring-[#75C9C1]/20 transition-all"
+                        className="w-full h-10 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
                       />
                       <datalist id="battle-subject-list">
                         {subjectSuggestions.map((s) => (
@@ -621,9 +627,9 @@ function ChallengesPageContent() {
                     <div>
                       <label
                         htmlFor="battle-topic"
-                        className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-1.5"
+                        className="text-[11px] font-medium text-[#94A3B8] flex items-center gap-1.5 mb-1.5"
                       >
-                        <Target className="w-3.5 h-3.5 text-[#8BCBB0]" />
+                        <Target className="w-3.5 h-3.5 text-[#718096]" />
                         Topic
                       </label>
                       <input
@@ -634,7 +640,7 @@ function ChallengesPageContent() {
                         value={topicName}
                         onChange={(e) => setTopicName(e.target.value)}
                         placeholder="e.g. SQL Joins, Preamble"
-                        className="w-full h-11 px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1] focus:ring-2 focus:ring-[#75C9C1]/20 transition-all"
+                        className="w-full h-10 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
                       />
                       <datalist id="battle-topic-list">
                         {topicSuggestions.map((t) => (
@@ -643,345 +649,385 @@ function ChallengesPageContent() {
                       </datalist>
                     </div>
                   </div>
+                </div>
 
-                  {/* Level & Question Language */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
-                        <Sparkles className="w-3.5 h-3.5 text-[#E6CFA8]" />
-                        Quiz Level
-                      </label>
-                      <div className="relative grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
-                        {(['EASY', 'MEDIUM', 'HARD'] as const).map((lvl) => {
-                          const active = difficulty === lvl;
-                          return (
-                            <button
-                              key={lvl}
-                              type="button"
-                              onClick={() => setDifficulty(lvl)}
-                              className={`relative z-10 h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                active ? 'text-white' : 'text-slate-400 hover:text-white'
-                              }`}
-                            >
-                              {active && (
-                                <motion.span
-                                  layoutId="battle-difficulty-pill"
-                                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                                  className="absolute inset-0 rounded-lg bg-[#75C9C1] -z-10"
-                                />
-                              )}
-                              {lvl}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                {/* STEP 3 — Difficulty */}
+                <div>
+                  <p className={stepLabelCls}>
+                    <span className="w-4 h-4 rounded-md bg-[#7C9BFF]/15 text-[#7C9BFF] flex items-center justify-center text-[9px]">
+                      3
+                    </span>
+                    <Sparkles className="w-3 h-3" />
+                    Step 3 — Difficulty
+                  </p>
+                  <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-[#0F141E] border border-white/[0.08]">
+                    {(['EASY', 'MEDIUM', 'HARD'] as const).map((lvl) => {
+                      const active = difficulty === lvl;
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => setDifficulty(lvl)}
+                          className={`h-9 rounded-lg border text-xs font-semibold transition-all active:scale-95 cursor-pointer ${difficultyPillTone(
+                            lvl,
+                            active,
+                          )}`}
+                        >
+                          {lvl.charAt(0) + lvl.slice(1).toLowerCase()}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                    <div>
-                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2">
-                        Question Language (Questions Only)
-                      </label>
-                      <LanguageSelector
-                        value={normalizeQuestionLanguage(battleLanguage || globalLanguage)}
-                        onChange={(code) => setBattleLanguage(code)}
-                        ariaLabel="Battle question language (English or Hindi)"
-                      />
-                    </div>
+                {/* STEP 4 & STEP 5 — Shared Uniform Pills */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div>
+                    <p className={stepLabelCls}>
+                      <span className="w-4 h-4 rounded-md bg-[#7C9BFF]/15 text-[#7C9BFF] flex items-center justify-center text-[9px]">
+                        4
+                      </span>
+                      <Hash className="w-3 h-3" />
+                      Step 4 — Questions
+                    </p>
+                    <OptionPillGroup
+                      options={QUESTION_COUNT_OPTIONS}
+                      value={questionCount}
+                      onChange={setQuestionCount}
+                      ariaLabel="Select number of battle questions"
+                    />
                   </div>
 
-                  {/* Question Count, Timer, Negative Marking Pills */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                    <div>
-                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
-                        <Hash className="w-3.5 h-3.5 text-[#A8D8E8]" />
-                        Questions
-                      </label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[3, 5, 7, 10, 15].map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            onClick={() => setQuestionCount(n)}
-                            className={`h-9 px-3.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                              questionCount === n
-                                ? 'bg-[#75C9C1]/14 border-[#75C9C1]/40 text-[#101820]'
-                                : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
-                            }`}
-                          >
-                            {n}Q
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5 mb-2">
-                        <Clock className="w-3.5 h-3.5 text-slate-200" />
-                        Time Per Question
-                      </label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[15, 20, 30, 45, 60].map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => setTimePerQuestionSec(s)}
-                            className={`h-9 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                              timePerQuestionSec === s
-                                ? 'bg-[#75C9C1]/14 border-[#75C9C1]/40 text-[#101820]'
-                                : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
-                            }`}
-                          >
-                            {s}s
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                  <div>
+                    <p className={stepLabelCls}>
+                      <span className="w-4 h-4 rounded-md bg-[#7C9BFF]/15 text-[#7C9BFF] flex items-center justify-center text-[9px]">
+                        5
+                      </span>
+                      <Clock className="w-3 h-3" />
+                      Step 5 — Time Per Question
+                    </p>
+                    <OptionPillGroup
+                      options={TIME_PER_QUESTION_OPTIONS}
+                      value={timePerQuestionSec}
+                      onChange={setTimePerQuestionSec}
+                      ariaLabel="Select time per battle question"
+                    />
                   </div>
+                </div>
 
-                  {/* Footer Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/[0.08]">
+                {/* STEP 6 — Language & Mode */}
+                <div className="space-y-2.5">
+                  <p className={stepLabelCls}>
+                    <span className="w-4 h-4 rounded-md bg-[#7C9BFF]/15 text-[#7C9BFF] flex items-center justify-center text-[9px]">
+                      6
+                    </span>
+                    Step 6 — Language &amp; Mode
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <LanguageSelector
+                      value={normalizeQuestionLanguage(battleLanguage || globalLanguage)}
+                      onChange={(code) => setBattleLanguage(code)}
+                      ariaLabel="Battle question language (English or Hindi)"
+                    />
+
                     <button
                       type="button"
                       onClick={() => setNegativeMarking((v) => !v)}
-                      className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-2.5 px-3.5 h-10 rounded-xl border text-xs font-medium transition-all active:scale-95 cursor-pointer ${
                         negativeMarking
-                          ? 'bg-rose-500/15 border-rose-400/40 text-[#E99A9A]'
-                          : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06]'
+                          ? 'bg-[#F29B9B]/12 border-[#F29B9B]/35 text-[#F29B9B]'
+                          : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/30'
                       }`}
                     >
                       <ShieldAlert className="w-3.5 h-3.5" />
                       Negative Marking (-25%)
                       <span
-                        className={`ml-1 w-8 h-4 rounded-full p-0.5 transition-colors flex items-center ${
-                          negativeMarking ? 'bg-rose-500 justify-end' : 'bg-white/15 justify-start'
+                        className={`ml-0.5 w-8 h-4 rounded-full p-0.5 transition-colors flex items-center ${
+                          negativeMarking
+                            ? 'bg-[#F29B9B] justify-end'
+                            : 'bg-white/[0.14] justify-start'
                         }`}
                       >
-                        <span className="w-3 h-3 rounded-full bg-white shadow" />
+                        <span className="w-3 h-3 rounded-full bg-[#0F141E]" />
                       </span>
                     </button>
-
-                    <motion.button
-                      type="submit"
-                      whileHover={{ scale: submitting ? 1 : 1.015 }}
-                      whileTap={{ scale: submitting ? 1 : 0.985 }}
-                      disabled={submitting}
-                      className="btn-shimmer px-7 h-11 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs sm:text-sm font-extrabold flex items-center gap-2  disabled:opacity-50 cursor-pointer"
-                    >
-                      {submitting ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Send className="w-4 h-4" />
-                      )}
-                      {submitting ? 'Sending Invite...' : 'Send Battle Invitation'}
-                    </motion.button>
                   </div>
-                </>
-              )}
-            </form>
-          </SpotlightCard>
-
-          {/* Invitations Column */}
-          <div className="xl:col-span-4 min-w-0 space-y-5">
-            <SpotlightCard hoverLift={false} className="p-5 space-y-3.5 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Inbox className="w-4 h-4 text-[#A8D8E8]" />
-                  Incoming Challenges
-                </h2>
-                {pendingIncomingCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820]">
-                    {pendingIncomingCount} New
-                  </span>
-                )}
-              </div>
-
-              {incoming.length === 0 ? (
-                <div className="p-4 rounded-xl bg-white/[0.025] border border-dashed border-white/10 text-center space-y-1">
-                  <p className="text-xs font-semibold text-slate-300">No incoming challenges</p>
-                  <p className="text-[11px] text-[#91A4AE]">
-                    When a friend challenges you, it pops up here live.
-                  </p>
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  {incoming.map((c) => {
-                    const senderName = c.sender?.displayName || c.sender?.username || 'Friend';
-                    return (
-                      <div
-                        key={c.id}
-                        className={`p-3.5 rounded-2xl border space-y-3 transition-colors min-w-0 ${
-                          c.status === 'PENDING'
-                            ? 'bg-[#75C9C1]/12 border-[#75C9C1]/30'
-                            : 'bg-white/[0.03] border-white/[0.08]'
-                        }`}
-                      >
-                        <div className="flex items-start gap-2.5 min-w-0">
+
+                {/* Bottom CTA */}
+                <div className="pt-4 border-t border-white/[0.08]">
+                  <motion.button
+                    type="submit"
+                    whileHover={{ y: submitting ? 0 : -1 }}
+                    whileTap={{ scale: submitting ? 1 : 0.98 }}
+                    disabled={submitting}
+                    className="btn-shimmer w-full h-12 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-sm font-extrabold tracking-[0.08em] uppercase flex items-center justify-center gap-2 disabled:opacity-55 cursor-pointer"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Sending Challenge...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4" />
+                        Challenge Friend
+                      </>
+                    )}
+                  </motion.button>
+                </div>
+              </>
+            )}
+          </form>
+
+          {/* RIGHT: Tabbed Invitations Panel (Incoming | Sent — ONLY active tab shown) */}
+          <aside className="xl:col-span-5 min-w-0 rounded-2xl border border-white/[0.08] bg-[#171E2E] p-5 shadow-[0_14px_36px_rgba(4,8,16,0.36)] space-y-4">
+            <div className="relative grid grid-cols-2 border-b border-white/[0.08]">
+              {(
+                [
+                  { id: 'incoming', label: 'Incoming', count: incoming.length },
+                  { id: 'sent', label: 'Sent', count: outgoing.length },
+                ] as const
+              ).map((tab) => {
+                const active = inviteTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setInviteTab(tab.id)}
+                    className={`relative pb-3 text-xs font-display font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      active ? 'text-[#E2E8F0]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
+                        active
+                          ? 'bg-[#7C9BFF]/18 text-[#7C9BFF]'
+                          : 'bg-white/[0.05] text-[#718096]'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                    {active && (
+                      <motion.span
+                        layoutId="battle-invite-tab-bar"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-x-0 -bottom-px h-[2px] bg-[#7C9BFF]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="min-h-[260px] max-h-[600px] overflow-y-auto scrollbar-thin pr-0.5">
+              <AnimatePresence mode="wait">
+                {inviteTab === 'incoming' ? (
+                  <motion.div
+                    key="tab-incoming"
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={{ duration: 0.2, ease: MA_EASE }}
+                    className="space-y-3"
+                  >
+                    {incoming.length === 0 ? (
+                      <div className="py-14 px-4 rounded-xl bg-[#0F141E]/65 border border-dashed border-white/[0.10] text-center space-y-2">
+                        <Inbox className="w-7 h-7 text-[#718096] mx-auto" />
+                        <p className="text-sm font-semibold text-[#E2E8F0]">No incoming challenges</p>
+                        <p className="text-xs text-[#94A3B8]">
+                          When a friend invites you to a battle, it appears right here.
+                        </p>
+                      </div>
+                    ) : (
+                      incoming.map((c) => {
+                        const senderName = formatDisplayName(
+                          c.sender?.displayName || c.sender?.username || 'Friend',
+                        );
+                        const disp = getDisplayStatus(c);
+                        return (
                           <div
-                            className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(
-                              senderName,
-                            )} flex items-center justify-center text-xs font-bold text-white shrink-0`}
+                            key={c.id}
+                            className={`p-3.5 rounded-xl border space-y-3 transition-all duration-200 ${
+                              c.status === 'PENDING'
+                                ? 'bg-[#202A3D]/80 border-[#7C9BFF]/35'
+                                : 'bg-[#131A27] border-white/[0.08] hover:border-white/[0.14]'
+                            }`}
                           >
-                            {senderName.charAt(0).toUpperCase()}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-white truncate">{senderName}</p>
-                            <p className="text-[11px] text-slate-400 truncate">
-                              {c.examName} · {c.subjectName}
-                            </p>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${difficultyStyle(
-                              c.difficulty,
-                            )}`}
-                          >
-                            {c.difficulty}
-                          </span>
-                        </div>
+                            <div className="flex items-start gap-3 min-w-0">
+                              <UserAvatar
+                                name={senderName}
+                                src={c.sender?.avatarUrl}
+                                size="md"
+                                borderTone="border-[#171E2E]"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-semibold text-[#E2E8F0] truncate">
+                                  {senderName}
+                                </p>
+                                <p className="text-xs text-[#94A3B8] truncate">
+                                  {c.examName} · {c.subjectName}
+                                </p>
+                              </div>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${difficultyBadge(
+                                  c.difficulty,
+                                )}`}
+                              >
+                                {c.difficulty}
+                              </span>
+                            </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-300">
-                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
-                            {c.questionCount}Q
-                          </span>
-                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
-                            {c.timePerQuestionSec}s / Q
-                          </span>
-                        </div>
-
-                        {c.status === 'PENDING' ? (
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleAccept(c.id)}
-                              disabled={acceptingId === c.id}
-                              className="flex-1 h-9 rounded-xl bg-[#22C55E] hover:bg-emerald-400 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50 cursor-pointer"
-                            >
-                              {acceptingId === c.id ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Check className="w-3.5 h-3.5" />
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-[#94A3B8]">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-2 py-0.5 rounded-lg bg-[#0F141E] border border-white/[0.08]">
+                                  {c.questionCount}Q
+                                </span>
+                                <span className="px-2 py-0.5 rounded-lg bg-[#0F141E] border border-white/[0.08]">
+                                  {c.timePerQuestionSec}s / Q
+                                </span>
+                              </div>
+                              {c.status !== 'PENDING' && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusStyle(
+                                    disp.styleKey,
+                                  )}`}
+                                >
+                                  {disp.label}
+                                </span>
                               )}
-                              {acceptingId === c.id ? 'Starting...' : 'Accept Battle'}
-                            </button>
-                            <button
-                              onClick={() => handleReject(c.id)}
-                              disabled={acceptingId === c.id}
-                              className="px-3 h-9 rounded-xl bg-white/[0.05] border border-white/10 text-[#E99A9A] hover:bg-rose-500/15 cursor-pointer"
-                              aria-label="Decline challenge"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ) : c.battleId && c.battleStatus === 'COMPLETED' ? (
-                          <Link
-                            href={`/studymate/battles/${c.battleId}/results`}
-                            className="w-full h-8 rounded-xl bg-white/[0.06] border border-[#8BCBB0]/28 hover:bg-[#8BCBB0]/14 text-[#8BCBB0] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                          >
-                            <Trophy className="w-3.5 h-3.5" />
-                            View Results <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        ) : c.battleId && c.battleStatus !== 'CANCELLED' ? (
-                          <Link
-                            href={`/studymate/battles/${c.battleId}`}
-                            className="inline-flex items-center gap-1.5 text-xs text-[#A8D8E8] font-bold hover:text-[#A8D8E8]"
-                          >
-                            Open Battle Room <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        ) : (
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusStyle(
-                              getDisplayStatus(c).styleKey,
-                            )}`}
-                          >
-                            {getDisplayStatus(c).label}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </SpotlightCard>
-
-            <SpotlightCard hoverLift={false} className="p-5 space-y-3.5 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Send className="w-4 h-4 text-slate-200" />
-                  Sent Invitations
-                </h2>
-                <span className="text-[11px] font-semibold text-slate-400">{outgoing.length}</span>
-              </div>
-
-              {outgoing.length === 0 ? (
-                <div className="p-4 rounded-xl bg-white/[0.025] border border-dashed border-white/10 text-center space-y-1">
-                  <p className="text-xs font-semibold text-slate-300">No invitations sent yet</p>
-                  <p className="text-[11px] text-[#91A4AE]">
-                    Challenge a friend from the form to start a match.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2.5 max-h-[380px] overflow-y-auto scrollbar-thin pr-1">
-                  {outgoing.map((c) => {
-                    const receiverName =
-                      c.receiver?.displayName || c.receiver?.username || 'Friend';
-                    const displayStatus = getDisplayStatus(c);
-                    const isCompleted = c.battleStatus === 'COMPLETED';
-                    const isCancelled = c.battleStatus === 'CANCELLED';
-                    return (
-                      <div
-                        key={c.id}
-                        className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08] hover:border-white/15 transition-colors space-y-2.5 min-w-0"
-                      >
-                        <div className="flex items-start justify-between gap-2 min-w-0">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div
-                              className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(
-                                receiverName,
-                              )} flex items-center justify-center text-xs font-bold text-white shrink-0`}
-                            >
-                              {receiverName.charAt(0).toUpperCase()}
                             </div>
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-white truncate">
-                                To {receiverName}
-                              </p>
-                              <p className="text-[11px] text-slate-400 truncate">
-                                {c.examName} · {c.questionCount}Q
-                              </p>
-                            </div>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${statusStyle(
-                              displayStatus.styleKey,
-                            )}`}
-                          >
-                            {displayStatus.label}
-                          </span>
-                        </div>
 
-                        {c.battleId && isCompleted ? (
-                          <Link
-                            href={`/studymate/battles/${c.battleId}/results`}
-                            className="w-full h-8 rounded-xl bg-white/[0.06] border border-[#8BCBB0]/28 hover:bg-[#8BCBB0]/14 text-[#8BCBB0] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                          >
-                            <Trophy className="w-3.5 h-3.5" />
-                            View Results <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        ) : c.battleId && !isCancelled ? (
-                          <Link
-                            href={`/studymate/battles/${c.battleId}`}
-                            className="w-full h-8 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                          >
-                            Join Arena <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        ) : null}
+                            {c.status === 'PENDING' ? (
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleAccept(c.id)}
+                                  disabled={acceptingId === c.id}
+                                  className="flex-1 h-9 rounded-xl bg-[#6EE7B7] hover:bg-[#82ecc3] text-[#0F141E] text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                                >
+                                  {acceptingId === c.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Check className="w-3.5 h-3.5" />
+                                  )}
+                                  {acceptingId === c.id ? 'Starting...' : 'Accept'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReject(c.id)}
+                                  disabled={acceptingId === c.id}
+                                  className="px-4 h-9 rounded-xl bg-[#0F141E] border border-white/[0.10] text-xs font-semibold text-[#F29B9B] hover:bg-[#F29B9B]/12 transition-all active:scale-95 cursor-pointer"
+                                >
+                                  Decline
+                                </button>
+                              </div>
+                            ) : c.battleId && c.battleStatus === 'COMPLETED' ? (
+                              <Link
+                                href={`/studymate/battles/${c.battleId}/results`}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6EE7B7] hover:text-[#8df0c9] transition-colors"
+                              >
+                                <Trophy className="w-3.5 h-3.5" />
+                                View Results →
+                              </Link>
+                            ) : c.battleId && c.battleStatus !== 'CANCELLED' ? (
+                              <Link
+                                href={`/studymate/battles/${c.battleId}`}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C9BFF] hover:text-[#93AEFF] transition-colors"
+                              >
+                                Join Battle Room →
+                              </Link>
+                            ) : null}
+                          </div>
+                        );
+                      })
+                    )}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="tab-sent"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -10 }}
+                    transition={{ duration: 0.2, ease: MA_EASE }}
+                    className="space-y-3"
+                  >
+                    {outgoing.length === 0 ? (
+                      <div className="py-14 px-4 rounded-xl bg-[#0F141E]/65 border border-dashed border-white/[0.10] text-center space-y-2">
+                        <Send className="w-7 h-7 text-[#718096] mx-auto" />
+                        <p className="text-sm font-semibold text-[#E2E8F0]">No sent challenges yet</p>
+                        <p className="text-xs text-[#94A3B8]">
+                          Use the builder on the left to challenge a friend.
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </SpotlightCard>
-          </div>
+                    ) : (
+                      outgoing.map((c) => {
+                        const receiverName = formatDisplayName(
+                          c.receiver?.displayName || c.receiver?.username || 'Friend',
+                        );
+                        const disp = getDisplayStatus(c);
+                        const isCompleted = c.battleStatus === 'COMPLETED';
+                        const isCancelled = c.battleStatus === 'CANCELLED';
+                        return (
+                          <div
+                            key={c.id}
+                            className="p-3.5 rounded-xl bg-[#131A27] border border-white/[0.08] hover:border-[#7C9BFF]/25 transition-all space-y-2.5 min-w-0"
+                          >
+                            <div className="flex items-start justify-between gap-2.5 min-w-0">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <UserAvatar
+                                  name={receiverName}
+                                  src={c.receiver?.avatarUrl}
+                                  size="md"
+                                  borderTone="border-[#131A27]"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-[#E2E8F0] truncate">
+                                    {receiverName}
+                                  </p>
+                                  <p className="text-xs text-[#94A3B8] truncate">
+                                    {c.examName} · {c.questionCount}Q · {c.timePerQuestionSec}s
+                                  </p>
+                                </div>
+                              </div>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${statusStyle(
+                                  disp.styleKey,
+                                )}`}
+                              >
+                                {disp.label}
+                              </span>
+                            </div>
+
+                            {c.battleId && isCompleted ? (
+                              <Link
+                                href={`/studymate/battles/${c.battleId}/results`}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6EE7B7] hover:text-[#8df0c9] transition-colors"
+                              >
+                                <Trophy className="w-3.5 h-3.5" />
+                                View Results →
+                              </Link>
+                            ) : c.battleId && !isCancelled ? (
+                              <Link
+                                href={`/studymate/battles/${c.battleId}`}
+                                className="w-full h-9 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                              >
+                                Join Arena →
+                              </Link>
+                            ) : null}
+                          </div>
+                        );
+                      })
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </aside>
         </div>
       </div>
+
       {/* Searchable Friend Picker Pop-Up Modal */}
       <AnimatePresence>
         {friendPickerOpen && (
@@ -997,20 +1043,20 @@ function ChallengesPageContent() {
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 w-full max-w-md rounded-3xl border border-white/15 bg-[#1B2933] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
+              transition={{ duration: 0.2, ease: MA_EASE }}
+              className="relative z-10 w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#171E2E] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
             >
               <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-extrabold text-white">Choose an Opponent</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-base font-bold text-[#E2E8F0]">Choose an Opponent</h3>
+                  <p className="text-xs text-[#94A3B8]">
                     {friends.length} friend{friends.length === 1 ? '' : 's'} · {onlineCount} online
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setFriendPickerOpen(false)}
-                  className="p-1.5 rounded-xl bg-white/[0.05] text-slate-400 hover:text-white cursor-pointer"
+                  className="p-1.5 rounded-xl bg-[#202A3D] text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
                   aria-label="Close friend selector"
                 >
                   <X className="w-4 h-4" />
@@ -1019,14 +1065,14 @@ function ChallengesPageContent() {
 
               <div className="p-4 border-b border-white/[0.06] space-y-3">
                 <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[#718096] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     autoFocus
                     value={friendSearch}
                     onChange={(e) => setFriendSearch(e.target.value)}
                     placeholder="Search by name or @username..."
-                    className="w-full h-10 pl-10 pr-4 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1]"
+                    className="w-full h-10 pl-10 pr-4 rounded-xl glass-input text-xs text-[#E2E8F0] placeholder-[#718096]"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -1035,10 +1081,10 @@ function ChallengesPageContent() {
                       key={tab}
                       type="button"
                       onClick={() => setFriendFilter(tab)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                         friendFilter === tab
-                          ? 'bg-[#75C9C1]/14 border-[#75C9C1]/35 text-[#A8D8E8]'
-                          : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-[#101820]'
+                          ? 'bg-[#7C9BFF]/18 border-[#7C9BFF]/40 text-[#7C9BFF]'
+                          : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0]'
                       }`}
                     >
                       {tab === 'all' ? `All (${friends.length})` : `Online (${onlineCount})`}
@@ -1049,7 +1095,7 @@ function ChallengesPageContent() {
 
               <div className="p-3 overflow-y-auto scrollbar-thin space-y-1.5 flex-1">
                 {filteredFriends.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-400">
+                  <p className="py-8 text-center text-xs text-[#94A3B8]">
                     No matching friends found.
                   </p>
                 ) : (
@@ -1063,34 +1109,29 @@ function ChallengesPageContent() {
                           setFriendUserId(f.userId);
                           setFriendPickerOpen(false);
                         }}
-                        className={`w-full p-3 rounded-2xl border flex items-center gap-3 text-left transition-all cursor-pointer ${
+                        className={`w-full p-3 rounded-xl border flex items-center gap-3 text-left transition-all cursor-pointer ${
                           selected
-                            ? 'bg-[#75C9C1]/14 border-[#75C9C1]/40'
-                            : 'bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.06]'
+                            ? 'bg-[#7C9BFF]/14 border-[#7C9BFF]/40'
+                            : 'bg-[#131A27] border-white/[0.06] hover:bg-[#202A3D]'
                         }`}
                       >
-                        <div className="relative shrink-0">
-                          <div
-                            className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatarGradient(
-                              f.displayName,
-                            )} flex items-center justify-center font-bold text-sm text-white`}
-                          >
-                            {f.displayName.charAt(0).toUpperCase()}
-                          </div>
-                          <span
-                            className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#15212B] ${
-                              f.isOnline ? 'bg-emerald-400' : 'bg-slate-500'
-                            }`}
-                          />
-                        </div>
+                        <UserAvatar
+                          name={f.displayName}
+                          src={f.avatarUrl}
+                          size="md"
+                          isOnline={f.isOnline}
+                          borderTone="border-[#171E2E]"
+                        />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-white truncate">{f.displayName}</p>
-                          <p className="text-[11px] text-slate-400 truncate">
+                          <p className="text-sm font-semibold text-[#E2E8F0] truncate">
+                            {formatDisplayName(f.displayName)}
+                          </p>
+                          <p className="text-[11px] text-[#94A3B8] truncate">
                             @{f.username} · {f.isOnline ? 'Online' : 'Offline'}
                           </p>
                         </div>
                         {selected && (
-                          <span className="w-6 h-6 rounded-full bg-[#75C9C1] hover:bg-[#8BD4CD] flex items-center justify-center text-[#101820] shrink-0">
+                          <span className="w-6 h-6 rounded-full bg-[#7C9BFF] flex items-center justify-center text-[#0F141E] shrink-0">
                             <Check className="w-3.5 h-3.5" />
                           </span>
                         )}
@@ -1111,8 +1152,8 @@ export default function ChallengesPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#101820]">
-          <Loader2 className="w-6 h-6 animate-spin text-[#A8D8E8]" />
+        <div className="min-h-screen flex items-center justify-center bg-[#0F141E]">
+          <Loader2 className="w-6 h-6 animate-spin text-[#7C9BFF]" />
         </div>
       }
     >

@@ -71,7 +71,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
             key={`h2-${i}`}
             className="flex items-center gap-2.5 text-base sm:text-[17px] font-bold text-white mt-5 mb-2.5 tracking-tight"
           >
-            <span className="w-1 h-5 rounded-full bg-gradient-to-b from-[#75C9C1] to-[#A8D8E8] shrink-0" />
+            <span className="w-1 h-5 rounded-full bg-gradient-to-b from-[#7C9BFF] to-[#93AEFF] shrink-0" />
             <span>{renderInline(text)}</span>
           </h3>,
         );
@@ -79,9 +79,9 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
         blocks.push(
           <h4
             key={`h3-${i}`}
-            className="flex items-center gap-2 text-sm sm:text-[15px] font-bold text-[#A8D8E8] mt-4 mb-2"
+            className="flex items-center gap-2 text-sm sm:text-[15px] font-bold text-[#93AEFF] mt-4 mb-2"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-[#75C9C1] shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#7C9BFF] shrink-0" />
             <span>{renderInline(text)}</span>
           </h4>,
         );
@@ -128,9 +128,9 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
         >
           <table className="w-full text-left text-xs sm:text-[13px] border-collapse">
             <thead>
-              <tr className="bg-[#75C9C1]/12 border-b border-white/10">
+              <tr className="bg-[#7C9BFF]/12 border-b border-white/10">
                 {headers.map((h, hi) => (
-                  <th key={hi} className="px-3.5 py-2.5 font-bold text-[#A8D8E8] whitespace-nowrap">
+                  <th key={hi} className="px-3.5 py-2.5 font-bold text-[#93AEFF] whitespace-nowrap">
                     {renderInline(h)}
                   </th>
                 ))}
@@ -166,7 +166,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
       blocks.push(
         <blockquote
           key={`bq-${i}`}
-          className="my-3 pl-4 pr-3.5 py-2.5 rounded-r-xl border-l-2 border-[#75C9C1] bg-[#75C9C1]/12 text-xs sm:text-[13.5px] text-[#E8EEF1] leading-relaxed space-y-1"
+          className="my-3 pl-4 pr-3.5 py-2.5 rounded-r-xl border-l-2 border-[#7C9BFF] bg-[#7C9BFF]/12 text-xs sm:text-[13.5px] text-[#E2E8F0] leading-relaxed space-y-1"
         >
           {quoteLines.map((ql, idx) => (
             <p key={idx}>{renderInline(ql)}</p>
@@ -213,7 +213,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
               className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-3.5 py-2.5"
             >
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 w-5 h-5 rounded-md bg-[#75C9C1]/14 border border-[#75C9C1]/30 text-[#A8D8E8] text-[11px] font-bold flex items-center justify-center shrink-0">
+                <span className="mt-0.5 w-5 h-5 rounded-md bg-[#7C9BFF]/14 border border-[#7C9BFF]/30 text-[#93AEFF] text-[11px] font-bold flex items-center justify-center shrink-0">
                   {item.num}
                 </span>
                 <div className="text-[13.5px] sm:text-sm text-slate-100 leading-relaxed flex-1">
@@ -227,7 +227,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
                       key={sbi}
                       className="flex items-start gap-2 text-xs sm:text-[13.5px] text-slate-300 leading-relaxed"
                     >
-                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#75C9C1]/80 shrink-0" />
+                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#7C9BFF]/80 shrink-0" />
                       <span>{renderInline(sb)}</span>
                     </li>
                   ))}
@@ -266,7 +266,7 @@ export function AiMarkdown({ content }: AiMarkdownProps) {
                 className={`mt-2 rounded-full shrink-0 ${
                   item.level > 0
                     ? 'w-1.5 h-1.5 border border-sky-400/70'
-                    : 'w-1.5 h-1.5 bg-[#75C9C1]'
+                    : 'w-1.5 h-1.5 bg-[#7C9BFF]'
                 }`}
               />
               <span>{renderInline(item.text)}</span>
@@ -316,7 +316,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   };
 
   return (
-    <div className="my-3 rounded-xl border border-white/10 bg-[#101820] overflow-hidden">
+    <div className="my-3 rounded-xl border border-white/10 bg-[#0F141E] overflow-hidden">
       <div className="flex items-center justify-between px-3.5 py-2 bg-white/[0.04] border-b border-white/[0.08] text-[10px] font-mono text-slate-400">
         <span className="uppercase tracking-wider">{lang || 'code'}</span>
         <button
@@ -324,11 +324,11 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           onClick={handleCopy}
           className="inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
         >
-          {copied ? <Check className="w-3 h-3 text-[#8BCBB0]" /> : <Copy className="w-3 h-3" />}
+          {copied ? <Check className="w-3 h-3 text-[#6EE7B7]" /> : <Copy className="w-3 h-3" />}
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <pre className="p-3.5 overflow-x-auto text-xs font-mono text-[#E8EEF1] leading-relaxed">
+      <pre className="p-3.5 overflow-x-auto text-xs font-mono text-[#E2E8F0] leading-relaxed">
         <code>{code}</code>
       </pre>
     </div>
@@ -361,7 +361,7 @@ function renderInline(text: string): ReactNode[] {
       );
     } else if (token.startsWith('*') && token.endsWith('*')) {
       nodes.push(
-        <em key={keyIdx++} className="italic text-[#75C9C1] font-medium">
+        <em key={keyIdx++} className="italic text-[#7C9BFF] font-medium">
           {token.slice(1, -1)}
         </em>,
       );
@@ -369,7 +369,7 @@ function renderInline(text: string): ReactNode[] {
       nodes.push(
         <code
           key={keyIdx++}
-          className="px-1.5 py-0.5 rounded-md bg-[#75C9C1]/12 border border-[#75C9C1]/24 text-[#A8D8E8] font-mono text-[12px]"
+          className="px-1.5 py-0.5 rounded-md bg-[#7C9BFF]/12 border border-[#7C9BFF]/24 text-[#93AEFF] font-mono text-[12px]"
         >
           {token.slice(1, -1)}
         </code>,

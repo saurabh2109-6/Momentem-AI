@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { MomentumLogo } from '@/components/MomentumLogo';
 import { MA_EASE } from '@/components/ui/MotionPrimitives';
+import { SlidingDateStrip, type SlidingDateItem } from '@/components/ui/UiKit';
 
 export interface CalendarGoal {
   id: string;
@@ -43,14 +44,9 @@ interface CalendarWorkspaceProps<T extends CalendarGoal = CalendarGoal> {
   onSelectDate: (dateStr: string) => void;
   onShiftStrip: (days: number) => void;
   onJumpToday: () => void;
-  dateStrip: Array<{
-    dateStr: string;
-    dayNum: number;
-    monthShort: string;
-    dayName: string;
-    isToday: boolean;
-    goalCount: number;
-  }>;
+  stripKey: string;
+  stripDirection: number;
+  dateStrip: SlidingDateItem[];
   onToggleGoal: (goal: T) => void | Promise<void>;
   onEditGoal: (goal: T) => void;
   onArchiveGoal: (goal: T, e: React.MouseEvent) => void | Promise<void>;
@@ -89,23 +85,23 @@ function parseKeyLocal(key: string): Date {
 const PRIORITY_STYLES = {
   LOW: {
     label: 'Low',
-    bar: 'bg-[#75C9C1]',
-    badge: 'bg-[#75C9C1]/12 text-[#75C9C1] border-[#75C9C1]/28',
+    bar: 'bg-[#6EE7B7]',
+    badge: 'bg-[#6EE7B7]/12 text-[#6EE7B7] border-[#6EE7B7]/28',
   },
   MEDIUM: {
     label: 'Medium',
-    bar: 'bg-[#A8D8E8]',
-    badge: 'bg-[#A8D8E8]/12 text-[#A8D8E8] border-[#A8D8E8]/28',
+    bar: 'bg-[#7C9BFF]',
+    badge: 'bg-[#7C9BFF]/12 text-[#7C9BFF] border-[#7C9BFF]/28',
   },
   HIGH: {
     label: 'High',
-    bar: 'bg-[#E6CFA8]',
-    badge: 'bg-[#E6CFA8]/12 text-[#E6CFA8] border-[#E6CFA8]/28',
+    bar: 'bg-[#F6C87E]',
+    badge: 'bg-[#F6C87E]/12 text-[#F6C87E] border-[#F6C87E]/28',
   },
   URGENT: {
     label: 'Urgent',
-    bar: 'bg-[#E99A9A]',
-    badge: 'bg-[#E99A9A]/12 text-[#E99A9A] border-[#E99A9A]/30',
+    bar: 'bg-[#F29B9B]',
+    badge: 'bg-[#F29B9B]/12 text-[#F29B9B] border-[#F29B9B]/30',
   },
 } as const;
 
@@ -137,6 +133,8 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
     onSelectDate,
     onShiftStrip,
     onJumpToday,
+    stripKey,
+    stripDirection,
     dateStrip,
     onToggleGoal,
     onEditGoal,
@@ -357,18 +355,18 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
         className="group grid grid-cols-[58px_1fr] sm:grid-cols-[72px_1fr] gap-3 sm:gap-4 items-stretch"
       >
         {/* Left Vertical Time Rail */}
-        <div className="flex flex-col items-end pt-3 pr-2 border-r border-[#C8E1E6]/10 relative">
-          <span className="font-display text-[11px] font-semibold text-[#A8D8E8] tabular-nums whitespace-nowrap">
+        <div className="flex flex-col items-end pt-3 pr-2 border-r border-[#FFFFFF]/10 relative">
+          <span className="font-display text-[11px] font-semibold text-[#93AEFF] tabular-nums whitespace-nowrap">
             {timeLabel}
           </span>
           {showDate && (
-            <span className="text-[10px] text-[#91A4AE] mt-0.5 whitespace-nowrap">
+            <span className="text-[10px] text-[#94A3B8] mt-0.5 whitespace-nowrap">
               {dateLabel}
             </span>
           )}
           <span
-            className={`absolute -right-[4px] top-[15px] w-[7px] h-[7px] rounded-full border border-[#101820] ${
-              isCompleted ? 'bg-[#8BCBB0]' : isArchived ? 'bg-[#E6CFA8]' : pStyle.bar
+            className={`absolute -right-[4px] top-[15px] w-[7px] h-[7px] rounded-full border border-[#0F141E] ${
+              isCompleted ? 'bg-[#6EE7B7]' : isArchived ? 'bg-[#F6C87E]' : pStyle.bar
             }`}
           />
         </div>
@@ -377,13 +375,13 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
         <div
           className={`relative rounded-2xl border p-4 transition-all ${
             isCompleted
-              ? 'bg-[#15212B]/80 border-[#8BCBB0]/25'
-              : 'bg-[#1B2933] border-[#C8E1E6]/10 hover:border-[#75C9C1]/35 hover:bg-[#1E2E39]'
+              ? 'bg-[#131A27]/80 border-[#6EE7B7]/25'
+              : 'bg-[#171E2E] border-[#FFFFFF]/10 hover:border-[#7C9BFF]/35 hover:bg-[#1C2538]'
           }`}
         >
           <span
             className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full ${
-              isCompleted ? 'bg-[#8BCBB0]' : isArchived ? 'bg-[#E6CFA8]' : pStyle.bar
+              isCompleted ? 'bg-[#6EE7B7]' : isArchived ? 'bg-[#F6C87E]' : pStyle.bar
             }`}
           />
 
@@ -399,8 +397,8 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                 aria-label={isCompleted ? 'Mark incomplete' : 'Mark completed'}
                 className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all ${
                   isCompleted
-                    ? 'bg-[#8BCBB0] border-[#8BCBB0] text-[#101820]'
-                    : 'border-[#91A4AE]/50 hover:border-[#75C9C1] bg-[#101820]/60'
+                    ? 'bg-[#6EE7B7] border-[#6EE7B7] text-[#0F141E]'
+                    : 'border-[#94A3B8]/50 hover:border-[#7C9BFF] bg-[#0F141E]/60'
                 } ${isReadOnly ? 'cursor-default opacity-75' : 'cursor-pointer active:scale-90'}`}
               >
                 <AnimatePresence>
@@ -425,7 +423,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                 >
                   <p
                     className={`text-sm font-semibold transition-colors break-words ${
-                      isCompleted ? 'line-through text-[#91A4AE]' : 'text-[#E8EEF1]'
+                      isCompleted ? 'line-through text-[#94A3B8]' : 'text-[#E2E8F0]'
                     }`}
                   >
                     {g.title}
@@ -436,22 +434,22 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
                       isCompleted
-                        ? 'bg-[#8BCBB0]/14 text-[#8BCBB0] border-[#8BCBB0]/28'
+                        ? 'bg-[#6EE7B7]/14 text-[#6EE7B7] border-[#6EE7B7]/28'
                         : pStyle.badge
                     }`}
                   >
                     {isCompleted ? 'Completed' : isArchived ? 'Archived' : pStyle.label}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-[#91A4AE]">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[#94A3B8]">
                     <Clock className="w-3 h-3" />
                     {g.estimatedTime || 30} min
                   </span>
-                  <span className="text-[11px] text-[#91A4AE]/80">· {g.category || 'Study'}</span>
+                  <span className="text-[11px] text-[#94A3B8]/80">· {g.category || 'Study'}</span>
                   {g.description && (
                     <button
                       type="button"
                       onClick={() => setExpandedTaskId(isExpanded ? null : g.id)}
-                      className="inline-flex items-center gap-0.5 text-[11px] text-[#75C9C1] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-0.5 text-[11px] text-[#7C9BFF] hover:underline cursor-pointer"
                     >
                       Details
                       <ChevronDown
@@ -467,7 +465,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="text-xs text-[#91A4AE] leading-relaxed mt-2.5 pt-2.5 border-t border-[#C8E1E6]/10 overflow-hidden"
+                      className="text-xs text-[#94A3B8] leading-relaxed mt-2.5 pt-2.5 border-t border-[#FFFFFF]/10 overflow-hidden"
                     >
                       {g.description}
                     </motion.p>
@@ -481,7 +479,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                 <button
                   type="button"
                   onClick={() => onEditGoal(g)}
-                  className="p-1.5 rounded-lg text-[#91A4AE] hover:text-[#E8EEF1] hover:bg-[#24343E] transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D] transition-colors cursor-pointer"
                   title="Edit task"
                   aria-label="Edit task"
                 >
@@ -490,7 +488,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                 <button
                   type="button"
                   onClick={(e) => onArchiveGoal(g, e)}
-                  className="p-1.5 rounded-lg text-[#91A4AE] hover:text-[#E6CFA8] hover:bg-[#24343E] transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F6C87E] hover:bg-[#202A3D] transition-colors cursor-pointer"
                   title={isArchived ? 'Restore task' : 'Archive task'}
                   aria-label={isArchived ? 'Restore task' : 'Archive task'}
                 >
@@ -499,7 +497,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                 <button
                   type="button"
                   onClick={(e) => onDeleteGoal(g.id, e)}
-                  className="p-1.5 rounded-lg text-[#91A4AE] hover:text-[#E99A9A] hover:bg-[#E99A9A]/12 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F29B9B] hover:bg-[#F29B9B]/12 transition-colors cursor-pointer"
                   title="Delete task"
                   aria-label="Delete task"
                 >
@@ -515,16 +513,16 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
 
   const renderComposerForm = (inDrawer = false) => (
     <form onSubmit={handleComposerSubmit} className="space-y-4">
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#C8E1E6]/10">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#FFFFFF]/10">
         <div>
-          <h3 className="font-heading text-sm font-bold text-[#E8EEF1]">Create New Task</h3>
-          <p className="text-[11px] text-[#91A4AE] mt-0.5">Schedule today or upcoming days</p>
+          <h3 className="font-heading text-sm font-bold text-[#E2E8F0]">Create New Task</h3>
+          <p className="text-[11px] text-[#94A3B8] mt-0.5">Schedule today or upcoming days</p>
         </div>
         {inDrawer && (
           <button
             type="button"
             onClick={() => setMobileComposerOpen(false)}
-            className="p-1.5 rounded-lg text-[#91A4AE] hover:text-[#E8EEF1] cursor-pointer"
+            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
             aria-label="Close composer"
           >
             <X className="w-4 h-4" />
@@ -538,7 +536,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="px-3 py-2 rounded-xl bg-[#E99A9A]/12 border border-[#E99A9A]/30 text-[11px] text-[#E99A9A]"
+            className="px-3 py-2 rounded-xl bg-[#F29B9B]/12 border border-[#F29B9B]/30 text-[11px] text-[#F29B9B]"
           >
             {validationMsg}
           </motion.div>
@@ -548,7 +546,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="px-3 py-2 rounded-xl bg-[#8BCBB0]/14 border border-[#8BCBB0]/30 text-[11px] text-[#8BCBB0] font-medium flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl bg-[#6EE7B7]/14 border border-[#6EE7B7]/30 text-[11px] text-[#6EE7B7] font-medium flex items-center gap-1.5"
           >
             <Check className="w-3.5 h-3.5" /> Added to your schedule
           </motion.div>
@@ -557,7 +555,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
 
       {/* Date */}
       <div className="space-y-1.5">
-        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#91A4AE] block">
+        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#94A3B8] block">
           Schedule Date
         </label>
         <input
@@ -569,13 +567,13 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             const picked = e.target.value;
             onChangeNewGoalDate(picked && picked >= todayKey ? picked : todayKey);
           }}
-          className="w-full h-10 px-3 rounded-xl bg-[#101820] border border-[#C8E1E6]/12 text-xs text-[#E8EEF1] focus:outline-none focus:border-[#75C9C1] transition-colors"
+          className="w-full h-10 px-3 rounded-xl bg-[#0F141E] border border-[#FFFFFF]/12 text-xs text-[#E2E8F0] focus:outline-none focus:border-[#7C9BFF] transition-colors"
         />
       </div>
 
       {/* Title */}
       <div className="space-y-1.5">
-        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#91A4AE] block">
+        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#94A3B8] block">
           Task Title
         </label>
         <input
@@ -588,13 +586,13 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             if (validationMsg) setValidationMsg(null);
           }}
           placeholder="e.g. Revise Indian Polity notes"
-          className="w-full h-10 px-3.5 rounded-xl bg-[#101820] border border-[#C8E1E6]/12 text-sm text-[#E8EEF1] placeholder-[#91A4AE]/60 focus:outline-none focus:border-[#75C9C1] transition-colors"
+          className="w-full h-10 px-3.5 rounded-xl bg-[#0F141E] border border-[#FFFFFF]/12 text-sm text-[#E2E8F0] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#7C9BFF] transition-colors"
         />
       </div>
 
       {/* Description */}
       <div className="space-y-1.5">
-        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#91A4AE] block">
+        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#94A3B8] block">
           Description
         </label>
         <textarea
@@ -602,25 +600,25 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
           value={newGoalDescription}
           onChange={(e) => onChangeNewGoalDescription(e.target.value)}
           placeholder="Key sub-topics or notes (optional)"
-          className="w-full px-3.5 py-2.5 rounded-xl bg-[#101820] border border-[#C8E1E6]/12 text-xs text-[#E8EEF1] placeholder-[#91A4AE]/60 focus:outline-none focus:border-[#75C9C1] transition-colors resize-none"
+          className="w-full px-3.5 py-2.5 rounded-xl bg-[#0F141E] border border-[#FFFFFF]/12 text-xs text-[#E2E8F0] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#7C9BFF] transition-colors resize-none"
         />
       </div>
 
       {/* Time & Duration */}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#91A4AE] block">
+          <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#94A3B8] block">
             Start Time
           </label>
           <input
             type="time"
             value={newGoalTime}
             onChange={(e) => onChangeNewGoalTime(e.target.value)}
-            className="w-full h-10 px-3 rounded-xl bg-[#101820] border border-[#C8E1E6]/12 text-xs text-[#E8EEF1] focus:outline-none focus:border-[#75C9C1] transition-colors"
+            className="w-full h-10 px-3 rounded-xl bg-[#0F141E] border border-[#FFFFFF]/12 text-xs text-[#E2E8F0] focus:outline-none focus:border-[#7C9BFF] transition-colors"
           />
         </div>
         <div className="space-y-1.5">
-          <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#91A4AE] block">
+          <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#94A3B8] block">
             Duration (min)
           </label>
           <input
@@ -629,7 +627,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             max={480}
             value={newGoalEstimated}
             onChange={(e) => onChangeNewGoalEstimated(Number(e.target.value))}
-            className="w-full h-10 px-3 rounded-xl bg-[#101820] border border-[#C8E1E6]/12 text-xs text-[#E8EEF1] focus:outline-none focus:border-[#75C9C1] transition-colors"
+            className="w-full h-10 px-3 rounded-xl bg-[#0F141E] border border-[#FFFFFF]/12 text-xs text-[#E2E8F0] focus:outline-none focus:border-[#7C9BFF] transition-colors"
           />
         </div>
       </div>
@@ -642,8 +640,8 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             onClick={() => onChangeNewGoalEstimated(m)}
             className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
               newGoalEstimated === m
-                ? 'bg-[#75C9C1]/18 border-[#75C9C1]/40 text-[#75C9C1]'
-                : 'bg-[#101820]/70 border-[#C8E1E6]/10 text-[#91A4AE] hover:text-[#E8EEF1]'
+                ? 'bg-[#7C9BFF]/18 border-[#7C9BFF]/40 text-[#7C9BFF]'
+                : 'bg-[#0F141E]/70 border-[#FFFFFF]/10 text-[#94A3B8] hover:text-[#E2E8F0]'
             }`}
           >
             {m}m
@@ -653,10 +651,10 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
 
       {/* Animated Priority Selector */}
       <div className="space-y-1.5">
-        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#91A4AE] block">
+        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#94A3B8] block">
           Priority
         </label>
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#101820] border border-[#C8E1E6]/10">
+        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0F141E] border border-[#FFFFFF]/10">
           {(['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const).map((lvl) => {
             const active = newGoalPriority === lvl;
             return (
@@ -665,7 +663,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                 type="button"
                 onClick={() => onChangeNewGoalPriority(lvl)}
                 className={`relative z-10 h-8 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  active ? 'text-[#101820]' : 'text-[#91A4AE] hover:text-[#E8EEF1]'
+                  active ? 'text-[#0F141E]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
                 }`}
               >
                 {active && (
@@ -684,7 +682,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
 
       {/* Category */}
       <div className="space-y-1.5">
-        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#91A4AE] block">
+        <label className="text-[10px] uppercase font-display font-semibold tracking-[0.16em] text-[#94A3B8] block">
           Category
         </label>
         <input
@@ -692,7 +690,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
           value={newGoalCategory}
           onChange={(e) => onChangeNewGoalCategory(e.target.value)}
           placeholder="Study, Work, Health"
-          className="w-full h-9 px-3 rounded-xl bg-[#101820] border border-[#C8E1E6]/12 text-xs text-[#E8EEF1] placeholder-[#91A4AE]/60 focus:outline-none focus:border-[#75C9C1] transition-colors"
+          className="w-full h-9 px-3 rounded-xl bg-[#0F141E] border border-[#FFFFFF]/12 text-xs text-[#E2E8F0] placeholder-[#94A3B8]/60 focus:outline-none focus:border-[#7C9BFF] transition-colors"
         />
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {CATEGORY_CHIPS.map((cat) => (
@@ -702,8 +700,8 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
               onClick={() => onChangeNewGoalCategory(cat)}
               className={`px-2 py-0.5 rounded-md text-[10px] border transition-colors cursor-pointer ${
                 newGoalCategory === cat
-                  ? 'border-[#A8D8E8]/40 bg-[#A8D8E8]/12 text-[#A8D8E8]'
-                  : 'border-[#C8E1E6]/10 text-[#91A4AE] hover:text-[#E8EEF1]'
+                  ? 'border-[#93AEFF]/40 bg-[#93AEFF]/12 text-[#93AEFF]'
+                  : 'border-[#FFFFFF]/10 text-[#94A3B8] hover:text-[#E2E8F0]'
               }`}
             >
               {cat}
@@ -717,7 +715,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
         whileHover={{ y: -1 }}
         whileTap={{ scale: 0.985 }}
         disabled={isSavingGoal}
-        className="w-full h-11 rounded-xl bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(117,201,193,0.22)] transition-colors disabled:opacity-50 cursor-pointer"
+        className="w-full h-11 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(124,155,255,0.22)] transition-colors disabled:opacity-50 cursor-pointer"
       >
         {isSavingGoal ? (
           <>
@@ -743,14 +741,14 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
       transition={{ duration: 0.28, ease: MA_EASE }}
       className="space-y-6"
     >
-      {/* Editorial Calendar Hero Header */}
-      <div className="relative overflow-hidden rounded-3xl border border-[#C8E1E6]/10 bg-gradient-to-br from-[#1B2933] via-[#15212B] to-[#101820] px-5 sm:px-7 py-6 shadow-[0_18px_40px_rgba(6,12,18,0.4)]">
-        <div className="pointer-events-none select-none absolute -right-4 -bottom-6 opacity-[0.12] hidden sm:block">
+      {/* Clean Calendar Header (redundant top-level Quick Add removed; composer lives directly on page) */}
+      <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#171E2E] via-[#131A27] to-[#0F141E] px-5 sm:px-7 py-5 shadow-[0_14px_34px_rgba(4,8,16,0.38)]">
+        <div className="pointer-events-none select-none absolute -right-4 -bottom-6 opacity-[0.09] hidden sm:block">
           <MomentumLogo size="xl" showWordmark={false} />
         </div>
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-display uppercase tracking-[0.2em] text-[#75C9C1]">
+          <div className="space-y-1">
+            <p className="text-[11px] font-display font-semibold uppercase tracking-[0.18em] text-[#7C9BFF]">
               {isMounted
                 ? parseKeyLocal(selectedDate).toLocaleDateString('en-US', {
                     weekday: 'long',
@@ -760,154 +758,51 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   })
                 : 'Planning Schedule'}
             </p>
-            <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#E8EEF1] tracking-tight">
+            <h3 className="font-heading text-xl sm:text-2xl font-bold text-[#E2E8F0] tracking-tight">
               Your Time. Your Momentum.
             </h3>
-            <p className="text-xs sm:text-sm text-[#91A4AE] max-w-xl">
+            <p className="text-xs sm:text-sm text-[#94A3B8] max-w-xl">
               Plan your days, stay consistent, and turn your goals into progress.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-            <button
-              type="button"
-              onClick={() => onSetCalendarScope('past')}
-              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-[#24343E]/80 border border-[#C8E1E6]/12 text-xs font-medium text-[#A8D8E8] hover:text-[#E8EEF1] hover:border-[#75C9C1]/35 transition-colors cursor-pointer"
-            >
-              <History className="w-3.5 h-3.5" />
-              Past History
-            </button>
-            <button
-              type="button"
-              onClick={focusComposer}
-              className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Quick Add
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={focusComposer}
+            className="lg:hidden inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold transition-all active:scale-95 cursor-pointer self-start sm:self-auto"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Task
+          </button>
         </div>
       </div>
 
-      {/* Interactive 7-Day Horizontal Date Strip */}
-      <div className="rounded-3xl border border-[#C8E1E6]/10 bg-[#15212B] p-4 sm:p-5 space-y-4 shadow-[0_12px_28px_rgba(6,12,18,0.3)]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 bg-[#101820] border border-[#C8E1E6]/10 rounded-xl p-0.5">
-            <button
-              type="button"
-              onClick={() => onShiftStrip(-7)}
-              className="p-1.5 rounded-lg text-[#91A4AE] hover:text-[#E8EEF1] hover:bg-[#1B2933] transition-colors cursor-pointer"
-              aria-label="Previous week"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onJumpToday}
-              className="px-3 py-1 rounded-lg text-xs font-semibold text-[#E8EEF1] hover:bg-[#1B2933] transition-colors cursor-pointer"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => onShiftStrip(7)}
-              className="p-1.5 rounded-lg text-[#91A4AE] hover:text-[#E8EEF1] hover:bg-[#1B2933] transition-colors cursor-pointer"
-              aria-label="Next week"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => {
-              onSelectDate(e.target.value);
-              if (e.target.value) setMonthCursor(e.target.value.slice(0, 7));
-            }}
-            className="h-9 px-3 rounded-xl bg-[#101820] border border-[#C8E1E6]/12 text-xs text-[#E8EEF1] focus:outline-none focus:border-[#75C9C1]"
-            aria-label="Jump to date"
-          />
-        </div>
-
-        <div className="flex sm:grid sm:grid-cols-7 gap-2 overflow-x-auto no-scrollbar pb-1 snap-x">
-          {dateStrip.map((d) => {
-            const isSelected = d.dateStr === selectedDate;
-            const isPast = d.dateStr < todayKey;
-            const dateTasks = (goalsByDate.get(d.dateStr) || []).filter((g) =>
-              isPast ? true : g.status !== 'ARCHIVED',
-            );
-            const doneCount = dateTasks.filter((g) => g.status === 'COMPLETED').length;
-
-            return (
-              <motion.button
-                key={d.dateStr}
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={() => {
-                  onSelectDate(d.dateStr);
-                  setMonthCursor(d.dateStr.slice(0, 7));
-                }}
-                className={`relative snap-start min-w-[74px] sm:min-w-0 h-[92px] rounded-2xl border p-2.5 flex flex-col items-center justify-between transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#75C9C1] border-[#75C9C1] text-[#101820] shadow-[0_10px_24px_rgba(117,201,193,0.28)]'
-                    : d.isToday
-                    ? 'bg-[#1B2933] border-[#A8D8E8]/45 text-[#E8EEF1]'
-                    : isPast
-                    ? 'bg-[#101820]/60 border-[#C8E1E6]/06 text-[#91A4AE] hover:bg-[#1B2933]/70'
-                    : 'bg-[#1B2933]/65 border-[#C8E1E6]/08 text-[#E8EEF1] hover:border-[#75C9C1]/35 hover:bg-[#24343E]/70'
-                }`}
-              >
-                <div className="flex flex-col items-center leading-tight">
-                  <span
-                    className={`text-[10px] font-display font-semibold uppercase tracking-wider ${
-                      isSelected ? 'text-[#101820]/80' : isPast ? 'text-[#91A4AE]/70' : 'text-[#91A4AE]'
-                    }`}
-                  >
-                    {d.dayName}
-                  </span>
-                  <span
-                    className={`text-[9px] uppercase ${
-                      isSelected ? 'text-[#101820]/65' : 'text-[#91A4AE]/60'
-                    }`}
-                  >
-                    {d.monthShort}
-                  </span>
-                </div>
-
-                <span className="font-display text-xl font-bold leading-none tabular-nums">
-                  {d.dayNum}
-                </span>
-
-                <div className="flex items-center gap-1 h-4">
-                  {dateTasks.length > 0 ? (
-                    <span
-                      className={`text-[10px] font-display font-semibold px-1.5 rounded-full ${
-                        isSelected
-                          ? 'bg-[#101820]/15 text-[#101820]'
-                          : doneCount === dateTasks.length
-                          ? 'bg-[#8BCBB0]/18 text-[#8BCBB0]'
-                          : 'bg-[#A8D8E8]/15 text-[#A8D8E8]'
-                      }`}
-                    >
-                      {doneCount}/{dateTasks.length}
-                    </span>
-                  ) : d.isToday && !isSelected ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#75C9C1]" />
-                  ) : null}
-                </div>
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
+      {/* Cohesive 7-Day Sliding Window Date Strip (MON–SUN + floating Today pill) */}
+      <SlidingDateStrip
+        dates={dateStrip}
+        stripKey={stripKey}
+        direction={stripDirection}
+        selectedDate={selectedDate}
+        todayKey={todayKey}
+        onSelectDate={(dateStr) => {
+          onSelectDate(dateStr);
+          setMonthCursor(dateStr.slice(0, 7));
+        }}
+        onShiftStrip={onShiftStrip}
+        onJumpToday={onJumpToday}
+        headerLeft={
+          <span className="text-xs font-display font-bold uppercase tracking-[0.14em] text-[#94A3B8]">
+            Week Window
+          </span>
+        }
+      />
 
       {/* Main 2-Column Layout: Timeline + Views (Left) & Composer (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-5 min-w-0">
           {/* Animated Segmented View Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap gap-1 p-1 rounded-2xl bg-[#15212B] border border-[#C8E1E6]/10">
+            <div className="inline-flex flex-wrap gap-1 p-1 rounded-2xl bg-[#131A27] border border-[#FFFFFF]/10">
               {SCOPE_TABS.map((tab) => {
                 const active = calendarScope === tab.id;
                 return (
@@ -916,14 +811,14 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                     type="button"
                     onClick={() => onSetCalendarScope(tab.id)}
                     className={`relative z-10 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                      active ? 'text-[#101820]' : 'text-[#91A4AE] hover:text-[#E8EEF1]'
+                      active ? 'text-[#0F141E]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="serenity-cal-tab"
                         transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                        className="absolute inset-0 rounded-xl bg-[#75C9C1] -z-10"
+                        className="absolute inset-0 rounded-xl bg-[#7C9BFF] -z-10"
                       />
                     )}
                     {tab.label}
@@ -933,14 +828,14 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             </div>
 
             {calendarScope === 'day' && dayGoals.length > 0 && (
-              <span className="text-xs font-display font-medium text-[#8BCBB0] tabular-nums">
+              <span className="text-xs font-display font-medium text-[#6EE7B7] tabular-nums">
                 {dayCompletedCount}/{dayGoals.length} done · {dayPct}%
               </span>
             )}
           </div>
 
           {/* Animated Content Panel */}
-          <div className="rounded-3xl border border-[#C8E1E6]/10 bg-[#15212B] p-5 sm:p-6 min-h-[340px] shadow-[0_14px_34px_rgba(6,12,18,0.3)]">
+          <div className="rounded-3xl border border-[#FFFFFF]/10 bg-[#131A27] p-5 sm:p-6 min-h-[340px] shadow-[0_14px_34px_rgba(4,8,16,0.3)]">
             <AnimatePresence mode="wait">
               {/* SELECTED DAY */}
               {calendarScope === 'day' && (
@@ -953,23 +848,23 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   className="space-y-5"
                 >
                   {isPastSelectedDate && (
-                    <div className="p-4 rounded-2xl bg-[#101820]/70 border border-[#C8E1E6]/10 space-y-3">
+                    <div className="p-4 rounded-2xl bg-[#0F141E]/70 border border-[#FFFFFF]/10 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <span className="text-[10px] font-display uppercase tracking-[0.16em] text-[#E6CFA8]">
+                          <span className="text-[10px] font-display uppercase tracking-[0.16em] text-[#F6C87E]">
                             Past Day · Read-Only
                           </span>
-                          <p className="text-sm font-semibold text-[#E8EEF1] mt-0.5">
+                          <p className="text-sm font-semibold text-[#E2E8F0] mt-0.5">
                             {dayCompletedCount} completed · {dayIncompleteCount} not completed
                           </p>
                         </div>
-                        <span className="font-display text-2xl font-bold text-[#8BCBB0] tabular-nums">
+                        <span className="font-display text-2xl font-bold text-[#6EE7B7] tabular-nums">
                           {dayPct}%
                         </span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-[#1B2933] overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-[#171E2E] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#75C9C1] to-[#8BCBB0] transition-all duration-500"
+                          className="h-full rounded-full bg-gradient-to-r from-[#7C9BFF] to-[#6EE7B7] transition-all duration-500"
                           style={{ width: `${dayPct}%` }}
                         />
                       </div>
@@ -982,25 +877,25 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                       <motion.div
                         animate={{ y: [0, -5, 0] }}
                         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-                        className="w-20 h-20 rounded-3xl bg-[#1B2933] border border-[#C8E1E6]/12 flex items-center justify-center shadow-[0_14px_30px_rgba(6,12,18,0.4)]"
+                        className="w-20 h-20 rounded-3xl bg-[#171E2E] border border-[#FFFFFF]/12 flex items-center justify-center shadow-[0_14px_30px_rgba(4,8,16,0.4)]"
                       >
                         <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
-                          <rect x="6" y="10" width="30" height="26" rx="6" stroke="#75C9C1" strokeWidth="1.8" />
-                          <line x1="6" y1="17" x2="36" y2="17" stroke="#A8D8E8" strokeOpacity="0.45" strokeWidth="1.5" />
-                          <line x1="14" y1="6" x2="14" y2="13" stroke="#75C9C1" strokeWidth="1.8" strokeLinecap="round" />
-                          <line x1="28" y1="6" x2="28" y2="13" stroke="#75C9C1" strokeWidth="1.8" strokeLinecap="round" />
-                          <circle cx="21" cy="26.5" r="5" stroke="#8BCBB0" strokeWidth="1.6" />
-                          <path d="M21 24V26.7L23 28" stroke="#E8EEF1" strokeWidth="1.4" strokeLinecap="round" />
+                          <rect x="6" y="10" width="30" height="26" rx="6" stroke="#7C9BFF" strokeWidth="1.8" />
+                          <line x1="6" y1="17" x2="36" y2="17" stroke="#93AEFF" strokeOpacity="0.45" strokeWidth="1.5" />
+                          <line x1="14" y1="6" x2="14" y2="13" stroke="#7C9BFF" strokeWidth="1.8" strokeLinecap="round" />
+                          <line x1="28" y1="6" x2="28" y2="13" stroke="#7C9BFF" strokeWidth="1.8" strokeLinecap="round" />
+                          <circle cx="21" cy="26.5" r="5" stroke="#6EE7B7" strokeWidth="1.6" />
+                          <path d="M21 24V26.7L23 28" stroke="#E2E8F0" strokeWidth="1.4" strokeLinecap="round" />
                         </svg>
                       </motion.div>
 
                       <div className="space-y-1.5">
-                        <h4 className="font-heading text-lg font-semibold text-[#E8EEF1]">
+                        <h4 className="font-heading text-lg font-semibold text-[#E2E8F0]">
                           {isPastSelectedDate
                             ? 'No tasks logged on this past date.'
                             : 'Your day is yours to shape.'}
                         </h4>
-                        <p className="text-xs text-[#91A4AE] max-w-xs mx-auto">
+                        <p className="text-xs text-[#94A3B8] max-w-xs mx-auto">
                           {isPastSelectedDate
                             ? 'Completed and missed plans stay archived permanently as read-only history.'
                             : 'Add a task and start building momentum.'}
@@ -1011,7 +906,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                         <button
                           type="button"
                           onClick={focusComposer}
-                          className="inline-flex items-center gap-1.5 px-5 h-10 rounded-xl bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-5 h-10 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold transition-colors cursor-pointer"
                         >
                           <Plus className="w-4 h-4" />
                           Create your first task
@@ -1044,8 +939,8 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                         key={day.key}
                         className={`rounded-2xl border p-3 flex flex-col gap-2 min-h-[120px] ${
                           day.key === selectedDate
-                            ? 'bg-[#1B2933] border-[#75C9C1]/45'
-                            : 'bg-[#101820]/60 border-[#C8E1E6]/08'
+                            ? 'bg-[#171E2E] border-[#7C9BFF]/45'
+                            : 'bg-[#0F141E]/60 border-[#FFFFFF]/08'
                         }`}
                       >
                         <button
@@ -1054,14 +949,14 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                             onSelectDate(day.key);
                             onSetCalendarScope('day');
                           }}
-                          className="flex items-center justify-between text-left border-b border-[#C8E1E6]/08 pb-1.5 cursor-pointer"
+                          className="flex items-center justify-between text-left border-b border-[#FFFFFF]/08 pb-1.5 cursor-pointer"
                         >
-                          <span className="text-[10px] font-display uppercase text-[#91A4AE]">
+                          <span className="text-[10px] font-display uppercase text-[#94A3B8]">
                             {day.weekday}
                           </span>
                           <span
                             className={`text-xs font-display font-bold tabular-nums ${
-                              day.isToday ? 'text-[#75C9C1]' : 'text-[#E8EEF1]'
+                              day.isToday ? 'text-[#7C9BFF]' : 'text-[#E2E8F0]'
                             }`}
                           >
                             {day.dayNum}
@@ -1069,7 +964,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                         </button>
 
                         {day.tasks.length === 0 ? (
-                          <span className="text-[10px] text-[#91A4AE]/55 py-2">Free</span>
+                          <span className="text-[10px] text-[#94A3B8]/55 py-2">Free</span>
                         ) : (
                           <div className="space-y-1.5">
                             {day.tasks.map((t) => {
@@ -1084,12 +979,12 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                                   }}
                                   className={`w-full text-left p-2 rounded-lg border text-[11px] leading-snug cursor-pointer transition-colors ${
                                     done
-                                      ? 'bg-[#8BCBB0]/12 border-[#8BCBB0]/25 text-[#8BCBB0] line-through'
-                                      : 'bg-[#1B2933] border-[#C8E1E6]/10 text-[#E8EEF1] hover:border-[#75C9C1]/40'
+                                      ? 'bg-[#6EE7B7]/12 border-[#6EE7B7]/25 text-[#6EE7B7] line-through'
+                                      : 'bg-[#171E2E] border-[#FFFFFF]/10 text-[#E2E8F0] hover:border-[#7C9BFF]/40'
                                   }`}
                                 >
                                   <span className="block truncate font-medium">{t.title}</span>
-                                  <span className="block text-[9px] text-[#91A4AE] mt-0.5">
+                                  <span className="block text-[9px] text-[#94A3B8] mt-0.5">
                                     {new Date(t.startAt).toLocaleTimeString([], {
                                       hour: '2-digit',
                                       minute: '2-digit',
@@ -1117,14 +1012,14 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   className="space-y-4"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-heading text-base font-bold text-[#E8EEF1]">
+                    <h4 className="font-heading text-base font-bold text-[#E2E8F0]">
                       {monthGrid.label}
                     </h4>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => shiftMonth(-1)}
-                        className="p-2 rounded-xl bg-[#1B2933] border border-[#C8E1E6]/10 text-[#91A4AE] hover:text-[#E8EEF1] cursor-pointer"
+                        className="p-2 rounded-xl bg-[#171E2E] border border-[#FFFFFF]/10 text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
                         aria-label="Previous month"
                       >
                         <ChevronLeft className="w-4 h-4" />
@@ -1132,7 +1027,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                       <button
                         type="button"
                         onClick={() => shiftMonth(1)}
-                        className="p-2 rounded-xl bg-[#1B2933] border border-[#C8E1E6]/10 text-[#91A4AE] hover:text-[#E8EEF1] cursor-pointer"
+                        className="p-2 rounded-xl bg-[#171E2E] border border-[#FFFFFF]/10 text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
                         aria-label="Next month"
                       >
                         <ChevronRight className="w-4 h-4" />
@@ -1140,7 +1035,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-display uppercase tracking-wider text-[#91A4AE]">
+                  <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-display uppercase tracking-wider text-[#94A3B8]">
                     {WEEKDAYS.map((w) => (
                       <div key={w} className="py-1">
                         {w}
@@ -1162,12 +1057,12 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                           }}
                           className={`h-14 sm:h-16 rounded-xl border p-1.5 sm:p-2 flex flex-col items-center justify-between transition-all cursor-pointer ${
                             selected
-                              ? 'bg-[#75C9C1] border-[#75C9C1] text-[#101820]'
+                              ? 'bg-[#7C9BFF] border-[#7C9BFF] text-[#0F141E]'
                               : cell.isToday
-                              ? 'bg-[#1B2933] border-[#A8D8E8]/55 text-[#E8EEF1]'
+                              ? 'bg-[#171E2E] border-[#93AEFF]/55 text-[#E2E8F0]'
                               : cell.isPast
-                              ? 'bg-[#101820]/55 border-[#C8E1E6]/06 text-[#91A4AE] hover:bg-[#1B2933]/70'
-                              : 'bg-[#1B2933]/60 border-[#C8E1E6]/08 text-[#E8EEF1] hover:border-[#75C9C1]/40'
+                              ? 'bg-[#0F141E]/55 border-[#FFFFFF]/06 text-[#94A3B8] hover:bg-[#171E2E]/70'
+                              : 'bg-[#171E2E]/60 border-[#FFFFFF]/08 text-[#E2E8F0] hover:border-[#7C9BFF]/40'
                           }`}
                         >
                           <span className="font-display text-xs font-semibold tabular-nums">
@@ -1177,10 +1072,10 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                             <span
                               className={`text-[9px] font-display font-bold px-1.5 rounded-full ${
                                 selected
-                                  ? 'bg-[#101820]/15 text-[#101820]'
+                                  ? 'bg-[#0F141E]/15 text-[#0F141E]'
                                   : cell.done === cell.total
-                                  ? 'bg-[#8BCBB0]/18 text-[#8BCBB0]'
-                                  : 'bg-[#A8D8E8]/15 text-[#A8D8E8]'
+                                  ? 'bg-[#6EE7B7]/18 text-[#6EE7B7]'
+                                  : 'bg-[#93AEFF]/15 text-[#93AEFF]'
                               }`}
                             >
                               {cell.done}/{cell.total}
@@ -1203,46 +1098,46 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   transition={{ duration: 0.2 }}
                   className="space-y-5"
                 >
-                  <div className="p-5 rounded-2xl bg-[#101820]/70 border border-[#C8E1E6]/10 space-y-4">
+                  <div className="p-5 rounded-2xl bg-[#0F141E]/70 border border-[#FFFFFF]/10 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <span className="text-[10px] font-display uppercase tracking-[0.18em] text-[#75C9C1]">
+                        <span className="text-[10px] font-display uppercase tracking-[0.18em] text-[#7C9BFF]">
                           Past Activity · Read-Only
                         </span>
-                        <h4 className="font-heading text-base font-bold text-[#E8EEF1] mt-0.5">
+                        <h4 className="font-heading text-base font-bold text-[#E2E8F0] mt-0.5">
                           {allPastGoals.length} Stored Planning Record{allPastGoals.length === 1 ? '' : 's'}
                         </h4>
                       </div>
-                      <span className="font-display text-3xl font-bold text-[#8BCBB0] tabular-nums">
+                      <span className="font-display text-3xl font-bold text-[#6EE7B7] tabular-nums">
                         {pastPct}%
                       </span>
                     </div>
 
-                    <div className="h-2 rounded-full bg-[#1B2933] overflow-hidden">
+                    <div className="h-2 rounded-full bg-[#171E2E] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#75C9C1] to-[#8BCBB0] transition-all duration-500"
+                        className="h-full rounded-full bg-gradient-to-r from-[#7C9BFF] to-[#6EE7B7] transition-all duration-500"
                         style={{ width: `${pastPct}%` }}
                       />
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-                      <div className="p-2.5 rounded-xl bg-[#15212B] border border-[#C8E1E6]/08">
-                        <p className="font-display text-lg font-bold text-[#E8EEF1] tabular-nums">
+                      <div className="p-2.5 rounded-xl bg-[#131A27] border border-[#FFFFFF]/08">
+                        <p className="font-display text-lg font-bold text-[#E2E8F0] tabular-nums">
                           {allPastGoals.length}
                         </p>
-                        <p className="text-[10px] text-[#91A4AE] uppercase">Planned</p>
+                        <p className="text-[10px] text-[#94A3B8] uppercase">Planned</p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-[#8BCBB0]/10 border border-[#8BCBB0]/22">
-                        <p className="font-display text-lg font-bold text-[#8BCBB0] tabular-nums">
+                      <div className="p-2.5 rounded-xl bg-[#6EE7B7]/10 border border-[#6EE7B7]/22">
+                        <p className="font-display text-lg font-bold text-[#6EE7B7] tabular-nums">
                           {pastCompletedCount}
                         </p>
-                        <p className="text-[10px] text-[#8BCBB0] uppercase">Done</p>
+                        <p className="text-[10px] text-[#6EE7B7] uppercase">Done</p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-[#E99A9A]/10 border border-[#E99A9A]/22">
-                        <p className="font-display text-lg font-bold text-[#E99A9A] tabular-nums">
+                      <div className="p-2.5 rounded-xl bg-[#F29B9B]/10 border border-[#F29B9B]/22">
+                        <p className="font-display text-lg font-bold text-[#F29B9B] tabular-nums">
                           {pastIncompleteCount}
                         </p>
-                        <p className="text-[10px] text-[#E99A9A] uppercase">Missed</p>
+                        <p className="text-[10px] text-[#F29B9B] uppercase">Missed</p>
                       </div>
                     </div>
 
@@ -1260,8 +1155,8 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                           onClick={() => onSetPastFilter(f.id)}
                           className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
                             pastFilter === f.id
-                              ? 'bg-[#75C9C1] border-[#75C9C1] text-[#101820]'
-                              : 'bg-[#15212B] border-[#C8E1E6]/10 text-[#91A4AE] hover:text-[#E8EEF1]'
+                              ? 'bg-[#7C9BFF] border-[#7C9BFF] text-[#0F141E]'
+                              : 'bg-[#131A27] border-[#FFFFFF]/10 text-[#94A3B8] hover:text-[#E2E8F0]'
                           }`}
                         >
                           {f.label}
@@ -1271,15 +1166,15 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   </div>
 
                   {filteredPastGroups.length === 0 ? (
-                    <p className="py-10 text-center text-xs text-[#91A4AE]">
+                    <p className="py-10 text-center text-xs text-[#94A3B8]">
                       No past plannings match this filter yet.
                     </p>
                   ) : (
                     <div className="space-y-6">
                       {filteredPastGroups.map(([dateKey, items]) => (
                         <div key={dateKey} className="space-y-2.5">
-                          <div className="flex items-center justify-between text-xs border-b border-[#C8E1E6]/08 pb-1.5">
-                            <span className="font-heading font-semibold text-[#E8EEF1]">
+                          <div className="flex items-center justify-between text-xs border-b border-[#FFFFFF]/08 pb-1.5">
+                            <span className="font-heading font-semibold text-[#E2E8F0]">
                               {parseKeyLocal(dateKey).toLocaleDateString('en-US', {
                                 weekday: 'short',
                                 month: 'short',
@@ -1287,7 +1182,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                                 year: 'numeric',
                               })}
                             </span>
-                            <span className="text-[11px] text-[#8BCBB0]">
+                            <span className="text-[11px] text-[#6EE7B7]">
                               {items.filter((x) => x.status === 'COMPLETED').length}/{items.length} done
                             </span>
                           </div>
@@ -1312,7 +1207,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   className="space-y-3"
                 >
                   {archivedGoals.length === 0 ? (
-                    <p className="py-12 text-center text-xs text-[#91A4AE]">
+                    <p className="py-12 text-center text-xs text-[#94A3B8]">
                       No archived tasks yet. Archived tasks stay safely stored in your database.
                     </p>
                   ) : (
@@ -1326,7 +1221,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
 
         {/* Desktop Sticky Composer Panel */}
         <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-24">
-          <div className="rounded-3xl border border-[#C8E1E6]/10 bg-[#1B2933] p-5 shadow-[0_18px_40px_rgba(6,12,18,0.38)]">
+          <div className="rounded-3xl border border-[#FFFFFF]/10 bg-[#171E2E] p-5 shadow-[0_18px_40px_rgba(4,8,16,0.38)]">
             {renderComposerForm(false)}
           </div>
         </aside>
@@ -1348,7 +1243,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ duration: 0.26, ease: MA_EASE }}
-              className="relative z-10 w-full max-h-[88vh] overflow-y-auto rounded-t-3xl border-t border-[#C8E1E6]/15 bg-[#1B2933] p-5 shadow-2xl"
+              className="relative z-10 w-full max-h-[88vh] overflow-y-auto rounded-t-3xl border-t border-[#FFFFFF]/15 bg-[#171E2E] p-5 shadow-2xl"
             >
               {renderComposerForm(true)}
             </motion.div>

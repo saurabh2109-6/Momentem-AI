@@ -305,7 +305,7 @@ export default function SoloQuizPlayerPage() {
   if (!data) {
     return (
       <StudyMateShell title="Solo Study Quiz">
-        <div className="p-6 rounded-2xl glass-panel border border-rose-500/30 text-sm text-[#E99A9A]">
+        <div className="p-6 rounded-2xl glass-panel border border-rose-500/30 text-sm text-[#F29B9B]">
           {error || 'Quiz attempt not found.'}
         </div>
       </StudyMateShell>
@@ -330,7 +330,7 @@ export default function SoloQuizPlayerPage() {
             />
             <Link
               href="/studymate/solo"
-              className="btn-shimmer px-4 py-2 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold "
+              className="btn-shimmer px-4 py-2 rounded-xl bg-gradient-to-r bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold "
             >
               New Solo Quiz
             </Link>
@@ -344,7 +344,7 @@ export default function SoloQuizPlayerPage() {
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#E99A9A]"
+                className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]"
               >
                 {error}
               </motion.div>
@@ -364,7 +364,7 @@ export default function SoloQuizPlayerPage() {
             <StaggerItem>
               <SpotlightCard className="p-4 h-full" spotlightColor="rgba(16,185,129,0.22)">
                 <p className="text-[11px] text-slate-400">Correct</p>
-                <p className="text-2xl font-extrabold text-[#8BCBB0] mt-1 font-mono">
+                <p className="text-2xl font-extrabold text-[#6EE7B7] mt-1 font-mono">
                   <AnimatedCounter value={data.correctCount ?? 0} />
                 </p>
               </SpotlightCard>
@@ -372,15 +372,15 @@ export default function SoloQuizPlayerPage() {
             <StaggerItem>
               <SpotlightCard className="p-4 h-full" spotlightColor="rgba(244,63,94,0.2)">
                 <p className="text-[11px] text-slate-400">Incorrect</p>
-                <p className="text-2xl font-extrabold text-[#E99A9A] mt-1 font-mono">
+                <p className="text-2xl font-extrabold text-[#F29B9B] mt-1 font-mono">
                   <AnimatedCounter value={data.incorrectCount ?? 0} />
                 </p>
               </SpotlightCard>
             </StaggerItem>
             <StaggerItem>
-              <SpotlightCard className="p-4 h-full" spotlightColor="rgba(117,201,193,0.24)">
+              <SpotlightCard className="p-4 h-full" spotlightColor="rgba(124,155,255,0.24)">
                 <p className="text-[11px] text-slate-400">Accuracy</p>
-                <p className="text-2xl font-extrabold text-[#A8D8E8] mt-1 font-mono">
+                <p className="text-2xl font-extrabold text-[#93AEFF] mt-1 font-mono">
                   <AnimatedCounter value={data.accuracy ?? 0} suffix="%" />
                 </p>
                 <div className="mt-2">
@@ -396,7 +396,7 @@ export default function SoloQuizPlayerPage() {
             <StaggerItem>
               <SpotlightCard className="p-4 h-full" spotlightColor="rgba(245,158,11,0.22)">
                 <p className="text-[11px] text-slate-400">Time &amp; XP</p>
-                <p className="text-xl font-extrabold text-[#E6CFA8] mt-1 font-mono">
+                <p className="text-xl font-extrabold text-[#F6C87E] mt-1 font-mono">
                   +<AnimatedCounter value={data.xpEarned ?? 0} suffix=" XP" />
                 </p>
                 <p className="text-[11px] text-slate-400">{data.timeTakenSec}s taken</p>
@@ -410,12 +410,12 @@ export default function SoloQuizPlayerPage() {
               animate={{ opacity: 1, scale: 1 }}
               className="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/35 flex flex-wrap items-center gap-3"
             >
-              <Trophy className="w-5 h-5 text-[#E6CFA8]" />
-              <span className="text-xs font-bold text-[#E6CFA8]">Unlocked Badges:</span>
+              <Trophy className="w-5 h-5 text-[#F6C87E]" />
+              <span className="text-xs font-bold text-[#F6C87E]">Unlocked Badges:</span>
               {unlocked.map((a) => (
                 <span
                   key={a.code}
-                  className="px-3 py-1 rounded-full bg-amber-500/20 text-[#E6CFA8] text-xs font-bold"
+                  className="px-3 py-1 rounded-full bg-amber-500/20 text-[#F6C87E] text-xs font-bold"
                 >
                   {a.title} (+{a.xpReward} XP)
                 </span>
@@ -435,13 +435,13 @@ export default function SoloQuizPlayerPage() {
                   >
                     <div>
                       <p className="font-semibold text-white">{wt.topicName}</p>
-                      <p className="text-[#E99A9A] mt-0.5">
+                      <p className="text-[#F29B9B] mt-0.5">
                         {wt.missed}/{wt.total} missed ({wt.accuracy}% accuracy)
                       </p>
                     </div>
                     <Link
                       href={`/studymate/ai?exam=${encodeURIComponent(data.examName)}&subject=${encodeURIComponent(data.subjectName)}&topic=${encodeURIComponent(wt.topicName)}`}
-                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#75C9C1] hover:text-[#101820] text-[#101820] font-bold shrink-0 transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#7C9BFF] hover:text-[#0F141E] text-[#E2E8F0] font-bold shrink-0 transition-colors"
                     >
                       Revise AI
                     </Link>
@@ -457,7 +457,7 @@ export default function SoloQuizPlayerPage() {
               <h2 className="font-bold text-base text-white">Detailed Answer Review</h2>
               <span className="text-[11px] text-slate-400">
                 Showing questions in{' '}
-                <strong className="text-[#A8D8E8]">
+                <strong className="text-[#93AEFF]">
                   {questionLang === 'hi' ? 'Hindi (हिन्दी)' : 'English'}
                 </strong>
               </span>
@@ -492,15 +492,15 @@ export default function SoloQuizPlayerPage() {
                   return (
                     <SpotlightCard key={q.id} hoverLift={false} className="p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#A8D8E8]">
+                        <span className="text-xs font-bold text-[#93AEFF]">
                           Q{idx + 1} &middot; {q.topicName} &middot; {q.difficulty} ({q.questionType})
                         </span>
                         {q.isCorrect ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#8BCBB0]">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#6EE7B7]">
                             <CheckCircle2 className="w-4 h-4" /> Correct (+{q.pointsAwarded})
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#E99A9A]">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#F29B9B]">
                             <XCircle className="w-4 h-4" /> Incorrect ({q.pointsAwarded})
                           </span>
                         )}
@@ -516,15 +516,15 @@ export default function SoloQuizPlayerPage() {
                             {mapTranslatedAnswer(q.submittedAnswer)}
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-[#8BCBB0]/12 border border-[#8BCBB0]/28">
-                          <span className="text-[#8BCBB0]">Correct Answer: </span>
+                        <div className="p-2.5 rounded-xl bg-[#6EE7B7]/12 border border-[#6EE7B7]/28">
+                          <span className="text-[#6EE7B7]">Correct Answer: </span>
                           <span className="text-white font-semibold">
                             {mapTranslatedAnswer(q.correctAnswer)}
                           </span>
                         </div>
                       </div>
 
-                      <div className="p-3.5 rounded-xl bg-[#75C9C1]/10 border border-[#75C9C1]/20 text-xs text-slate-200 leading-relaxed">
+                      <div className="p-3.5 rounded-xl bg-[#7C9BFF]/10 border border-[#7C9BFF]/20 text-xs text-slate-200 leading-relaxed">
                         <strong className="text-slate-200">Explanation:</strong> {displayExplanation}
                       </div>
 
@@ -545,7 +545,7 @@ export default function SoloQuizPlayerPage() {
                             });
                             router.push(`/studymate/ai?${qp.toString()}`);
                           }}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#A8D8E8] hover:text-white transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#93AEFF] hover:text-white transition-colors cursor-pointer"
                         >
                           <Brain className="w-3.5 h-3.5" />
                           Ask Momentum to break this down &rarr;
@@ -594,8 +594,8 @@ export default function SoloQuizPlayerPage() {
           <div
             className={`px-3.5 py-2 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-colors ${
               secondsLeft <= 30
-                ? 'bg-rose-500/15 border-rose-400/40 text-[#E99A9A] animate-pulse'
-                : 'bg-white/5 border-white/15 text-[#E6CFA8]'
+                ? 'bg-rose-500/15 border-rose-400/40 text-[#F29B9B] animate-pulse'
+                : 'bg-white/5 border-white/15 text-[#F6C87E]'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -610,7 +610,7 @@ export default function SoloQuizPlayerPage() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#E99A9A]"
+            className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]"
           >
             {error}
           </motion.div>
@@ -656,9 +656,9 @@ export default function SoloQuizPlayerPage() {
               onClick={() => goToQuestion(idx)}
               className={`w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                 isCurrent
-                  ? 'bg-[#24343E] border border-white/10 border-[#A8D8E8]/60 text-white scale-105 shadow-md shadow-[#75C9C1]/25'
+                  ? 'bg-[#202A3D] border border-white/10 border-[#93AEFF]/60 text-white scale-105 shadow-md shadow-[#7C9BFF]/25'
                   : isAnswered
-                  ? 'bg-[#8BCBB0]/14 border-[#8BCBB0]/35 text-[#8BCBB0]'
+                  ? 'bg-[#6EE7B7]/14 border-[#6EE7B7]/35 text-[#6EE7B7]'
                   : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
               }`}
             >
@@ -681,7 +681,7 @@ export default function SoloQuizPlayerPage() {
                 className="space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-[#75C9C1]/12 border border-[#75C9C1]/28 text-[#A8D8E8] text-[11px] font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-[#7C9BFF]/12 border border-[#7C9BFF]/28 text-[#93AEFF] text-[11px] font-bold">
                     {currentQ.topicName} &middot; {currentQ.questionType}
                   </span>
                   <div className="flex items-center gap-2">
@@ -731,14 +731,14 @@ export default function SoloQuizPlayerPage() {
                           onClick={() => setQuestionAnswer(currentQ, canonicalOpt)}
                           className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 text-sm cursor-pointer ${
                             isSelected
-                              ? 'bg-[#75C9C1]/14 border-[#75C9C1] text-[#101820] font-semibold shadow-[0_0_18px_rgba(117,201,193,0.22)]'
+                              ? 'bg-[#7C9BFF]/18 border-[#7C9BFF] text-[#E2E8F0] font-semibold shadow-[0_0_18px_rgba(124,155,255,0.22)]'
                               : 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.07] hover:border-white/20'
                           }`}
                         >
                           <span
                             className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
                               isSelected
-                                ? 'bg-[#24343E] border border-white/10 text-white'
+                                ? 'bg-[#202A3D] border border-white/10 text-white'
                                 : 'bg-white/10 text-slate-300'
                             }`}
                           >
@@ -780,7 +780,7 @@ export default function SoloQuizPlayerPage() {
                     type="button"
                     disabled={advancing}
                     onClick={handleAdvanceProgressive}
-                    className="px-4 py-2.5 rounded-xl bg-[#75C9C1]/15 border border-[#75C9C1]/35 text-[#75C9C1] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl bg-[#7C9BFF]/15 border border-[#7C9BFF]/35 text-[#7C9BFF] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     {advancing ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

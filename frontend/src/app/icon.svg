@@ -1,25 +1,25 @@
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="ml" x1="10" y1="54" x2="26" y2="10" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1B2933" />
-      <stop offset="50%" stop-color="#539895" />
-      <stop offset="100%" stop-color="#75C9C1" />
+      <stop offset="0%" stop-color="#171E2E" />
+      <stop offset="50%" stop-color="#5371D4" />
+      <stop offset="100%" stop-color="#7C9BFF" />
     </linearGradient>
     <linearGradient id="mc" x1="18" y1="12" x2="46" y2="42" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#A8D8E8" />
-      <stop offset="55%" stop-color="#75C9C1" />
-      <stop offset="100%" stop-color="#4A8A94" />
+      <stop offset="0%" stop-color="#E2E8F0" />
+      <stop offset="55%" stop-color="#7C9BFF" />
+      <stop offset="100%" stop-color="#4F6AC7" />
     </linearGradient>
     <linearGradient id="mr" x1="38" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#24343E" />
-      <stop offset="55%" stop-color="#6DAAB9" />
-      <stop offset="100%" stop-color="#A8D8E8" />
+      <stop offset="0%" stop-color="#202A3D" />
+      <stop offset="55%" stop-color="#7A7CE8" />
+      <stop offset="100%" stop-color="#A78BFA" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="#101820" />
-  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#75C9C1" stroke-opacity="0.38" stroke-width="1.5" />
+  <rect width="64" height="64" rx="16" fill="#0F141E" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#7C9BFF" stroke-opacity="0.38" stroke-width="1.5" />
   <path d="M13 48L20 16H28L21 48H13Z" fill="url(#ml)" />
   <path d="M20 16H28L34.5 34L44 16H51L36.5 43H31.5L20 16Z" fill="url(#mc)" />
   <path d="M43 48L46.5 29L51 16L54 48H43Z" fill="url(#mr)" />
-  <path d="M22.5 18L33.5 37.5L44.5 18" stroke="rgba(232,238,241,0.45)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M22.5 18L33.5 37.5L44.5 18" stroke="rgba(226,232,240,0.48)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

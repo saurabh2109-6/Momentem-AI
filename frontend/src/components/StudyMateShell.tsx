@@ -7,6 +7,7 @@ import { Menu, Zap } from 'lucide-react';
 import { api } from '@/utils/api';
 import { AuroraBackground, PageTransition } from '@/components/ui/MotionPrimitives';
 import { UnifiedSidebar } from '@/components/UnifiedSidebar';
+import { UserAvatar, formatDisplayName } from '@/components/ui/UiKit';
 
 interface StudyMateShellProps {
   title: string;
@@ -28,7 +29,8 @@ export function StudyMateShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [xp, setXp] = useState<number | null>(null);
-  const [initials, setInitials] = useState('M');
+  const [userName, setUserName] = useState('Student');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem('momentum_token');
@@ -44,8 +46,8 @@ export function StudyMateShell({
       .then((res) => {
         if (!active || !res.data) return;
         setXp(res.data.statistics?.xp ?? 0);
-        const name = res.data.displayName || res.data.username || 'M';
-        setInitials(String(name).charAt(0).toUpperCase());
+        setUserName(formatDisplayName(res.data.displayName || res.data.username || 'Student'));
+        setAvatarUrl(res.data.avatarUrl || null);
       })
       .catch(() => {});
     return () => {
@@ -54,29 +56,34 @@ export function StudyMateShell({
   }, [router]);
 
   return (
-    <div className="relative isolate min-h-screen bg-[#101820] text-[#E8EEF1] flex overflow-x-clip">
+    <div className="relative isolate min-h-screen bg-[#0F141E] text-[#E2E8F0] flex overflow-x-clip">
       <AuroraBackground variant="app" />
 
-      <UnifiedSidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
+      <UnifiedSidebar
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+        userDisplayName={userName}
+        userAvatarUrl={avatarUrl}
+      />
 
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#101820]/90 backdrop-blur-md px-4 sm:px-7 py-3.5">
+        <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#131A27]/92 backdrop-blur-md px-4 sm:px-7 py-3.5">
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 rounded-lg bg-[#15212B] border border-white/[0.08] text-[#91A4AE] hover:text-white cursor-pointer shrink-0"
+                className="lg:hidden p-2 rounded-xl bg-[#171E2E] border border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer shrink-0"
                 aria-label="Open menu"
               >
                 <Menu className="w-4 h-4" />
               </button>
               <div className="min-w-0">
-                <h1 className="font-heading text-base sm:text-xl font-bold text-[#E8EEF1] tracking-tight truncate">
+                <h1 className="font-heading text-base sm:text-xl font-bold text-[#E2E8F0] tracking-tight truncate">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="text-xs text-[#91A4AE] mt-0.5 truncate">{subtitle}</p>
+                  <p className="text-xs text-[#94A3B8] mt-0.5 truncate">{subtitle}</p>
                 )}
               </div>
             </div>
@@ -84,17 +91,22 @@ export function StudyMateShell({
             <div className="flex items-center gap-2.5 flex-wrap">
               {headerAction}
               {xp !== null && (
-                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 border border-white/[0.1] bg-[#15212B] text-xs font-display font-semibold text-[#75C9C1]">
-                  <Zap className="w-3.5 h-3.5 text-[#75C9C1]" />
+                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-[#A78BFA]/20 bg-[#171E2E] text-xs font-semibold text-[#A78BFA] tabular-nums">
+                  <Zap className="w-3.5 h-3.5 text-[#A78BFA]" />
                   {xp.toLocaleString()} XP
                 </div>
               )}
               <Link
                 href="/profile"
-                className="hidden sm:flex w-9 h-9 rounded-full bg-[#24343E] border border-white/[0.14] items-center justify-center font-heading font-bold text-xs text-[#E8EEF1] hover:border-[#75C9C1]/60 transition-colors"
+                className="hidden sm:inline-flex rounded-full ring-offset-[#131A27] hover:ring-2 hover:ring-[#7C9BFF]/40 transition-all"
                 title="View profile"
               >
-                {initials}
+                <UserAvatar
+                  name={userName}
+                  src={avatarUrl}
+                  size="sm"
+                  borderTone="border-[#131A27]"
+                />
               </Link>
             </div>
           </div>

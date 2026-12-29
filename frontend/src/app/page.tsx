@@ -139,7 +139,7 @@ export default function Home() {
     <div
       id="home"
       ref={mainRef}
-      className="relative isolate min-h-screen flex flex-col bg-[#101820] text-[#E8EEF1] overflow-x-clip"
+      className="relative isolate min-h-screen flex flex-col bg-[#0F141E] text-[#E2E8F0] overflow-x-clip"
     >
       <ScrollProgressLine />
       <AuroraBackground variant="hero" />
@@ -148,7 +148,7 @@ export default function Home() {
       <header
         className={`sticky top-0 z-50 transition-all duration-300 ${
           scrolled
-            ? 'bg-[#101820]/88 backdrop-blur-md border-b border-white/[0.07]'
+            ? 'bg-[#0F141E]/88 backdrop-blur-md border-b border-white/[0.07]'
             : 'bg-transparent border-b border-transparent'
         }`}
       >
@@ -170,14 +170,14 @@ export default function Home() {
                   href={item.href}
                   onClick={() => setActiveNav(item.href)}
                   className={`relative text-[13px] font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 link-kinetic ${
-                    isActive ? 'text-[#E8EEF1]' : 'text-[#91A4AE] hover:text-[#E8EEF1]'
+                    isActive ? 'text-[#E2E8F0]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'
                   }`}
                 >
                   {item.label}
                   {isActive && (
                     <motion.span
                       layoutId="mm-public-nav-dot"
-                      className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#75C9C1]"
+                      className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#7C9BFF]"
                     />
                   )}
                 </a>
@@ -190,7 +190,7 @@ export default function Home() {
               <MagneticButton>
                 <Link
                   href="/dashboard"
-                  className="btn-shimmer inline-flex items-center gap-2 px-5 h-10 rounded-full bg-[#E8EEF1] text-[#101820] hover:bg-[#75C9C1] text-xs font-bold tracking-wide transition-colors whitespace-nowrap shrink-0"
+                  className="btn-shimmer inline-flex items-center gap-2 px-5 h-10 rounded-full bg-[#E2E8F0] text-[#0F141E] hover:bg-[#7C9BFF] text-xs font-bold tracking-wide transition-colors whitespace-nowrap shrink-0"
                 >
                   Open Workspace <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -199,14 +199,14 @@ export default function Home() {
               <>
                 <Link
                   href="/login"
-                  className="text-[13px] font-medium text-[#91A4AE] hover:text-[#E8EEF1] transition-colors whitespace-nowrap shrink-0 link-kinetic"
+                  className="text-[13px] font-medium text-[#94A3B8] hover:text-[#E2E8F0] transition-colors whitespace-nowrap shrink-0 link-kinetic"
                 >
                   Login
                 </Link>
                 <MagneticButton>
                   <Link
                     href="/signup"
-                    className="btn-shimmer inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-[#E8EEF1] text-[#101820] hover:bg-[#75C9C1] text-xs font-bold tracking-wide transition-colors whitespace-nowrap shrink-0"
+                    className="btn-shimmer inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-[#E2E8F0] text-[#0F141E] hover:bg-[#7C9BFF] text-xs font-bold tracking-wide transition-colors whitespace-nowrap shrink-0"
                   >
                     Get Started <ArrowUpRight className="w-3.5 h-3.5" />
                   </Link>
@@ -218,7 +218,7 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="lg:hidden p-2.5 rounded-full border border-white/[0.12] bg-[#15212B] text-[#E8EEF1] cursor-pointer shrink-0"
+            className="lg:hidden p-2.5 rounded-full border border-white/[0.12] bg-[#131A27] text-[#E2E8F0] cursor-pointer shrink-0"
             aria-label="Open menu"
           >
             <Menu className="w-4 h-4" />
@@ -242,14 +242,14 @@ export default function Home() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.28, ease: MA_EASE }}
-              className="relative ml-auto w-76 max-w-[85vw] h-full bg-[#15212B] border-l border-white/[0.08] p-6 flex flex-col gap-8 shadow-2xl"
+              className="relative ml-auto w-76 max-w-[85vw] h-full bg-[#131A27] border-l border-white/[0.08] p-6 flex flex-col gap-8 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <MomentumLogo size="sm" showWordmark={false} />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-2 rounded-full border border-white/[0.1] text-[#91A4AE] hover:text-white cursor-pointer"
+                  className="p-2 rounded-full border border-white/[0.1] text-[#94A3B8] hover:text-white cursor-pointer"
                   aria-label="Close menu"
                 >
                   <X className="w-4 h-4" />
@@ -264,7 +264,7 @@ export default function Home() {
                       setActiveNav(item.href);
                       setMobileMenuOpen(false);
                     }}
-                    className="py-3 border-b border-white/[0.06] font-heading text-xl font-semibold text-[#E8EEF1] hover:text-[#75C9C1] transition-colors"
+                    className="py-3 border-b border-white/[0.06] font-heading text-xl font-semibold text-[#E2E8F0] hover:text-[#7C9BFF] transition-colors"
                   >
                     {item.label}
                   </a>
@@ -275,7 +275,7 @@ export default function Home() {
                   <Link
                     href="/dashboard"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="h-11 rounded-full bg-[#E8EEF1] text-[#101820] font-bold text-xs flex items-center justify-center gap-2"
+                    className="h-11 rounded-full bg-[#E2E8F0] text-[#0F141E] font-bold text-xs flex items-center justify-center gap-2"
                   >
                     Open Workspace <ArrowRight className="w-4 h-4" />
                   </Link>
@@ -284,14 +284,14 @@ export default function Home() {
                     <Link
                       href="/login"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="h-11 rounded-full border border-white/[0.14] text-[#E8EEF1] font-semibold text-xs flex items-center justify-center"
+                      className="h-11 rounded-full border border-white/[0.14] text-[#E2E8F0] font-semibold text-xs flex items-center justify-center"
                     >
                       Login
                     </Link>
                     <Link
                       href="/signup"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="h-11 rounded-full bg-[#E8EEF1] text-[#101820] font-bold text-xs flex items-center justify-center gap-2"
+                      className="h-11 rounded-full bg-[#E2E8F0] text-[#0F141E] font-bold text-xs flex items-center justify-center gap-2"
                     >
                       Get Started <ArrowUpRight className="w-4 h-4" />
                     </Link>
@@ -313,13 +313,13 @@ export default function Home() {
               initial={{ opacity: 0, x: -12 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.45, ease: MA_EASE }}
-              className="flex items-center gap-3 text-[11px] font-display uppercase tracking-[0.26em] text-[#91A4AE]"
+              className="flex items-center gap-3 text-[11px] font-display uppercase tracking-[0.26em] text-[#94A3B8]"
             >
-              <span className="w-8 h-px bg-[#75C9C1]" />
+              <span className="w-8 h-px bg-[#7C9BFF]" />
               <span>Momentum · Interactive Learning</span>
             </motion.div>
 
-            <h1 className="font-heading text-[2.6rem] sm:text-6xl xl:text-[4.65rem] font-extrabold leading-[1.01] tracking-[-0.04em] text-[#E8EEF1]">
+            <h1 className="font-heading text-[2.6rem] sm:text-6xl xl:text-[4.65rem] font-extrabold leading-[1.01] tracking-[-0.04em] text-[#E2E8F0]">
               <SplitTextReveal text="Your Growth" delay={0.05} />
               <br />
               <span className="gradient-text-kinetic">
@@ -331,7 +331,7 @@ export default function Home() {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.4, ease: MA_EASE }}
-              className="font-display text-lg sm:text-xl font-medium text-[#E8EEF1]/90 max-w-2xl leading-snug"
+              className="font-display text-lg sm:text-xl font-medium text-[#E2E8F0]/90 max-w-2xl leading-snug"
             >
               Learn together. Challenge your limits. Build your momentum.
             </motion.p>
@@ -340,7 +340,7 @@ export default function Home() {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.5, ease: MA_EASE }}
-              className="text-sm sm:text-base text-[#91A4AE] max-w-xl leading-relaxed"
+              className="text-sm sm:text-base text-[#94A3B8] max-w-xl leading-relaxed"
             >
               An intelligent learning platform where preparation becomes a competition and every
               challenge takes you closer to your goals.
@@ -355,7 +355,7 @@ export default function Home() {
               <MagneticButton>
                 <Link
                   href={isLoggedIn ? '/dashboard' : '/signup'}
-                  className="btn-shimmer inline-flex items-center justify-center gap-2.5 px-7 h-12 rounded-full bg-[#E8EEF1] text-[#101820] hover:bg-[#75C9C1] text-sm font-bold transition-colors"
+                  className="btn-shimmer inline-flex items-center justify-center gap-2.5 px-7 h-12 rounded-full bg-[#E2E8F0] text-[#0F141E] hover:bg-[#7C9BFF] text-sm font-bold transition-colors"
                 >
                   Start Your Journey
                   <ArrowRight className="w-4 h-4" />
@@ -364,7 +364,7 @@ export default function Home() {
 
               <a
                 href="#features"
-                className="group inline-flex items-center gap-2 text-sm font-semibold text-[#E8EEF1] hover:text-[#75C9C1] transition-colors link-kinetic"
+                className="group inline-flex items-center gap-2 text-sm font-semibold text-[#E2E8F0] hover:text-[#7C9BFF] transition-colors link-kinetic"
               >
                 Explore Momentum
                 <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -383,13 +383,13 @@ export default function Home() {
         </div>
 
         {/* Architectural Bottom Spec Rail */}
-        <div className="pt-8 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-[11px] font-display uppercase tracking-[0.22em] text-[#91A4AE]">
+        <div className="pt-8 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-4 text-[11px] font-display uppercase tracking-[0.22em] text-[#94A3B8]">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
             <span>01 / Adaptive Practice</span>
             <span>02 / Real-Time 1v1 Battles</span>
             <span>03 / Daily Consistency</span>
           </div>
-          <a href="#features" className="text-[#75C9C1] hover:text-white transition-colors">
+          <a href="#features" className="text-[#7C9BFF] hover:text-white transition-colors">
             Scroll ↓
           </a>
         </div>
@@ -400,20 +400,20 @@ export default function Home() {
       {/* ================================================================== */}
       <section
         id="features"
-        className="relative z-10 border-t border-white/[0.08] bg-[#15212B]/50"
+        className="relative z-10 border-t border-white/[0.08] bg-[#131A27]/50"
       >
         <div className="max-w-[1380px] mx-auto px-6 sm:px-10 py-24 sm:py-32 space-y-28 sm:space-y-36">
           {/* Intro Statement */}
           <RevealSection className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-7 space-y-4">
-              <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#75C9C1]">
+              <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#7C9BFF]">
                 Platform Architecture
               </p>
-              <h2 className="font-heading text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.06] text-[#E8EEF1]">
+              <h2 className="font-heading text-3xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.06] text-[#E2E8F0]">
                 Built for learners who refuse static worksheets.
               </h2>
             </div>
-            <p className="lg:col-span-5 text-sm sm:text-base text-[#91A4AE] leading-relaxed lg:pb-1">
+            <p className="lg:col-span-5 text-sm sm:text-base text-[#94A3B8] leading-relaxed lg:pb-1">
               Every tool inside Momentum shares one rhythm — plan the day, practice deliberately,
               challenge friends live, and measure real improvement over time.
             </p>
@@ -422,18 +422,18 @@ export default function Home() {
           {/* Feature Band 01 — Asymmetric AI Learning Split + 3D Tilt Study Sheet */}
           <RevealSection className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
             <div className="lg:col-span-5 space-y-5">
-              <span className="font-display text-6xl sm:text-7xl font-bold text-[#75C9C1]/22 leading-none block">
+              <span className="font-display text-6xl sm:text-7xl font-bold text-[#7C9BFF]/22 leading-none block">
                 01
               </span>
-              <h3 className="font-heading text-2xl sm:text-4xl font-bold text-[#E8EEF1] tracking-tight">
+              <h3 className="font-heading text-2xl sm:text-4xl font-bold text-[#E2E8F0] tracking-tight">
                 AI-powered learning
               </h3>
-              <p className="text-sm sm:text-base text-[#91A4AE] leading-relaxed">
+              <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
                 Ask difficult questions, simplify dense concepts, generate worked examples, or
                 build a focused revision plan. Your study notes persist automatically across every
                 device and session.
               </p>
-              <div className="pt-2 border-t border-white/[0.08] flex flex-wrap gap-x-6 gap-y-2 text-xs font-display text-[#91A4AE]">
+              <div className="pt-2 border-t border-white/[0.08] flex flex-wrap gap-x-6 gap-y-2 text-xs font-display text-[#94A3B8]">
                 <span>Persistent Notes</span>
                 <span>•</span>
                 <span>EN ⇄ हिन्दी Switch</span>
@@ -445,33 +445,33 @@ export default function Home() {
             <div className="lg:col-span-7" data-parallax-y="22">
               <TiltSurface
                 maxTilt={5}
-                className="border border-white/[0.09] bg-gradient-to-br from-[#1B2933] via-[#15212B] to-[#101820] p-7 sm:p-10"
+                className="border border-white/[0.09] bg-gradient-to-br from-[#171E2E] via-[#131A27] to-[#0F141E] p-7 sm:p-10"
               >
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4 mb-6 text-xs font-display uppercase tracking-[0.2em] text-[#91A4AE]">
+                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4 mb-6 text-xs font-display uppercase tracking-[0.2em] text-[#94A3B8]">
                   <span>Study Brief · Active Session</span>
-                  <span className="text-[#75C9C1]">Saved</span>
+                  <span className="text-[#7C9BFF]">Saved</span>
                 </div>
                 <div className="space-y-5">
                   <div>
-                    <p className="text-xs font-display text-[#75C9C1] uppercase tracking-wider mb-1">
+                    <p className="text-xs font-display text-[#7C9BFF] uppercase tracking-wider mb-1">
                       Core Principle
                     </p>
-                    <p className="font-heading text-lg sm:text-xl font-semibold text-[#E8EEF1]">
+                    <p className="font-heading text-lg sm:text-xl font-semibold text-[#E2E8F0]">
                       Compare Dijkstra and Bellman-Ford edge relaxation constraints.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-white/[0.06] text-xs sm:text-sm">
                     <div className="space-y-1.5">
-                      <p className="font-display font-bold text-[#75C9C1]">Dijkstra</p>
-                      <p className="text-[#91A4AE] leading-relaxed">
+                      <p className="font-display font-bold text-[#7C9BFF]">Dijkstra</p>
+                      <p className="text-[#94A3B8] leading-relaxed">
                         Greedy priority queue; requires non-negative edge weights. Optimal at{' '}
-                        <span className="font-mono text-[#E8EEF1]">O((V+E) log V)</span>.
+                        <span className="font-mono text-[#E2E8F0]">O((V+E) log V)</span>.
                       </p>
                     </div>
                     <div className="space-y-1.5">
-                      <p className="font-display font-bold text-[#75C9C1]">Bellman-Ford</p>
-                      <p className="text-[#91A4AE] leading-relaxed">
-                        Relaxes every edge <span className="font-mono text-[#E8EEF1]">V − 1</span>{' '}
+                      <p className="font-display font-bold text-[#7C9BFF]">Bellman-Ford</p>
+                      <p className="text-[#94A3B8] leading-relaxed">
+                        Relaxes every edge <span className="font-mono text-[#E2E8F0]">V − 1</span>{' '}
                         times; handles negative weights and flags negative cycles.
                       </p>
                     </div>
@@ -482,19 +482,19 @@ export default function Home() {
           </RevealSection>
 
           {/* Feature Band 02 — Full-Width Slate Battle Track (Distinct visual rhythm!) */}
-          <RevealSection className="relative overflow-hidden border-y border-white/[0.1] bg-gradient-to-r from-[#1B2933] via-[#15212B] to-[#1B2933] px-6 sm:px-12 py-12 sm:py-16">
+          <RevealSection className="relative overflow-hidden border-y border-white/[0.1] bg-gradient-to-r from-[#171E2E] via-[#131A27] to-[#171E2E] px-6 sm:px-12 py-12 sm:py-16">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-6 space-y-6 order-2 lg:order-1">
                 <div className="space-y-4">
                   {[
-                    { label: 'Question Synchronization', pct: '100%', bar: 'w-full from-[#75C9C1] to-[#A8D8E8]' },
-                    { label: 'Server-Verified Scoring', pct: '100%', bar: 'w-full from-[#A8D8E8] to-[#75C9C1]' },
-                    { label: 'Live Presence & Messaging', pct: 'Active', bar: 'w-4/5 from-[#75C9C1] to-[#A8D8E8]' },
+                    { label: 'Question Synchronization', pct: '100%', bar: 'w-full from-[#7C9BFF] to-[#93AEFF]' },
+                    { label: 'Server-Verified Scoring', pct: '100%', bar: 'w-full from-[#93AEFF] to-[#7C9BFF]' },
+                    { label: 'Live Presence & Messaging', pct: 'Active', bar: 'w-4/5 from-[#7C9BFF] to-[#93AEFF]' },
                   ].map((item) => (
                     <div key={item.label} className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-display tracking-wide">
-                        <span className="text-[#E8EEF1]">{item.label}</span>
-                        <span className="text-[#75C9C1] tabular-nums">{item.pct}</span>
+                        <span className="text-[#E2E8F0]">{item.label}</span>
+                        <span className="text-[#7C9BFF] tabular-nums">{item.pct}</span>
                       </div>
                       <div className="h-[3px] w-full bg-white/[0.08] overflow-hidden">
                         <div className={`h-full bg-gradient-to-r ${item.bar}`} />
@@ -502,19 +502,19 @@ export default function Home() {
                     </div>
                   ))}
                 </div>
-                <p className="text-xs font-display uppercase tracking-[0.2em] text-[#91A4AE]">
+                <p className="text-xs font-display uppercase tracking-[0.2em] text-[#94A3B8]">
                   Identical question IDs · Shared countdown clock · Zero client-side tampering
                 </p>
               </div>
 
               <div className="lg:col-span-6 space-y-4 order-1 lg:order-2 lg:pl-8">
-                <span className="font-display text-6xl sm:text-7xl font-bold text-[#75C9C1]/25 leading-none block">
+                <span className="font-display text-6xl sm:text-7xl font-bold text-[#7C9BFF]/25 leading-none block">
                   02
                 </span>
-                <h3 className="font-heading text-2xl sm:text-4xl font-bold text-[#E8EEF1] tracking-tight">
+                <h3 className="font-heading text-2xl sm:text-4xl font-bold text-[#E2E8F0] tracking-tight">
                   Real-time friend battles
                 </h3>
-                <p className="text-sm sm:text-base text-[#91A4AE] leading-relaxed">
+                <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed">
                   Turn solo revision into a live head-to-head race. Invite a friend, answer the
                   exact same sequence independently, lock your choice, and compare explanations the
                   moment the final timer clears.
@@ -530,32 +530,32 @@ export default function Home() {
                 num: '03',
                 title: 'Smart question generation',
                 desc: 'Original MCQs, multi-select, true/false, and numerical prompts created on demand for your exact exam, subject, and topic — validated before delivery.',
-                accent: 'bg-[#75C9C1]',
+                accent: 'bg-[#7C9BFF]',
               },
               {
                 num: '04',
                 title: 'Adaptive difficulty',
                 desc: 'Stay comfortable with Easy fundamentals, push deeper with Medium and Hard, or toggle Progressive Mode to escalate automatically as your accuracy rises.',
-                accent: 'bg-[#A8D8E8]',
+                accent: 'bg-[#93AEFF]',
               },
               {
                 num: '05',
                 title: 'Performance tracking',
                 desc: 'Pair daily planning and midnight-resetting habit streaks with completion heatmaps, past read-only logs, weak-topic diagnostics, and battle history.',
-                accent: 'bg-[#75C9C1]',
+                accent: 'bg-[#7C9BFF]',
               },
             ].map((item) => (
               <div key={item.num} className="pt-6 border-t border-white/[0.14] space-y-4 group">
                 <div className="flex items-center justify-between">
-                  <span className="font-display text-sm font-bold tracking-[0.2em] text-[#91A4AE]">
+                  <span className="font-display text-sm font-bold tracking-[0.2em] text-[#94A3B8]">
                     {item.num}
                   </span>
                   <span className={`w-6 h-[2px] ${item.accent} transition-all duration-300 group-hover:w-12`} />
                 </div>
-                <h3 className="font-heading text-xl font-bold text-[#E8EEF1] tracking-tight">
+                <h3 className="font-heading text-xl font-bold text-[#E2E8F0] tracking-tight">
                   {item.title}
                 </h3>
-                <p className="text-sm text-[#91A4AE] leading-relaxed">{item.desc}</p>
+                <p className="text-sm text-[#94A3B8] leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </RevealSection>
@@ -567,24 +567,24 @@ export default function Home() {
       {/* ================================================================== */}
       <section
         id="how-it-works"
-        className="relative z-10 border-t border-white/[0.08] bg-[#101820]"
+        className="relative z-10 border-t border-white/[0.08] bg-[#0F141E]"
       >
         <div className="max-w-[1380px] mx-auto px-6 sm:px-10 py-24 sm:py-32">
           <RevealSection className="mb-14 lg:mb-20 max-w-2xl space-y-4">
-            <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#75C9C1]">
+            <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#7C9BFF]">
               How It Works
             </p>
-            <h2 className="font-heading text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#E8EEF1] leading-[1.06]">
+            <h2 className="font-heading text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#E2E8F0] leading-[1.06]">
               Four steps from intention to measurable progress.
             </h2>
           </RevealSection>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
             {/* Sticky Morphing 3D Emblem Stage */}
-            <div className="hidden lg:flex lg:col-span-6 lg:sticky lg:top-24 h-[480px] xl:h-[520px] flex-col justify-between border border-white/[0.08] bg-gradient-to-b from-[#15212B] to-[#101820] p-6">
-              <div className="flex items-center justify-between text-xs font-display uppercase tracking-[0.24em] text-[#91A4AE]">
+            <div className="hidden lg:flex lg:col-span-6 lg:sticky lg:top-24 h-[480px] xl:h-[520px] flex-col justify-between border border-white/[0.08] bg-gradient-to-b from-[#131A27] to-[#0F141E] p-6">
+              <div className="flex items-center justify-between text-xs font-display uppercase tracking-[0.24em] text-[#94A3B8]">
                 <span>Step {STORY_STEPS[activeStep].num} / 04</span>
-                <span className="text-[#75C9C1]">{STORY_STEPS[activeStep].title}</span>
+                <span className="text-[#7C9BFF]">{STORY_STEPS[activeStep].title}</span>
               </div>
               <div className="flex-1 min-h-0">
                 <MomentumScene variant="step" stepIndex={activeStep} />
@@ -599,7 +599,7 @@ export default function Home() {
                       stepRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     }}
                     className={`h-[3px] transition-all cursor-pointer ${
-                      idx === activeStep ? 'bg-[#75C9C1]' : idx < activeStep ? 'bg-[#75C9C1]/60' : 'bg-white/[0.1]'
+                      idx === activeStep ? 'bg-[#7C9BFF]' : idx < activeStep ? 'bg-[#7C9BFF]/60' : 'bg-white/[0.1]'
                     }`}
                     aria-label={`Jump to step ${idx + 1}: ${st.title}`}
                   />
@@ -625,20 +625,20 @@ export default function Home() {
                     <div className="flex items-center gap-4 mb-4">
                       <span
                         className={`font-display text-sm font-bold tracking-[0.24em] ${
-                          isActive ? 'text-[#75C9C1]' : 'text-[#91A4AE]'
+                          isActive ? 'text-[#7C9BFF]' : 'text-[#94A3B8]'
                         }`}
                       >
                         STEP {step.num}
                       </span>
                       <span className="h-px flex-1 bg-white/[0.08]" />
                     </div>
-                    <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#E8EEF1] tracking-tight mb-3">
+                    <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#E2E8F0] tracking-tight mb-3">
                       {step.title}
                     </h3>
-                    <p className="text-sm sm:text-base text-[#91A4AE] leading-relaxed mb-4 max-w-lg">
+                    <p className="text-sm sm:text-base text-[#94A3B8] leading-relaxed mb-4 max-w-lg">
                       {step.body}
                     </p>
-                    <span className="text-[11px] font-display uppercase tracking-[0.18em] text-[#75C9C1]">
+                    <span className="text-[11px] font-display uppercase tracking-[0.18em] text-[#7C9BFF]">
                       {step.meta}
                     </span>
                   </div>
@@ -654,40 +654,40 @@ export default function Home() {
       {/* ================================================================== */}
       <section
         id="about"
-        className="relative z-10 border-t border-white/[0.08] bg-[#15212B]/60"
+        className="relative z-10 border-t border-white/[0.08] bg-[#131A27]/60"
       >
         <div className="max-w-[1380px] mx-auto px-6 sm:px-10 py-24 sm:py-32 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           <RevealSection className="lg:col-span-4 space-y-3">
-            <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#A8D8E8]">
+            <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#93AEFF]">
               About Momentum
             </p>
-            <h2 className="font-heading text-2xl sm:text-4xl font-bold text-[#E8EEF1] tracking-tight leading-tight">
+            <h2 className="font-heading text-2xl sm:text-4xl font-bold text-[#E2E8F0] tracking-tight leading-tight">
               One workspace. Zero fragmented apps.
             </h2>
           </RevealSection>
 
           <RevealSection delay={0.08} className="lg:col-span-8 space-y-8">
-            <p className="font-heading text-lg sm:text-2xl font-normal text-[#E8EEF1]/90 leading-relaxed">
+            <p className="font-heading text-lg sm:text-2xl font-normal text-[#E2E8F0]/90 leading-relaxed">
               Students lose hours switching between planners, scattered PDFs, quiz apps, and chat
               threads. Momentum unites daily planning, habit streaks, live 1v1 competitions, direct
               messaging, audio/video calls, and bilingual AI tutoring inside one focused environment.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-white/[0.1] text-sm">
               <div>
-                <p className="font-display font-bold text-[#E8EEF1] mb-1">Daily Discipline</p>
-                <p className="text-[#91A4AE] text-xs leading-relaxed">
+                <p className="font-display font-bold text-[#E2E8F0] mb-1">Daily Discipline</p>
+                <p className="text-[#94A3B8] text-xs leading-relaxed">
                   Past plans stay read-only while habits reset cleanly each new day.
                 </p>
               </div>
               <div>
-                <p className="font-display font-bold text-[#E8EEF1] mb-1">Verified Fairness</p>
-                <p className="text-[#91A4AE] text-xs leading-relaxed">
+                <p className="font-display font-bold text-[#E2E8F0] mb-1">Verified Fairness</p>
+                <p className="text-[#94A3B8] text-xs leading-relaxed">
                   Shared question sets and server-timed grading keep every match honest.
                 </p>
               </div>
               <div>
-                <p className="font-display font-bold text-[#E8EEF1] mb-1">Private Standings</p>
-                <p className="text-[#91A4AE] text-xs leading-relaxed">
+                <p className="font-display font-bold text-[#E2E8F0] mb-1">Private Standings</p>
+                <p className="text-[#94A3B8] text-xs leading-relaxed">
                   Rankings and peer stats live strictly inside your authenticated workspace.
                 </p>
               </div>
@@ -703,14 +703,14 @@ export default function Home() {
         className="relative z-10 border-t border-white/[0.08] overflow-hidden"
         style={{
           background:
-            'radial-gradient(ellipse 75% 65% at 50% 100%, rgba(117,201,193,0.22) 0%, rgba(27,41,51,0.45) 38%, #101820 74%)',
+            'radial-gradient(ellipse 75% 65% at 50% 100%, rgba(124,155,255,0.22) 0%, rgba(27,41,51,0.45) 38%, #0F141E 74%)',
         }}
       >
         <RevealSection className="max-w-[1100px] mx-auto px-6 sm:px-10 py-28 sm:py-36 text-center space-y-8">
-          <p className="text-[11px] font-display uppercase tracking-[0.28em] text-[#75C9C1]">
+          <p className="text-[11px] font-display uppercase tracking-[0.28em] text-[#7C9BFF]">
             Ready When You Are
           </p>
-          <h2 className="font-heading text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-[-0.035em] leading-[1.02] text-[#E8EEF1]">
+          <h2 className="font-heading text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-[-0.035em] leading-[1.02] text-[#E2E8F0]">
             Don&apos;t Just Prepare.
             <br />
             <span className="gradient-text-kinetic">Make Progress.</span>
@@ -719,7 +719,7 @@ export default function Home() {
             <MagneticButton strength={0.28}>
               <Link
                 href={isLoggedIn ? '/dashboard' : '/signup'}
-                className="btn-shimmer inline-flex items-center justify-center gap-2.5 px-9 h-13 rounded-full bg-[#E8EEF1] text-[#101820] hover:bg-[#75C9C1] text-sm sm:text-base font-bold transition-colors"
+                className="btn-shimmer inline-flex items-center justify-center gap-2.5 px-9 h-13 rounded-full bg-[#E2E8F0] text-[#0F141E] hover:bg-[#7C9BFF] text-sm sm:text-base font-bold transition-colors"
               >
                 Experience Momentum
                 <ArrowRight className="w-4 h-4" />
@@ -730,20 +730,20 @@ export default function Home() {
       </section>
 
       {/* Minimal Architectural Footer — NO public Leaderboard link */}
-      <footer className="relative z-10 mt-auto border-t border-white/[0.08] bg-[#101820] px-6 sm:px-10 py-14">
+      <footer className="relative z-10 mt-auto border-t border-white/[0.08] bg-[#0F141E] px-6 sm:px-10 py-14">
         <div className="max-w-[1380px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="space-y-4">
             <MomentumLogo size="sm" showWordmark />
-            <p className="text-xs text-[#91A4AE] leading-relaxed max-w-xs">
+            <p className="text-xs text-[#94A3B8] leading-relaxed max-w-xs">
               Learn together. Challenge your limits. Build your momentum.
             </p>
           </div>
 
           <div className="space-y-3 text-xs">
-            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#E8EEF1]">
+            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#E2E8F0]">
               Explore
             </p>
-            <div className="flex flex-col gap-2 text-[#91A4AE]">
+            <div className="flex flex-col gap-2 text-[#94A3B8]">
               <a href="#home" className="hover:text-white transition-colors">Home</a>
               <a href="#features" className="hover:text-white transition-colors">Features</a>
               <a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a>
@@ -752,10 +752,10 @@ export default function Home() {
           </div>
 
           <div className="space-y-3 text-xs">
-            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#E8EEF1]">
+            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#E2E8F0]">
               Workspace
             </p>
-            <div className="flex flex-col gap-2 text-[#91A4AE]">
+            <div className="flex flex-col gap-2 text-[#94A3B8]">
               <Link href="/dashboard" className="hover:text-white transition-colors">Dashboard</Link>
               <Link href="/studymate/solo" className="hover:text-white transition-colors">Solo Practice</Link>
               <Link href="/studymate/challenges" className="hover:text-white transition-colors">Quiz Battles</Link>
@@ -764,10 +764,10 @@ export default function Home() {
           </div>
 
           <div className="space-y-3 text-xs">
-            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#E8EEF1]">
+            <p className="font-display font-semibold uppercase tracking-[0.18em] text-[#E2E8F0]">
               Account
             </p>
-            <div className="flex flex-col gap-2 text-[#91A4AE]">
+            <div className="flex flex-col gap-2 text-[#94A3B8]">
               <Link href="/login" className="hover:text-white transition-colors">Login</Link>
               <Link href="/signup" className="hover:text-white transition-colors">Create Account</Link>
               <Link href="/forgot-password" className="hover:text-white transition-colors">Reset Password</Link>
@@ -782,7 +782,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="max-w-[1380px] mx-auto mt-12 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#91A4AE]/70">
+        <div className="max-w-[1380px] mx-auto mt-12 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#94A3B8]/70">
           <p>&copy; {new Date().getFullYear()} Momentum. All rights reserved.</p>
           <p>Focused learning · Verified competition</p>
         </div>
@@ -804,37 +804,37 @@ export default function Home() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
               transition={{ duration: 0.22, ease: MA_EASE }}
-              className="relative z-10 w-full max-w-lg border border-white/[0.12] bg-[#15212B] p-7 shadow-2xl space-y-4"
+              className="relative z-10 w-full max-w-lg border border-white/[0.12] bg-[#131A27] p-7 shadow-2xl space-y-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-heading text-base font-bold text-[#E8EEF1]">
+                  <h3 className="font-heading text-base font-bold text-[#E2E8F0]">
                     Privacy &amp; Terms
                   </h3>
-                  <p className="text-xs text-[#91A4AE]">Momentum Platform Summary</p>
+                  <p className="text-xs text-[#94A3B8]">Momentum Platform Summary</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLegalOpen(false)}
-                  className="p-1.5 text-[#91A4AE] hover:text-white cursor-pointer"
+                  className="p-1.5 text-[#94A3B8] hover:text-white cursor-pointer"
                   aria-label="Close privacy and terms"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="space-y-3 text-xs text-[#91A4AE] leading-relaxed">
+              <div className="space-y-3 text-xs text-[#94A3B8] leading-relaxed">
                 <p>
-                  <strong className="text-[#E8EEF1]">Your Data:</strong> Passwords are hashed and
+                  <strong className="text-[#E2E8F0]">Your Data:</strong> Passwords are hashed and
                   sessions are authenticated securely. Tasks, habits, quiz attempts, and AI study
                   notes belong solely to your account.
                 </p>
                 <p>
-                  <strong className="text-[#E8EEF1]">Generated Questions:</strong> Practice quizzes
+                  <strong className="text-[#E2E8F0]">Generated Questions:</strong> Practice quizzes
                   and explanations are original study material and are not official previous-year
                   examination papers.
                 </p>
                 <p>
-                  <strong className="text-[#E8EEF1]">Fair Play &amp; Privacy:</strong> Battle
+                  <strong className="text-[#E2E8F0]">Fair Play &amp; Privacy:</strong> Battle
                   scores and timers are server-verified. Leaderboards and friend statistics are
                   visible only inside authenticated sessions.
                 </p>
@@ -843,7 +843,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => setLegalOpen(false)}
-                  className="px-5 h-9 rounded-full bg-[#E8EEF1] text-[#101820] hover:bg-[#75C9C1] text-xs font-bold cursor-pointer transition-colors"
+                  className="px-5 h-9 rounded-full bg-[#E2E8F0] text-[#0F141E] hover:bg-[#7C9BFF] text-xs font-bold cursor-pointer transition-colors"
                 >
                   Got it
                 </button>

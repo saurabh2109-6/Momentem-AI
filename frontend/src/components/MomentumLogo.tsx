@@ -26,7 +26,7 @@ const WORD_CLS = {
 } as const;
 
 /**
- * Reusable Momentum brand mark — Midnight Serenity slate, teal & ice blue sculpted "M".
+ * Reusable Momentum brand mark — Soft Midnight Indigo sculpted "M".
  */
 export function MomentumLogo({
   showWordmark = false,
@@ -36,7 +36,7 @@ export function MomentumLogo({
 }: MomentumLogoProps) {
   const prefersReducedMotion = useReducedMotion();
   const px = MARK_PX[size];
-  const uid = `ms-${size}-${animated ? 'a' : 's'}`;
+  const uid = `mm-${size}-${animated ? 'a' : 's'}`;
 
   const mark = (
     <svg
@@ -50,24 +50,24 @@ export function MomentumLogo({
     >
       <defs>
         <linearGradient id={`${uid}-left`} x1="10" y1="54" x2="26" y2="10" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1B2933" />
-          <stop offset="50%" stopColor="#539895" />
-          <stop offset="100%" stopColor="#75C9C1" />
+          <stop offset="0%" stopColor="#171E2E" />
+          <stop offset="50%" stopColor="#5371D4" />
+          <stop offset="100%" stopColor="#7C9BFF" />
         </linearGradient>
         <linearGradient id={`${uid}-center`} x1="18" y1="12" x2="46" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#A8D8E8" />
-          <stop offset="55%" stopColor="#75C9C1" />
-          <stop offset="100%" stopColor="#4A8A94" />
+          <stop offset="0%" stopColor="#E2E8F0" />
+          <stop offset="55%" stopColor="#7C9BFF" />
+          <stop offset="100%" stopColor="#4F6AC7" />
         </linearGradient>
         <linearGradient id={`${uid}-right`} x1="38" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#24343E" />
-          <stop offset="55%" stopColor="#6DAAB9" />
-          <stop offset="100%" stopColor="#A8D8E8" />
+          <stop offset="0%" stopColor="#202A3D" />
+          <stop offset="55%" stopColor="#7A7CE8" />
+          <stop offset="100%" stopColor="#A78BFA" />
         </linearGradient>
         <linearGradient id={`${uid}-rim`} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="rgba(232,238,241,0.35)" />
-          <stop offset="55%" stopColor="rgba(168,216,232,0.18)" />
-          <stop offset="100%" stopColor="rgba(117,201,193,0.32)" />
+          <stop offset="0%" stopColor="rgba(226,232,240,0.34)" />
+          <stop offset="55%" stopColor="rgba(124,155,255,0.20)" />
+          <stop offset="100%" stopColor="rgba(167,139,250,0.28)" />
         </linearGradient>
       </defs>
 
@@ -77,7 +77,7 @@ export function MomentumLogo({
         width="60"
         height="60"
         rx="16"
-        fill="#15212B"
+        fill="#131A27"
         stroke={`url(#${uid}-rim)`}
         strokeWidth="1.25"
       />
@@ -85,7 +85,7 @@ export function MomentumLogo({
       <path d="M13 48L20 16H28L21 48H13Z" fill={`url(#${uid}-left)`} />
       <path d="M20 16H28L34.5 34L44 16H51L36.5 43H31.5L20 16Z" fill={`url(#${uid}-center)`} />
       <path d="M43 48L46.5 29L51 16L54 48H43Z" fill={`url(#${uid}-right)`} opacity="0.96" />
-      <path d="M22.5 18L33.5 37.5L44.5 18" stroke="rgba(232,238,241,0.42)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M22.5 18L33.5 37.5L44.5 18" stroke="rgba(226,232,240,0.46)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 
@@ -110,7 +110,7 @@ export function MomentumLogo({
   return (
     <span className={`inline-flex items-center gap-3 shrink-0 ${className}`}>
       {wrappedMark}
-      <span className={`font-display font-bold uppercase text-[#E8EEF1] leading-none select-none ${WORD_CLS[size]}`}>
+      <span className={`font-display font-bold uppercase text-[#E2E8F0] leading-none select-none ${WORD_CLS[size]}`}>
         Momentum
       </span>
     </span>

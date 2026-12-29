@@ -11,6 +11,7 @@ import { LanguageSelector } from '@/components/LanguageSelector';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { normalizeQuestionLanguage, type SupportedLanguageCode } from '@/utils/i18n';
 import { AnimatedProgressBar, SpotlightCard } from '@/components/ui/MotionPrimitives';
+import { UserAvatar, formatDisplayName } from '@/components/ui/UiKit';
 
 interface BattleParticipant {
   userId: string;
@@ -314,9 +315,9 @@ export default function LiveBattleArenaPage() {
       >
         <div className="h-72 rounded-2xl bg-white/5 border border-white/10 animate-pulse flex items-center justify-center">
           {error ? (
-            <p className="text-[#E99A9A] text-sm">{error}</p>
+            <p className="text-[#F29B9B] text-sm">{error}</p>
           ) : (
-            <Loader2 className="w-6 h-6 animate-spin text-[#A8D8E8]" />
+            <Loader2 className="w-6 h-6 animate-spin text-[#93AEFF]" />
           )}
         </div>
       </StudyMateShell>
@@ -348,8 +349,8 @@ export default function LiveBattleArenaPage() {
             <div
               className={`px-4 py-2 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 ${
                 secondsLeft <= 8
-                  ? 'bg-rose-500/20 border-rose-400/50 text-[#E99A9A] animate-pulse'
-                  : 'bg-amber-500/15 border-amber-500/35 text-[#E6CFA8]'
+                  ? 'bg-rose-500/20 border-rose-400/50 text-[#F29B9B] animate-pulse'
+                  : 'bg-amber-500/15 border-amber-500/35 text-[#F6C87E]'
               }`}
             >
               <Clock className="w-4 h-4" />
@@ -365,7 +366,7 @@ export default function LiveBattleArenaPage() {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#E99A9A]"
+            className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]"
           >
             {error}
           </motion.div>
@@ -375,18 +376,23 @@ export default function LiveBattleArenaPage() {
       {/* Scoreboard Header */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 items-center">
         {me && (
-          <SpotlightCard className="p-4 border-[#75C9C1]/35 flex items-center justify-between">
+          <SpotlightCard className="p-4 border-[#7C9BFF]/35 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#24343E] border border-white/10 flex items-center justify-center font-bold text-white ">
-                {me.displayName.charAt(0).toUpperCase()}
-              </div>
+              <UserAvatar
+                name={me.displayName}
+                src={me.avatarUrl}
+                size="md"
+                borderTone="border-[#171E2E]"
+              />
               <div>
-                <p className="text-xs font-bold text-white">{me.displayName} (You)</p>
-                <p className="text-[11px] text-slate-400">@{me.username}</p>
+                <p className="text-xs font-bold text-[#E2E8F0]">
+                  {formatDisplayName(me.displayName)} (You)
+                </p>
+                <p className="text-[11px] text-[#94A3B8]">@{me.username}</p>
               </div>
             </div>
             <div className="text-right">
-              <p className="text-xl font-extrabold text-[#A8D8E8] font-mono">{me.score}</p>
+              <p className="text-xl font-extrabold text-[#93AEFF] font-mono">{me.score}</p>
               <p className="text-[10px] text-slate-400">
                 {hasSubmittedCurrent ? 'Answer submitted' : 'Answering'}
               </p>
@@ -421,20 +427,25 @@ export default function LiveBattleArenaPage() {
         {opponent && (
           <SpotlightCard
             className="p-4 flex items-center justify-between"
-            spotlightColor="rgba(117,201,193,0.2)"
+            spotlightColor="rgba(124,155,255,0.2)"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center font-bold text-white">
-                {opponent.displayName.charAt(0).toUpperCase()}
-              </div>
+              <UserAvatar
+                name={opponent.displayName}
+                src={opponent.avatarUrl}
+                size="md"
+                borderTone="border-[#171E2E]"
+              />
               <div>
-                <p className="text-xs font-bold text-white">{opponent.displayName}</p>
-                <p className="text-[11px] text-slate-400">@{opponent.username}</p>
+                <p className="text-xs font-bold text-[#E2E8F0]">
+                  {formatDisplayName(opponent.displayName)}
+                </p>
+                <p className="text-[11px] text-[#94A3B8]">@{opponent.username}</p>
               </div>
             </div>
             <div className="text-right">
               <p className="text-xl font-extrabold text-slate-200 font-mono">{opponent.score}</p>
-              <p className="text-[10px] text-[#8BCBB0]">
+              <p className="text-[10px] text-[#6EE7B7]">
                 {opponentSubmitted ? 'Answer submitted' : 'Thinking...'}
               </p>
             </div>
@@ -444,7 +455,7 @@ export default function LiveBattleArenaPage() {
 
       {state.battle.status === 'WAITING' ? (
         <SpotlightCard hoverLift={false} className="p-8 text-center space-y-5">
-          <ShieldCheck className="w-10 h-10 text-[#A8D8E8] mx-auto animate-float" />
+          <ShieldCheck className="w-10 h-10 text-[#93AEFF] mx-auto animate-float" />
           <div className="space-y-1">
             <h2 className="text-xl font-bold text-white">Battle Lobby Ready Check</h2>
             <p className="text-xs text-slate-400">
@@ -457,7 +468,7 @@ export default function LiveBattleArenaPage() {
                 key={p.userId}
                 className={`px-3.5 py-2 rounded-xl border font-bold transition-all ${
                   p.isReady
-                    ? 'bg-[#8BCBB0]/14 border-[#8BCBB0]/35 text-[#8BCBB0]'
+                    ? 'bg-[#6EE7B7]/14 border-[#6EE7B7]/35 text-[#6EE7B7]'
                     : 'bg-white/5 border-white/10 text-slate-400'
                 }`}
               >
@@ -470,7 +481,7 @@ export default function LiveBattleArenaPage() {
             whileTap={{ scale: me?.isReady ? 1 : 0.98 }}
             onClick={handleReady}
             disabled={Boolean(me?.isReady)}
-            className="btn-shimmer px-7 py-3 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-sm font-bold disabled:opacity-50 cursor-pointer"
+            className="btn-shimmer px-7 py-3 rounded-xl bg-gradient-to-r bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-sm font-bold disabled:opacity-50 cursor-pointer"
           >
             {me?.isReady ? 'Waiting for Opponent...' : 'I am Ready — Start Battle'}
           </motion.button>
@@ -487,11 +498,11 @@ export default function LiveBattleArenaPage() {
               className="space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-full bg-[#75C9C1]/12 border border-[#75C9C1]/28 text-[#A8D8E8] font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-[#7C9BFF]/12 border border-[#7C9BFF]/28 text-[#93AEFF] font-bold">
                   {q.topicName} &middot; {q.questionType}
                 </span>
                 {hasSubmittedCurrent && (
-                  <span className="inline-flex items-center gap-1.5 text-[#8BCBB0] font-bold">
+                  <span className="inline-flex items-center gap-1.5 text-[#6EE7B7] font-bold">
                     <CheckCircle2 className="w-4 h-4" /> Answer submitted — waiting for next sync...
                   </span>
                 )}
@@ -541,14 +552,14 @@ export default function LiveBattleArenaPage() {
                         }}
                         className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 text-sm cursor-pointer disabled:cursor-not-allowed ${
                           isSelected
-                            ? 'bg-[#75C9C1]/14 border-[#75C9C1] text-[#101820] font-semibold'
+                            ? 'bg-[#7C9BFF]/18 border-[#7C9BFF] text-[#E2E8F0] font-semibold'
                             : 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.07]'
                         }`}
                       >
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
                             isSelected
-                              ? 'bg-[#24343E] border border-white/10 text-white'
+                              ? 'bg-[#202A3D] border border-white/10 text-white'
                               : 'bg-white/10 text-slate-300'
                           }`}
                         >
@@ -577,7 +588,7 @@ export default function LiveBattleArenaPage() {
                 (Array.isArray(selectedAnswer) && selectedAnswer.length === 0)
               }
               onClick={handleSubmitAnswer}
-              className="btn-shimmer w-full sm:w-auto px-7 h-11 rounded-xl bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold shadow-lg disabled:opacity-45 cursor-pointer"
+              className="btn-shimmer w-full sm:w-auto px-7 h-11 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold shadow-lg disabled:opacity-45 cursor-pointer"
             >
               {hasSubmittedCurrent
                 ? 'Answer Locked'

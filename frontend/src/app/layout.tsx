@@ -1,15 +1,9 @@
 import type { Metadata } from "next";
-import { Sora, Inter, Space_Grotesk } from "next/font/google";
+import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
 import { RealtimeChallengeBanner } from "@/components/RealtimeChallengeBanner";
 import { ChatCallOverlay } from "@/components/ChatCallOverlay";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-
-const sora = Sora({
-  variable: "--font-sora",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 const inter = Inter({
   variable: "--font-inter",
@@ -17,8 +11,8 @@ const inter = Inter({
   display: "swap",
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
+const manrope = Manrope({
+  variable: "--font-manrope",
   subsets: ["latin"],
   display: "swap",
 });
@@ -37,11 +31,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sora.variable} ${inter.variable} ${spaceGrotesk.variable} dark h-full antialiased`}
+      className={`${inter.variable} ${manrope.variable} dark h-full antialiased`}
       style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[#101820] text-[#E8EEF1] flex flex-col font-sans overflow-x-clip">
+      <body className="min-h-full bg-[#0F141E] text-[#E2E8F0] flex flex-col font-sans overflow-x-clip">
         <LanguageProvider>
           {children}
           <RealtimeChallengeBanner />

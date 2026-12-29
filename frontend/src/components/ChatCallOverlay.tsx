@@ -627,13 +627,13 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className="fixed top-5 right-5 z-[70] max-w-xs rounded-xl border border-[#E99A9A]/40 bg-[#1B2933] p-3.5 shadow-2xl flex items-start gap-2.5 text-xs text-[#E99A9A]"
+            className="fixed top-5 right-5 z-[70] max-w-xs rounded-xl border border-[#F29B9B]/40 bg-[#171E2E] p-3.5 shadow-2xl flex items-start gap-2.5 text-xs text-[#F29B9B]"
           >
             <span className="flex-1">{errorMsg}</span>
             <button
               type="button"
               onClick={() => setErrorMsg(null)}
-              className="text-[#91A4AE] hover:text-[#E8EEF1] cursor-pointer"
+              className="text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
               aria-label="Dismiss call error"
             >
               <X className="w-4 h-4" />
@@ -646,24 +646,24 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: -20, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.97 }}
-            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-[#C8E1E6]/15 bg-[#1B2933] p-4 shadow-2xl"
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-[#FFFFFF]/15 bg-[#171E2E] p-4 shadow-2xl"
           >
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-[#24343E] border border-[#75C9C1]/35 flex items-center justify-center text-[#75C9C1] font-semibold text-base shrink-0">
+              <div className="w-11 h-11 rounded-full bg-[#202A3D] border border-[#7C9BFF]/35 flex items-center justify-center text-[#7C9BFF] font-semibold text-base shrink-0">
                 {peerName.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-[#8BCBB0]">
+                <p className="text-xs font-medium text-[#6EE7B7]">
                   Incoming {mode === 'video' ? 'video' : 'audio'} call
                 </p>
-                <p className="text-sm font-semibold text-[#E8EEF1] truncate">{peerName}</p>
+                <p className="text-sm font-semibold text-[#E2E8F0] truncate">{peerName}</p>
               </div>
             </div>
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 onClick={acceptIncomingCall}
-                className="flex-1 h-9 rounded-xl bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="flex-1 h-9 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 {mode === 'video' ? <Video className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
                 Answer
@@ -671,7 +671,7 @@ export function ChatCallOverlay() {
               <button
                 type="button"
                 onClick={declineIncomingCall}
-                className="flex-1 h-9 rounded-xl bg-[#E99A9A]/15 border border-[#E99A9A]/35 hover:bg-[#E99A9A]/25 text-[#E99A9A] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="flex-1 h-9 rounded-xl bg-[#F29B9B]/15 border border-[#F29B9B]/35 hover:bg-[#F29B9B]/25 text-[#F29B9B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <PhoneOff className="w-3.5 h-3.5" />
                 Decline
@@ -687,11 +687,11 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: 20, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.94 }}
-            className="fixed bottom-5 right-5 z-[60] w-60 rounded-2xl border border-[#C8E1E6]/18 bg-[#1B2933]/96 backdrop-blur-md overflow-hidden shadow-[0_18px_42px_rgba(6,12,18,0.65)]"
+            className="fixed bottom-5 right-5 z-[60] w-60 rounded-2xl border border-[#FFFFFF]/18 bg-[#171E2E]/96 backdrop-blur-md overflow-hidden shadow-[0_18px_42px_rgba(4,8,16,0.65)]"
           >
             {mode === 'video' ? (
               <div
-                className="relative h-32 bg-[#101820] cursor-pointer"
+                className="relative h-32 bg-[#0F141E] cursor-pointer"
                 onClick={() => setIsMinimized(false)}
               >
                 <video
@@ -700,9 +700,9 @@ export function ChatCallOverlay() {
                   playsInline
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-x-0 bottom-0 px-2.5 py-1.5 bg-gradient-to-t from-[#101820]/90 to-transparent flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-[#E8EEF1] truncate">{peerName}</span>
-                  <span className="font-mono text-[#75C9C1] shrink-0">{callStatusLabel}</span>
+                <div className="absolute inset-x-0 bottom-0 px-2.5 py-1.5 bg-gradient-to-t from-[#0F141E]/90 to-transparent flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#E2E8F0] truncate">{peerName}</span>
+                  <span className="font-mono text-[#7C9BFF] shrink-0">{callStatusLabel}</span>
                 </div>
               </div>
             ) : (
@@ -710,24 +710,24 @@ export function ChatCallOverlay() {
                 className="px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer"
                 onClick={() => setIsMinimized(false)}
               >
-                <div className="w-8 h-8 rounded-full bg-[#24343E] border border-[#75C9C1]/35 flex items-center justify-center text-xs font-semibold text-[#75C9C1] shrink-0">
+                <div className="w-8 h-8 rounded-full bg-[#202A3D] border border-[#7C9BFF]/35 flex items-center justify-center text-xs font-semibold text-[#7C9BFF] shrink-0">
                   {peerName.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#E8EEF1] truncate">{peerName}</p>
-                  <p className="text-[10px] font-mono text-[#75C9C1]">{callStatusLabel}</p>
+                  <p className="text-xs font-semibold text-[#E2E8F0] truncate">{peerName}</p>
+                  <p className="text-[10px] font-mono text-[#7C9BFF]">{callStatusLabel}</p>
                 </div>
               </div>
             )}
 
-            <div className="px-2.5 py-2 border-t border-[#C8E1E6]/10 bg-[#15212B] flex items-center justify-between gap-1.5">
+            <div className="px-2.5 py-2 border-t border-[#FFFFFF]/10 bg-[#131A27] flex items-center justify-between gap-1.5">
               <button
                 type="button"
                 onClick={toggleMic}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   micMuted
-                    ? 'bg-[#E99A9A]/20 border-[#E99A9A]/40 text-[#E99A9A]'
-                    : 'bg-[#24343E] border-[#C8E1E6]/12 text-[#E8EEF1]'
+                    ? 'bg-[#F29B9B]/20 border-[#F29B9B]/40 text-[#F29B9B]'
+                    : 'bg-[#202A3D] border-[#FFFFFF]/12 text-[#E2E8F0]'
                 }`}
                 aria-label={micMuted ? 'Unmute mic' : 'Mute mic'}
               >
@@ -736,14 +736,14 @@ export function ChatCallOverlay() {
               <button
                 type="button"
                 onClick={() => setIsMinimized(false)}
-                className="flex-1 h-7 rounded-lg bg-[#24343E] hover:bg-[#2F424E] text-[#A8D8E8] text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 h-7 rounded-lg bg-[#202A3D] hover:bg-[#2F424E] text-[#93AEFF] text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Maximize2 className="w-3 h-3" /> Expand
               </button>
               <button
                 type="button"
                 onClick={endCall}
-                className="p-1.5 rounded-lg bg-[#E99A9A]/20 hover:bg-[#E99A9A]/35 text-[#E99A9A] cursor-pointer"
+                className="p-1.5 rounded-lg bg-[#F29B9B]/20 hover:bg-[#F29B9B]/35 text-[#F29B9B] cursor-pointer"
                 aria-label="End call"
               >
                 <PhoneOff className="w-3.5 h-3.5" />
@@ -765,24 +765,24 @@ export function ChatCallOverlay() {
           >
             <div
               ref={modalRef}
-              className={`bg-[#15212B] border border-[#C8E1E6]/12 overflow-hidden shadow-2xl flex flex-col ${
+              className={`bg-[#131A27] border border-[#FFFFFF]/12 overflow-hidden shadow-2xl flex flex-col ${
                 isFullscreen
                   ? 'w-screen h-screen rounded-none max-w-none'
                   : 'w-full max-w-2xl rounded-2xl'
               }`}
             >
               {/* Header */}
-              <div className="px-4 sm:px-5 py-3 border-b border-[#C8E1E6]/10 flex items-center justify-between gap-2 bg-[#15212B]">
+              <div className="px-4 sm:px-5 py-3 border-b border-[#FFFFFF]/10 flex items-center justify-between gap-2 bg-[#131A27]">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#E8EEF1] truncate">{peerName}</p>
-                  <p className="text-xs font-mono text-[#75C9C1]">{callStatusLabel}</p>
+                  <p className="text-sm font-semibold text-[#E2E8F0] truncate">{peerName}</p>
+                  <p className="text-xs font-mono text-[#7C9BFF]">{callStatusLabel}</p>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setIsMinimized(true)}
-                    className="p-2 rounded-lg text-[#91A4AE] hover:text-[#E8EEF1] hover:bg-[#24343E] transition-colors cursor-pointer"
+                    className="p-2 rounded-lg text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D] transition-colors cursor-pointer"
                     title="Minimize call"
                     aria-label="Minimize call"
                   >
@@ -791,7 +791,7 @@ export function ChatCallOverlay() {
                   <button
                     type="button"
                     onClick={() => void toggleFullscreen()}
-                    className="p-2 rounded-lg text-[#91A4AE] hover:text-[#E8EEF1] hover:bg-[#24343E] transition-colors cursor-pointer"
+                    className="p-2 rounded-lg text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D] transition-colors cursor-pointer"
                     title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                     aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
                   >
@@ -806,7 +806,7 @@ export function ChatCallOverlay() {
 
               {/* Media Stage */}
               <div
-                className={`relative bg-[#101820] flex items-center justify-center overflow-hidden ${
+                className={`relative bg-[#0F141E] flex items-center justify-center overflow-hidden ${
                   isFullscreen ? 'flex-1 min-h-0' : 'h-72 sm:h-[420px]'
                 }`}
               >
@@ -823,17 +823,17 @@ export function ChatCallOverlay() {
                       autoPlay
                       muted
                       playsInline
-                      className={`absolute bottom-4 right-4 w-28 sm:w-40 aspect-video object-cover rounded-xl border border-[#C8E1E6]/25 shadow-xl bg-[#1B2933] ${
+                      className={`absolute bottom-4 right-4 w-28 sm:w-40 aspect-video object-cover rounded-xl border border-[#FFFFFF]/25 shadow-xl bg-[#171E2E] ${
                         facingMode === 'user' ? '-scale-x-100' : ''
                       }`}
                     />
                   </>
                 ) : (
                   <div className="flex flex-col items-center gap-3">
-                    <div className="w-24 h-24 rounded-full bg-[#1B2933] border border-[#75C9C1]/30 flex items-center justify-center text-3xl font-semibold text-[#75C9C1]">
+                    <div className="w-24 h-24 rounded-full bg-[#171E2E] border border-[#7C9BFF]/30 flex items-center justify-center text-3xl font-semibold text-[#7C9BFF]">
                       {peerName.charAt(0).toUpperCase()}
                     </div>
-                    <p className="text-xs font-mono text-[#91A4AE]">
+                    <p className="text-xs font-mono text-[#94A3B8]">
                       {phase === 'outgoing'
                         ? 'Calling...'
                         : phase === 'connecting'
@@ -845,14 +845,14 @@ export function ChatCallOverlay() {
               </div>
 
               {/* Controls Bar */}
-              <div className="px-4 sm:px-5 py-4 bg-[#15212B] border-t border-[#C8E1E6]/10 flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
+              <div className="px-4 sm:px-5 py-4 bg-[#131A27] border-t border-[#FFFFFF]/10 flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
                 <button
                   type="button"
                   onClick={toggleMic}
                   className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                     micMuted
-                      ? 'bg-[#E99A9A]/20 border-[#E99A9A]/40 text-[#E99A9A]'
-                      : 'bg-[#24343E] border-[#C8E1E6]/12 text-[#E8EEF1] hover:bg-[#2F424E]'
+                      ? 'bg-[#F29B9B]/20 border-[#F29B9B]/40 text-[#F29B9B]'
+                      : 'bg-[#202A3D] border-[#FFFFFF]/12 text-[#E2E8F0] hover:bg-[#2F424E]'
                   }`}
                   aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
                 >
@@ -866,8 +866,8 @@ export function ChatCallOverlay() {
                       onClick={toggleCamera}
                       className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                         camOff
-                          ? 'bg-[#E99A9A]/20 border-[#E99A9A]/40 text-[#E99A9A]'
-                          : 'bg-[#24343E] border-[#C8E1E6]/12 text-[#E8EEF1] hover:bg-[#2F424E]'
+                          ? 'bg-[#F29B9B]/20 border-[#F29B9B]/40 text-[#F29B9B]'
+                          : 'bg-[#202A3D] border-[#FFFFFF]/12 text-[#E2E8F0] hover:bg-[#2F424E]'
                       }`}
                       aria-label={camOff ? 'Turn camera on' : 'Turn camera off'}
                     >
@@ -878,7 +878,7 @@ export function ChatCallOverlay() {
                       type="button"
                       disabled={switchingCam || camOff}
                       onClick={() => void handleFlipCamera()}
-                      className="w-11 h-11 rounded-full flex items-center justify-center border bg-[#24343E] border-[#C8E1E6]/12 text-[#A8D8E8] hover:bg-[#2F424E] disabled:opacity-40 transition-colors cursor-pointer"
+                      className="w-11 h-11 rounded-full flex items-center justify-center border bg-[#202A3D] border-[#FFFFFF]/12 text-[#93AEFF] hover:bg-[#2F424E] disabled:opacity-40 transition-colors cursor-pointer"
                       title={facingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'}
                       aria-label="Flip camera"
                     >
@@ -890,7 +890,7 @@ export function ChatCallOverlay() {
                 <button
                   type="button"
                   onClick={endCall}
-                  className="px-5 h-11 rounded-full bg-[#E99A9A] hover:bg-[#F0AAAA] text-[#101820] text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
+                  className="px-5 h-11 rounded-full bg-[#F29B9B] hover:bg-[#F0AAAA] text-[#0F141E] text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
                   aria-label="End call"
                 >
                   <PhoneOff className="w-4 h-4" />

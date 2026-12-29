@@ -15,7 +15,6 @@ import {
   Sparkles,
   Swords,
   TrendingUp,
-  Trophy,
   User,
   Users,
   X,
@@ -24,6 +23,7 @@ import { api } from '@/utils/api';
 import { disconnectBattleSocket } from '@/utils/socket';
 import { MomentumLogo } from '@/components/MomentumLogo';
 import { AnimatedProgressBar, MA_EASE } from '@/components/ui/MotionPrimitives';
+import { UserAvatar, formatDisplayName } from '@/components/ui/UiKit';
 
 export type DashboardViewId =
   | 'overview'
@@ -40,6 +40,7 @@ interface UnifiedSidebarProps {
   onCloseMobile?: () => void;
   userDisplayName?: string;
   userUsername?: string;
+  userAvatarUrl?: string | null;
 }
 
 interface NavEntry {
@@ -74,13 +75,21 @@ export function UnifiedSidebar({
   onCloseMobile,
   userDisplayName,
   userUsername,
+  userAvatarUrl,
 }: UnifiedSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [userSummary, setUserSummary] = useState({
+  const [userSummary, setUserSummary] = useState<{
+    displayName: string;
+    username: string;
+    avatarUrl: string | null;
+    level: number;
+    xp: number;
+  }>({
     displayName: 'Student',
     username: 'learner',
+    avatarUrl: null,
     level: 1,
     xp: 0,
   });
@@ -113,6 +122,7 @@ export function UnifiedSidebar({
         setUserSummary({
           displayName: res.data.displayName || res.data.username || 'Student',
           username: res.data.username || 'learner',
+          avatarUrl: res.data.avatarUrl || null,
           level: res.data.statistics?.level ?? 1,
           xp: res.data.statistics?.xp ?? 0,
         });
@@ -135,8 +145,10 @@ export function UnifiedSidebar({
     };
   }, [pathname]);
 
-  const effectiveDisplayName = userDisplayName || userSummary.displayName;
+  const effectiveDisplayName = formatDisplayName(userDisplayName || userSummary.displayName);
   const effectiveUsername = userUsername || userSummary.username;
+  const effectiveAvatarUrl =
+    userAvatarUrl !== undefined ? userAvatarUrl : userSummary.avatarUrl;
   const levelXpCurrent = userSummary.xp % 250;
 
   const handleLogout = async () => {
@@ -170,8 +182,8 @@ export function UnifiedSidebar({
         const Icon = entry.icon;
         const baseCls = `relative z-10 w-full flex items-center ${
           isCompact ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
-        } rounded-lg text-[13px] font-medium transition-colors cursor-pointer group ${
-          active ? 'text-[#E8EEF1]' : 'text-[#91A4AE] hover:text-[#E8EEF1] hover:bg-white/[0.04]'
+        } rounded-xl text-[13px] font-medium transition-colors cursor-pointer group ${
+          active ? 'text-[#E2E8F0]' : 'text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-white/[0.04]'
         }`;
 
         const indicator = active && (
@@ -179,9 +191,9 @@ export function UnifiedSidebar({
             <motion.span
               layoutId={`mm-nav-pill-${scope}`}
               transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-              className="absolute inset-0 -z-10 rounded-lg bg-[#24343E] border border-white/[0.08]"
+              className="absolute inset-0 -z-10 rounded-xl bg-[#202A3D] border border-[#7C9BFF]/20"
             />
-            <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-[#75C9C1] rounded-full" />
+            <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] bg-[#7C9BFF] rounded-full" />
           </>
         );
 
@@ -189,8 +201,8 @@ export function UnifiedSidebar({
           <>
             {indicator}
             <Icon
-              className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${
-                active ? 'text-[#75C9C1]' : 'text-[#7E939E] group-hover:text-[#E8EEF1]'
+              className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-105 ${
+                active ? 'text-[#7C9BFF]' : 'text-[#718096] group-hover:text-[#E2E8F0]'
               }`}
             />
             {!isCompact && <span className="truncate">{entry.label}</span>}
@@ -232,19 +244,32 @@ export function UnifiedSidebar({
   const renderFooter = (isCompact: boolean) => (
     <div className="mt-4 pt-3 border-t border-white/[0.08] space-y-2.5">
       {!isCompact ? (
-        <div className="p-3 border border-white/[0.07] bg-[#101820]/60 space-y-2">
-          <div className="flex items-center justify-between text-xs gap-2">
-            <span className="font-semibold text-[#E8EEF1] truncate">{effectiveDisplayName}</span>
-            <span className="text-[10px] font-display font-bold text-[#75C9C1] shrink-0">
-              LV {userSummary.level}
-            </span>
+        <div className="p-3 rounded-xl border border-white/[0.08] bg-[#0F141E]/75 space-y-2">
+          <div className="flex items-center gap-2.5">
+            <UserAvatar
+              name={effectiveDisplayName}
+              src={effectiveAvatarUrl}
+              size="sm"
+              borderTone="border-[#0F141E]"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-xs font-semibold text-[#E2E8F0] truncate">
+                  {effectiveDisplayName}
+                </span>
+                <span className="text-[10px] font-bold text-[#A78BFA] shrink-0">
+                  LV {userSummary.level}
+                </span>
+              </div>
+              <p className="text-[10px] text-[#718096] truncate">@{effectiveUsername}</p>
+            </div>
           </div>
           <AnimatedProgressBar
             value={levelXpCurrent}
             max={250}
-            tone="primary"
+            tone="lavender"
             heightClass="h-[3px]"
-            label={`@${effectiveUsername}`}
+            label="XP Progress"
             sublabel={`${userSummary.xp} XP`}
             delay={0}
           />
@@ -252,9 +277,14 @@ export function UnifiedSidebar({
       ) : (
         <div
           title={`${effectiveDisplayName} · Lv.${userSummary.level} (${userSummary.xp} XP)`}
-          className="mx-auto w-9 h-9 rounded-full bg-[#24343E] border border-white/[0.12] flex items-center justify-center font-heading font-bold text-xs text-[#E8EEF1]"
+          className="flex justify-center"
         >
-          {effectiveDisplayName.charAt(0).toUpperCase()}
+          <UserAvatar
+            name={effectiveDisplayName}
+            src={effectiveAvatarUrl}
+            size="sm"
+            borderTone="border-[#131A27]"
+          />
         </div>
       )}
 
@@ -264,7 +294,7 @@ export function UnifiedSidebar({
         title={isCompact ? 'Sign out' : undefined}
         className={`w-full flex items-center ${
           isCompact ? 'justify-center px-0' : 'gap-2.5 px-3'
-        } py-2 rounded-lg text-xs font-medium text-[#91A4AE] hover:text-[#E99A9A] hover:bg-rose-500/10 transition-colors cursor-pointer`}
+        } py-2 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F29B9B] hover:bg-rose-500/10 transition-colors cursor-pointer`}
       >
         <LogOut className="w-4 h-4 shrink-0" />
         {!isCompact && <span>Sign out</span>}
@@ -275,11 +305,11 @@ export function UnifiedSidebar({
   return (
     <>
       <aside
-        className={`relative z-20 hidden lg:flex shrink-0 flex-col border-r border-white/[0.08] bg-[#15212B] px-3 py-4 sticky top-0 h-screen transition-[width] duration-250 ease-out ${
+        className={`relative z-20 hidden lg:flex shrink-0 flex-col border-r border-white/[0.08] bg-[#131A27] px-3 py-4 sticky top-0 h-screen transition-[width] duration-250 ease-out ${
           collapsed ? 'w-[72px]' : 'w-60'
         }`}
       >
-        {/* Top-left corner: Momentum Logo Mark ONLY (replaces text name) */}
+        {/* Top-left corner: Momentum Logo Mark ONLY */}
         <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between px-1.5'} mb-6`}>
           <Link href="/dashboard" aria-label="Momentum dashboard" className="inline-flex items-center">
             <MomentumLogo size={collapsed ? 'sm' : 'md'} showWordmark={false} animated />
@@ -289,7 +319,7 @@ export function UnifiedSidebar({
             <button
               type="button"
               onClick={toggleCollapse}
-              className="p-1.5 rounded-lg text-[#7E939E] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-[#718096] hover:text-[#E2E8F0] hover:bg-white/[0.06] transition-colors cursor-pointer"
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
             >
@@ -302,7 +332,7 @@ export function UnifiedSidebar({
           <button
             type="button"
             onClick={toggleCollapse}
-            className="mx-auto mb-3 p-1.5 rounded-lg border border-white/[0.08] bg-[#101820] text-[#91A4AE] hover:text-white transition-colors cursor-pointer"
+            className="mx-auto mb-3 p-1.5 rounded-lg border border-white/[0.08] bg-[#0F141E] text-[#94A3B8] hover:text-[#E2E8F0] transition-colors cursor-pointer"
             aria-label="Expand sidebar"
             title="Expand sidebar"
           >
@@ -323,7 +353,7 @@ export function UnifiedSidebar({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/80"
+              className="fixed inset-0 bg-black/75"
               onClick={() => onCloseMobile?.()}
             />
             <motion.div
@@ -331,7 +361,7 @@ export function UnifiedSidebar({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: MA_EASE }}
-              className="relative z-10 w-68 max-w-[85vw] bg-[#15212B] border-r border-white/[0.08] p-4 flex flex-col h-full shadow-2xl"
+              className="relative z-10 w-68 max-w-[85vw] bg-[#131A27] border-r border-white/[0.08] p-4 flex flex-col h-full shadow-2xl"
             >
               <div className="flex items-center justify-between px-1 mb-6">
                 <Link
@@ -345,7 +375,7 @@ export function UnifiedSidebar({
                 <button
                   type="button"
                   onClick={() => onCloseMobile?.()}
-                  className="p-1.5 rounded-lg text-[#91A4AE] hover:text-white cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
                   aria-label="Close menu"
                 >
                   <X className="w-4 h-4" />

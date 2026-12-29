@@ -9,7 +9,11 @@ import { StudyMateShell } from '@/components/StudyMateShell';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { normalizeQuestionLanguage, type SupportedLanguageCode } from '@/utils/i18n';
-import { SpotlightCard } from '@/components/ui/MotionPrimitives';
+import {
+  OptionPillGroup,
+  QUESTION_COUNT_OPTIONS,
+  TIME_PER_QUESTION_OPTIONS,
+} from '@/components/ui/UiKit';
 
 type DifficultyLevel = 'EASY' | 'MEDIUM' | 'HARD';
 type QuestionType = 'MCQ' | 'MULTI_SELECT' | 'TRUE_FALSE' | 'NUMERICAL';
@@ -54,7 +58,7 @@ function SoloQuizSetupInner() {
   const [progressiveMode, setProgressiveMode] = useState(false);
   const [negativeMarking, setNegativeMarking] = useState(false);
   const [questionCount, setQuestionCount] = useState(5);
-  const [timePerQuestionSec, setTimePerQuestionSec] = useState(45);
+  const [timePerQuestionSec, setTimePerQuestionSec] = useState(30);
   const [questionTypes, setQuestionTypes] = useState<QuestionType[]>(['MCQ']);
   const [quizLanguage, setQuizLanguage] = useState<SupportedLanguageCode | ''>('');
 
@@ -63,7 +67,6 @@ function SoloQuizSetupInner() {
 
   const effectiveLanguage = normalizeQuestionLanguage(quizLanguage || globalLanguage);
 
-  // Load autocomplete suggestions & user preferences silently in background
   useEffect(() => {
     Promise.all([
       api.get('/studymate/exams').catch(() => ({ data: [] })),
@@ -80,7 +83,6 @@ function SoloQuizSetupInner() {
     });
   }, []);
 
-  // Dynamically load subject/topic suggestions when typed exam matches a catalog exam
   useEffect(() => {
     const match = examSuggestions.find(
       (e) => e.name.toLowerCase() === examName.trim().toLowerCase(),
@@ -175,10 +177,10 @@ function SoloQuizSetupInner() {
   return (
     <StudyMateShell
       title="Start Solo Quiz"
-      subtitle="Enter your course, exam, subject, topic, level, and question language to launch your AI quiz"
+      subtitle="Configure your syllabus, difficulty, question count, and language"
     >
-      <SpotlightCard hoverLift={false} className="relative overflow-hidden">
-        <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#75C9C1] via-[#75C9C1] to-transparent" />
+      <div className="rounded-2xl border border-white/[0.08] bg-[#171E2E] shadow-[0_14px_36px_rgba(4,8,16,0.36)] overflow-hidden">
+        <div className="h-[2px] bg-gradient-to-r from-transparent via-[#7C9BFF] to-transparent" />
         <form onSubmit={handleStartQuiz} className="p-5 sm:p-7 space-y-6">
           <AnimatePresence mode="wait">
             {error && (
@@ -187,19 +189,19 @@ function SoloQuizSetupInner() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2 }}
-                className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#E99A9A]"
+                className="p-3.5 rounded-xl bg-[#F29B9B]/10 border border-[#F29B9B]/30 text-xs text-[#F29B9B]"
               >
                 {error}
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* Direct Inputs: Course, Exam, Subject, Topic */}
+          {/* Course, Exam, Subject, Topic */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="solo-course"
-                className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
+                className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-1.5"
               >
                 1. Course
               </label>
@@ -211,7 +213,7 @@ function SoloQuizSetupInner() {
                 value={course}
                 onChange={(e) => setCourse(e.target.value)}
                 placeholder="e.g. B.Tech CSE, UPSC Prep, Class 12"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1]"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
               />
               <datalist id="solo-course-list">
                 {COURSE_SUGGESTIONS.map((c) => (
@@ -223,7 +225,7 @@ function SoloQuizSetupInner() {
             <div>
               <label
                 htmlFor="solo-exam"
-                className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
+                className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-1.5"
               >
                 2. Exam
               </label>
@@ -238,7 +240,7 @@ function SoloQuizSetupInner() {
                   setSubjectSuggestions([]);
                 }}
                 placeholder="e.g. UPSC CSE, GATE CSE, JEE, Semester Exam"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1]"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
               />
               <datalist id="solo-exam-list">
                 {examSuggestions.map((ex) => (
@@ -250,7 +252,7 @@ function SoloQuizSetupInner() {
             <div>
               <label
                 htmlFor="solo-subject"
-                className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
+                className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-1.5"
               >
                 3. Subject
               </label>
@@ -262,7 +264,7 @@ function SoloQuizSetupInner() {
                 value={subjectName}
                 onChange={(e) => setSubjectName(e.target.value)}
                 placeholder="e.g. Indian Polity, Algorithms, Economy"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1]"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
               />
               <datalist id="solo-subject-list">
                 {subjectSuggestions.map((s) => (
@@ -274,7 +276,7 @@ function SoloQuizSetupInner() {
             <div>
               <label
                 htmlFor="solo-topic"
-                className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5"
+                className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-1.5"
               >
                 4. Topic
               </label>
@@ -286,7 +288,7 @@ function SoloQuizSetupInner() {
                 value={topicName}
                 onChange={(e) => setTopicName(e.target.value)}
                 placeholder="e.g. Types of Inflation, Preamble, Dynamic Programming"
-                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-white placeholder-[#91A4AE]/70 focus:outline-none focus:border-[#75C9C1]"
+                className="w-full h-11 px-3.5 rounded-xl glass-input text-sm text-[#E2E8F0] placeholder-[#718096]"
               />
               <datalist id="solo-topic-list">
                 {topicSuggestions.map((t) => (
@@ -296,37 +298,35 @@ function SoloQuizSetupInner() {
             </div>
           </div>
 
-          {/* Level & Question Language (EN / HI only) */}
+          {/* Difficulty & Question Language */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2">
+              <label className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-2">
                 5. Quiz Level
               </label>
               <div
-                className={`relative grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10 ${
+                className={`grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0F141E] border border-white/[0.08] ${
                   progressiveMode ? 'opacity-45' : ''
                 }`}
               >
                 {(['EASY', 'MEDIUM', 'HARD'] as const).map((lvl) => {
                   const isActive = difficulty === lvl && !progressiveMode;
+                  const tone = isActive
+                    ? lvl === 'EASY'
+                      ? 'bg-[#6EE7B7]/18 border-[#6EE7B7]/40 text-[#6EE7B7]'
+                      : lvl === 'HARD'
+                      ? 'bg-[#F29B9B]/18 border-[#F29B9B]/40 text-[#F29B9B]'
+                      : 'bg-[#7C9BFF]/20 border-[#7C9BFF]/45 text-[#E2E8F0]'
+                    : 'border-transparent text-[#94A3B8] hover:text-[#E2E8F0]';
                   return (
                     <button
                       key={lvl}
                       type="button"
                       disabled={progressiveMode}
                       onClick={() => setDifficulty(lvl)}
-                      className={`relative z-10 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                        isActive ? 'text-white' : 'text-slate-400 hover:text-white'
-                      }`}
+                      className={`h-9 rounded-lg border text-xs font-semibold transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed ${tone}`}
                     >
-                      {isActive && (
-                        <motion.span
-                          layoutId="solo-difficulty-pill"
-                          transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                          className="absolute inset-0 rounded-lg bg-[#75C9C1] -z-10"
-                        />
-                      )}
-                      {lvl}
+                      {lvl.charAt(0) + lvl.slice(1).toLowerCase()}
                     </button>
                   );
                 })}
@@ -334,7 +334,7 @@ function SoloQuizSetupInner() {
             </div>
 
             <div>
-              <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2">
+              <label className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-2">
                 6. Question Language (Questions Only)
               </label>
               <LanguageSelector
@@ -344,45 +344,35 @@ function SoloQuizSetupInner() {
               />
             </div>
 
+            {/* Shared Uniform Pill Selectors (identical to Quiz Battle) */}
             <div>
-              <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2">
-                Number of Questions ({questionCount})
+              <label className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-2">
+                Number of Questions
               </label>
-              <input
-                type="range"
-                min={2}
-                max={15}
+              <OptionPillGroup
+                options={QUESTION_COUNT_OPTIONS}
                 value={questionCount}
-                onChange={(e) => setQuestionCount(Number(e.target.value))}
-                className="w-full accent-[#75C9C1] cursor-pointer"
+                onChange={setQuestionCount}
+                ariaLabel="Select number of quiz questions"
               />
-              <div className="flex justify-between text-[10px] text-slate-400 mt-1">
-                <span>2Q quick sprint</span>
-                <span>15Q marathon</span>
-              </div>
             </div>
 
             <div>
-              <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2">
-                Seconds Per Question ({timePerQuestionSec}s)
+              <label className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-2">
+                Seconds Per Question
               </label>
-              <select
+              <OptionPillGroup
+                options={TIME_PER_QUESTION_OPTIONS}
                 value={timePerQuestionSec}
-                onChange={(e) => setTimePerQuestionSec(Number(e.target.value))}
-                className="w-full h-10 px-3 rounded-xl glass-input text-sm text-white bg-[#1B2933]"
-              >
-                <option value={20}>20 seconds / Q</option>
-                <option value={30}>30 seconds / Q</option>
-                <option value={45}>45 seconds / Q</option>
-                <option value={60}>60 seconds / Q</option>
-                <option value={90}>90 seconds / Q</option>
-              </select>
+                onChange={setTimePerQuestionSec}
+                ariaLabel="Select seconds per question"
+              />
             </div>
           </div>
 
           {/* Question Formats */}
           <div>
-            <label className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2">
+            <label className="text-[11px] uppercase font-display font-semibold tracking-wider text-[#94A3B8] block mb-2">
               Question Formats
             </label>
             <div className="flex flex-wrap gap-2">
@@ -396,19 +386,18 @@ function SoloQuizSetupInner() {
               ).map((fmt) => {
                 const active = questionTypes.includes(fmt.id);
                 return (
-                  <motion.button
+                  <button
                     key={fmt.id}
                     type="button"
-                    whileTap={{ scale: 0.95 }}
                     onClick={() => toggleQuestionType(fmt.id)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold border transition-all active:scale-95 cursor-pointer ${
                       active
-                        ? 'bg-[#75C9C1]/15 border-[#75C9C1]/40 text-[#75C9C1]'
-                        : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white hover:border-white/20'
+                        ? 'bg-[#7C9BFF]/18 border-[#7C9BFF]/45 text-[#7C9BFF]'
+                        : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/30'
                     }`}
                   >
                     {fmt.label}
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
@@ -416,13 +405,13 @@ function SoloQuizSetupInner() {
 
           {/* Mode Toggles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-            <label className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#75C9C1]/30 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+            <label className="p-3.5 rounded-xl bg-[#0F141E] border border-white/[0.08] hover:border-[#7C9BFF]/30 transition-colors flex items-center justify-between gap-3 cursor-pointer">
               <div>
-                <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#A8D8E8]" />
+                <p className="text-xs font-semibold text-[#E2E8F0] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#A78BFA]" />
                   Progressive Difficulty Mode
                 </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-[11px] text-[#94A3B8] mt-0.5">
                   Starts Easy, adapts to Medium &amp; Hard based on live accuracy
                 </p>
               </div>
@@ -430,14 +419,14 @@ function SoloQuizSetupInner() {
                 type="checkbox"
                 checked={progressiveMode}
                 onChange={(e) => setProgressiveMode(e.target.checked)}
-                className="w-4 h-4 accent-[#75C9C1] shrink-0"
+                className="w-4 h-4 accent-[#7C9BFF] shrink-0"
               />
             </label>
 
-            <label className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#75C9C1]/30 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+            <label className="p-3.5 rounded-xl bg-[#0F141E] border border-white/[0.08] hover:border-[#7C9BFF]/30 transition-colors flex items-center justify-between gap-3 cursor-pointer">
               <div>
-                <p className="text-xs font-bold text-white">Negative Marking (-25%)</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-xs font-semibold text-[#E2E8F0]">Negative Marking (-25%)</p>
+                <p className="text-[11px] text-[#94A3B8] mt-0.5">
                   Deducts 25% of points on wrong answers (optional exam simulation)
                 </p>
               </div>
@@ -445,7 +434,7 @@ function SoloQuizSetupInner() {
                 type="checkbox"
                 checked={negativeMarking}
                 onChange={(e) => setNegativeMarking(e.target.checked)}
-                className="w-4 h-4 accent-[#75C9C1] shrink-0"
+                className="w-4 h-4 accent-[#7C9BFF] shrink-0"
               />
             </label>
           </div>
@@ -453,9 +442,9 @@ function SoloQuizSetupInner() {
           <motion.button
             type="submit"
             disabled={generating}
-            whileHover={{ scale: generating ? 1 : 1.01 }}
-            whileTap={{ scale: generating ? 1 : 0.985 }}
-            className="btn-shimmer w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-sm font-bold flex items-center justify-center gap-2 shadow-[0_10px_26px_rgba(117,201,193,0.3)] disabled:opacity-60 cursor-pointer"
+            whileHover={{ y: generating ? 0 : -1 }}
+            whileTap={{ scale: generating ? 1 : 0.95 }}
+            className="btn-shimmer w-full sm:w-auto px-7 h-11 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
           >
             {generating ? (
               <>
@@ -470,7 +459,7 @@ function SoloQuizSetupInner() {
             )}
           </motion.button>
         </form>
-      </SpotlightCard>
+      </div>
     </StudyMateShell>
   );
 }
@@ -479,8 +468,8 @@ export default function SoloQuizSetupPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#101820]">
-          <Loader2 className="w-6 h-6 animate-spin text-[#A8D8E8]" />
+        <div className="min-h-screen flex items-center justify-center bg-[#0F141E]">
+          <Loader2 className="w-6 h-6 animate-spin text-[#7C9BFF]" />
         </div>
       }
     >

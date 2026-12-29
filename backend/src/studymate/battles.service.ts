@@ -1021,6 +1021,7 @@ export class BattlesService {
           opponentScore: opp?.score ?? 0,
           opponentName: oppUser?.displayName || oppUser?.username || 'Opponent',
           opponentUsername: oppUser?.username || '',
+          opponentAvatarUrl: oppUser?.avatarUrl || null,
           createdAt: b.createdAt,
           completedAt: b.completedAt,
         };
@@ -1058,6 +1059,7 @@ export class BattlesService {
         opponentScore: opp?.score ?? 0,
         opponentName: opp?.user?.profile?.displayName || opp?.user?.username || 'Opponent',
         opponentUsername: opp?.user?.username || '',
+        opponentAvatarUrl: opp?.user?.profile?.avatarUrl || null,
         createdAt: b.createdAt,
         completedAt: b.completedAt,
       };

@@ -48,11 +48,11 @@ export function LanguageSelector({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1 rounded-xl bg-white/[0.05] border border-white/10 backdrop-blur-md ${
+      className={`inline-flex items-center gap-1 rounded-xl bg-[#0F141E] border border-white/[0.08] ${
         compact ? 'p-1' : 'p-1 w-fit'
       } ${disabled ? 'opacity-60' : ''}`}
     >
-      <span className="pl-2 pr-1 text-[#A8D8E8] flex items-center" aria-hidden="true">
+      <span className="pl-2 pr-1 text-[#7C9BFF] flex items-center" aria-hidden="true">
         {isBusy ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
@@ -69,15 +69,15 @@ export function LanguageSelector({
             disabled={disabled || loading}
             aria-pressed={isActive}
             onClick={() => handleSelect(lang.code)}
-            className={`relative z-10 rounded-lg font-bold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed ${
+            className={`relative z-10 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed ${
               compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
-            } ${isActive ? 'text-white' : 'text-slate-400 hover:text-white'}`}
+            } ${isActive ? 'text-[#0F141E]' : 'text-[#94A3B8] hover:text-[#E2E8F0]'}`}
           >
             {isActive && (
               <motion.span
                 layoutId={`q-lang-pill-${layoutScope}`}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="absolute inset-0 rounded-lg bg-[#75C9C1] -z-10"
+                className="absolute inset-0 rounded-lg bg-[#7C9BFF] -z-10"
               />
             )}
             {compact ? lang.shortLabel : lang.name === 'English' ? 'English' : 'हिन्दी (Hindi)'}
