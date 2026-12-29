@@ -178,7 +178,7 @@ export default function FriendsPage() {
       }
     >
       {feedback && (
-        <div className="mb-5 p-3.5 rounded-xl bg-primary/15 border border-primary/30 text-xs text-[#C4B5FD]">
+        <div className="mb-5 p-3.5 rounded-xl bg-primary/15 border border-primary/30 text-xs text-[#A8D8E8]">
           {feedback}
         </div>
       )}
@@ -199,7 +199,7 @@ export default function FriendsPage() {
           <button
             type="submit"
             disabled={searching}
-            className="px-5 h-10 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+            className="px-5 h-10 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold flex items-center justify-center gap-1.5"
           >
             <Search className="w-3.5 h-3.5" />
             {searching ? 'Searching...' : 'Search Users'}
@@ -222,13 +222,13 @@ export default function FriendsPage() {
                     </p>
                   </div>
                   {alreadyFriend ? (
-                    <span className="text-[11px] font-bold text-emerald-400 px-2.5 py-1 rounded-lg bg-emerald-500/10">
+                    <span className="text-[11px] font-bold text-[#8BCBB0] px-2.5 py-1 rounded-lg bg-[#8BCBB0]/12">
                       Connected
                     </span>
                   ) : (
                     <button
                       onClick={() => handleSendRequest(u.friendCode)}
-                      className="px-3 py-1.5 rounded-lg bg-primary/20 hover:bg-primary text-white text-xs font-bold flex items-center gap-1 shrink-0"
+                      className="px-3 py-1.5 rounded-lg bg-primary/20 hover:bg-[#75C9C1] hover:text-[#101820] text-[#E8EEF1] text-xs font-bold flex items-center gap-1 shrink-0"
                     >
                       <UserPlus className="w-3.5 h-3.5" /> Add
                     </button>
@@ -259,14 +259,14 @@ export default function FriendsPage() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleAccept(req.userId)}
-                    className="p-2 rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
+                    className="p-2 rounded-lg bg-[#8BCBB0]/16 text-[#8BCBB0] hover:bg-emerald-500/30"
                     title="Accept"
                   >
                     <Check className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => handleReject(req.userId)}
-                    className="p-2 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
+                    className="p-2 rounded-lg bg-rose-500/20 text-[#E99A9A] hover:bg-rose-500/30"
                     title="Reject"
                   >
                     <X className="w-4 h-4" />
@@ -302,7 +302,7 @@ export default function FriendsPage() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-[#397BFF] flex items-center justify-center font-bold text-white shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-[#A8D8E8] flex items-center justify-center font-bold text-white shrink-0">
                     {f.displayName.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -311,7 +311,7 @@ export default function FriendsPage() {
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           f.isOnline
-                            ? 'bg-emerald-500/15 text-emerald-300'
+                            ? 'bg-[#8BCBB0]/14 text-[#8BCBB0]'
                             : 'bg-white/5 text-slate-400'
                         }`}
                       >
@@ -329,7 +329,7 @@ export default function FriendsPage() {
 
                 <button
                   onClick={() => handleRemove(f.userId)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10"
+                  className="p-2 rounded-lg text-slate-400 hover:text-[#E99A9A] hover:bg-rose-500/10"
                   title="Remove friend"
                 >
                   <UserMinus className="w-4 h-4" />
@@ -342,7 +342,7 @@ export default function FriendsPage() {
                   {f.selectedExams.map((ex) => (
                     <span
                       key={ex}
-                      className="px-2 py-0.5 rounded-md bg-primary/15 border border-primary/25 text-[10px] font-semibold text-[#C4B5FD]"
+                      className="px-2 py-0.5 rounded-md bg-primary/15 border border-primary/25 text-[10px] font-semibold text-[#A8D8E8]"
                     >
                       {ex}
                     </span>
@@ -366,13 +366,13 @@ export default function FriendsPage() {
                 </div>
                 <div>
                   <p className="text-[10px] text-slate-400 flex items-center justify-center gap-0.5">
-                    <Trophy className="w-3 h-3 text-amber-400" /> Wins
+                    <Trophy className="w-3 h-3 text-[#E6CFA8]" /> Wins
                   </p>
                   <p className="text-xs font-bold text-white">{f.publicStats.totalWins}</p>
                 </div>
                 <div>
                   <p className="text-[10px] text-slate-400">Accuracy</p>
-                  <p className="text-xs font-bold text-emerald-400">
+                  <p className="text-xs font-bold text-[#8BCBB0]">
                     {f.publicStats.averageAccuracy}%
                   </p>
                 </div>
@@ -386,7 +386,7 @@ export default function FriendsPage() {
 
               <Link
                 href={`/studymate/challenges?friendId=${encodeURIComponent(f.userId)}`}
-                className="w-full h-9 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95"
+                className="w-full h-9 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95"
               >
                 <Swords className="w-3.5 h-3.5" />
                 Challenge {f.displayName} to 1v1 Battle

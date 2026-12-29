@@ -41,7 +41,7 @@ export default function RootLayout({
       style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[#070916] text-[#F8FAFC] flex flex-col font-sans overflow-x-clip">
+      <body className="min-h-full bg-[#101820] text-[#E8EEF1] flex flex-col font-sans overflow-x-clip">
         <LanguageProvider>
           {children}
           <RealtimeChallengeBanner />

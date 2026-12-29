@@ -109,6 +109,16 @@ export function computeSpeedBonus(
  * Evaluates a submitted answer against the stored authoritative question record.
  * Used uniformly by both Solo Quiz grading and Real-Time Multiplayer Battles.
  */
+function normalizeAnswerText(val: unknown): string {
+  return String(val ?? '')
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[।.,;:]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 export function evaluateQuestionAnswer(
   question: {
     questionType: QuestionType | string;
@@ -135,11 +145,11 @@ export function evaluateQuestionAnswer(
 
   if (type === 'MULTI_SELECT') {
     const expectedArr = Array.isArray(question.correctAnswer)
-      ? question.correctAnswer.map((v) => String(v).trim().toLowerCase()).sort()
-      : [String(question.correctAnswer ?? '').trim().toLowerCase()].filter(Boolean);
+      ? question.correctAnswer.map((v) => normalizeAnswerText(v)).filter(Boolean).sort()
+      : [normalizeAnswerText(question.correctAnswer)].filter(Boolean);
     const actualArr = Array.isArray(submittedAnswer)
-      ? Array.from(new Set(submittedAnswer.map((v) => String(v).trim().toLowerCase()).filter(Boolean))).sort()
-      : [String(submittedAnswer).trim().toLowerCase()].filter(Boolean);
+      ? Array.from(new Set(submittedAnswer.map((v) => normalizeAnswerText(v)).filter(Boolean))).sort()
+      : [normalizeAnswerText(submittedAnswer)].filter(Boolean);
 
     isCorrect =
       expectedArr.length > 0 &&
@@ -153,8 +163,8 @@ export function evaluateQuestionAnswer(
       isCorrect = Math.abs(expectedNum - actualNum) <= tolerance;
     }
   } else {
-    const expected = String(question.correctAnswer ?? '').trim().toLowerCase();
-    const actual = String(submittedAnswer).trim().toLowerCase();
+    const expected = normalizeAnswerText(question.correctAnswer);
+    const actual = normalizeAnswerText(submittedAnswer);
     isCorrect = Boolean(expected) && expected === actual;
   }
 

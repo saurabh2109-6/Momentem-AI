@@ -62,7 +62,6 @@ export const UNIFIED_NAV_ENTRIES: ReadonlyArray<NavEntry> = [
   { key: 'planner-ai', label: 'Planner Assistant', href: '/dashboard?view=ai', icon: Sparkles, dashboardView: 'ai' },
   { key: 'solo-quiz', label: 'Solo Practice', href: '/studymate/solo', icon: Sparkles },
   { key: 'battles', label: 'Quiz Battle', href: '/studymate/challenges', icon: Swords },
-  { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: Trophy },
   { key: 'ai-tutor', label: 'AI Assistant', href: '/studymate/ai', icon: Brain },
   { key: 'profile', label: 'Profile', href: '/profile', icon: User },
   { key: 'settings', label: 'Settings', href: '/settings', icon: Settings },
@@ -172,7 +171,7 @@ export function UnifiedSidebar({
         const baseCls = `relative z-10 w-full flex items-center ${
           isCompact ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
         } rounded-lg text-[13px] font-medium transition-colors cursor-pointer group ${
-          active ? 'text-[#F8FAFC]' : 'text-[#A1A1B5] hover:text-[#F8FAFC] hover:bg-white/[0.04]'
+          active ? 'text-[#E8EEF1]' : 'text-[#91A4AE] hover:text-[#E8EEF1] hover:bg-white/[0.04]'
         }`;
 
         const indicator = active && (
@@ -180,9 +179,9 @@ export function UnifiedSidebar({
             <motion.span
               layoutId={`mm-nav-pill-${scope}`}
               transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-              className="absolute inset-0 -z-10 rounded-lg bg-[#141B38] border border-white/[0.08]"
+              className="absolute inset-0 -z-10 rounded-lg bg-[#24343E] border border-white/[0.08]"
             />
-            <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-[#36D9FF] rounded-full" />
+            <span className="absolute left-0 top-2 bottom-2 w-[2px] bg-[#75C9C1] rounded-full" />
           </>
         );
 
@@ -191,7 +190,7 @@ export function UnifiedSidebar({
             {indicator}
             <Icon
               className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${
-                active ? 'text-[#36D9FF]' : 'text-[#6E7292] group-hover:text-[#F8FAFC]'
+                active ? 'text-[#75C9C1]' : 'text-[#7E939E] group-hover:text-[#E8EEF1]'
               }`}
             />
             {!isCompact && <span className="truncate">{entry.label}</span>}
@@ -233,10 +232,10 @@ export function UnifiedSidebar({
   const renderFooter = (isCompact: boolean) => (
     <div className="mt-4 pt-3 border-t border-white/[0.08] space-y-2.5">
       {!isCompact ? (
-        <div className="p-3 border border-white/[0.07] bg-[#070916]/60 space-y-2">
+        <div className="p-3 border border-white/[0.07] bg-[#101820]/60 space-y-2">
           <div className="flex items-center justify-between text-xs gap-2">
-            <span className="font-semibold text-[#F8FAFC] truncate">{effectiveDisplayName}</span>
-            <span className="text-[10px] font-display font-bold text-[#36D9FF] shrink-0">
+            <span className="font-semibold text-[#E8EEF1] truncate">{effectiveDisplayName}</span>
+            <span className="text-[10px] font-display font-bold text-[#75C9C1] shrink-0">
               LV {userSummary.level}
             </span>
           </div>
@@ -253,7 +252,7 @@ export function UnifiedSidebar({
       ) : (
         <div
           title={`${effectiveDisplayName} · Lv.${userSummary.level} (${userSummary.xp} XP)`}
-          className="mx-auto w-9 h-9 rounded-full bg-[#141B38] border border-white/[0.12] flex items-center justify-center font-heading font-bold text-xs text-[#F8FAFC]"
+          className="mx-auto w-9 h-9 rounded-full bg-[#24343E] border border-white/[0.12] flex items-center justify-center font-heading font-bold text-xs text-[#E8EEF1]"
         >
           {effectiveDisplayName.charAt(0).toUpperCase()}
         </div>
@@ -265,7 +264,7 @@ export function UnifiedSidebar({
         title={isCompact ? 'Sign out' : undefined}
         className={`w-full flex items-center ${
           isCompact ? 'justify-center px-0' : 'gap-2.5 px-3'
-        } py-2 rounded-lg text-xs font-medium text-[#A1A1B5] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer`}
+        } py-2 rounded-lg text-xs font-medium text-[#91A4AE] hover:text-[#E99A9A] hover:bg-rose-500/10 transition-colors cursor-pointer`}
       >
         <LogOut className="w-4 h-4 shrink-0" />
         {!isCompact && <span>Sign out</span>}
@@ -276,7 +275,7 @@ export function UnifiedSidebar({
   return (
     <>
       <aside
-        className={`relative z-20 hidden lg:flex shrink-0 flex-col border-r border-white/[0.08] bg-[#0C1024] px-3 py-4 sticky top-0 h-screen transition-[width] duration-250 ease-out ${
+        className={`relative z-20 hidden lg:flex shrink-0 flex-col border-r border-white/[0.08] bg-[#15212B] px-3 py-4 sticky top-0 h-screen transition-[width] duration-250 ease-out ${
           collapsed ? 'w-[72px]' : 'w-60'
         }`}
       >
@@ -290,7 +289,7 @@ export function UnifiedSidebar({
             <button
               type="button"
               onClick={toggleCollapse}
-              className="p-1.5 rounded-lg text-[#6E7292] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-[#7E939E] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
             >
@@ -303,7 +302,7 @@ export function UnifiedSidebar({
           <button
             type="button"
             onClick={toggleCollapse}
-            className="mx-auto mb-3 p-1.5 rounded-lg border border-white/[0.08] bg-[#070916] text-[#A1A1B5] hover:text-white transition-colors cursor-pointer"
+            className="mx-auto mb-3 p-1.5 rounded-lg border border-white/[0.08] bg-[#101820] text-[#91A4AE] hover:text-white transition-colors cursor-pointer"
             aria-label="Expand sidebar"
             title="Expand sidebar"
           >
@@ -332,7 +331,7 @@ export function UnifiedSidebar({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.25, ease: MA_EASE }}
-              className="relative z-10 w-68 max-w-[85vw] bg-[#0C1024] border-r border-white/[0.08] p-4 flex flex-col h-full shadow-2xl"
+              className="relative z-10 w-68 max-w-[85vw] bg-[#15212B] border-r border-white/[0.08] p-4 flex flex-col h-full shadow-2xl"
             >
               <div className="flex items-center justify-between px-1 mb-6">
                 <Link
@@ -346,7 +345,7 @@ export function UnifiedSidebar({
                 <button
                   type="button"
                   onClick={() => onCloseMobile?.()}
-                  className="p-1.5 rounded-lg text-[#A1A1B5] hover:text-white cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#91A4AE] hover:text-white cursor-pointer"
                   aria-label="Close menu"
                 >
                   <X className="w-4 h-4" />

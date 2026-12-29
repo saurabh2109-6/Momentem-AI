@@ -636,7 +636,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       : 'fuchsia';
 
   return (
-    <div className="relative isolate min-h-screen flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-6 overflow-x-hidden bg-[#070916]">
+    <div className="relative isolate min-h-screen flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-6 overflow-x-hidden bg-[#101820]">
       <AuroraBackground variant="auth" />
 
       {/* Top Navigation Bar — Logo Mark ONLY in top-left corner */}
@@ -652,7 +652,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
 
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-white/[0.12] bg-[#0C1024] text-xs font-medium text-[#A1A1B5] hover:text-[#F8FAFC] hover:border-[#36D9FF]/45 transition-colors group"
+          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-white/[0.12] bg-[#15212B] text-xs font-medium text-[#91A4AE] hover:text-[#E8EEF1] hover:border-[#75C9C1]/45 transition-colors group"
         >
           <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
           Home
@@ -673,13 +673,13 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           </div>
 
           <div className="space-y-3 border-t border-white/[0.08] pt-6">
-            <p className="font-display text-[11px] uppercase tracking-[0.26em] text-[#36D9FF]">
+            <p className="font-display text-[11px] uppercase tracking-[0.26em] text-[#75C9C1]">
               Momentum
             </p>
-            <h1 className="font-heading text-3xl xl:text-4xl font-bold tracking-tight leading-tight text-[#F8FAFC]">
+            <h1 className="font-heading text-3xl xl:text-4xl font-bold tracking-tight leading-tight text-[#E8EEF1]">
               Learn together. Challenge your limits.
             </h1>
-            <p className="text-sm text-[#A1A1B5] max-w-md leading-relaxed">
+            <p className="text-sm text-[#91A4AE] max-w-md leading-relaxed">
               Plan daily focus, compete in synchronized 1v1 quizzes, track real growth, and keep
               every study session under one roof.
             </p>
@@ -695,8 +695,8 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
             mode === 'register' ? 'max-w-xl' : 'max-w-md lg:ml-auto lg:mr-0'
           }`}
         >
-          <div className="border border-white/[0.1] bg-[#0C1024]/92 p-6 sm:p-8 shadow-[0_24px_64px_rgba(3,5,14,0.65)] relative overflow-hidden">
-            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#36D9FF] via-[#397BFF] to-[#9146FF]" />
+          <div className="border border-white/[0.1] bg-[#15212B]/92 p-6 sm:p-8 shadow-[0_24px_64px_rgba(6,12,18,0.65)] relative overflow-hidden">
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#75C9C1] via-[#8BCBB0] to-[#A8D8E8]" />
 
             {/* Mode Switcher */}
             <div className="relative grid grid-cols-2 border-b border-white/[0.08] mb-7">
@@ -711,7 +711,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                   type="button"
                   onClick={() => handleModeChange(tab.id)}
                   className={`relative pb-3 text-xs font-display font-bold uppercase tracking-[0.16em] transition-colors cursor-pointer ${
-                    tab.active ? 'text-[#F8FAFC]' : 'text-[#A1A1B5] hover:text-[#F8FAFC]'
+                    tab.active ? 'text-[#E8EEF1]' : 'text-[#91A4AE] hover:text-[#E8EEF1]'
                   }`}
                 >
                   {tab.label}
@@ -719,7 +719,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     <motion.span
                       layoutId="auth-mode-underline"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute inset-x-0 -bottom-px h-[2px] bg-[#36D9FF]"
+                      className="absolute inset-x-0 -bottom-px h-[2px] bg-[#75C9C1]"
                     />
                   )}
                 </button>
@@ -728,7 +728,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
 
           {/* Heading */}
           <div className="space-y-1.5 mb-6">
-            <h2 className="font-heading text-2xl font-bold tracking-tight text-[#F8FAFC]">
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-[#E8EEF1]">
               {mode === 'login' && 'Welcome back'}
               {mode === 'register' && 'Create your account'}
               {mode === 'otp-request' && 'OTP Sign In'}
@@ -736,7 +736,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               {mode === 'forgot' && 'Forgot password'}
               {mode === 'reset' && 'Reset password'}
             </h2>
-            <p className="text-xs text-[#A1A1B5]">
+            <p className="text-xs text-[#91A4AE]">
               {mode === 'login' && 'Sign in to continue to your Momentum workspace.'}
               {mode === 'register' && 'Complete your profile details and verify your email via OTP.'}
               {mode === 'otp-request' && 'Enter your registered email address for instant OTP sign in.'}
@@ -754,7 +754,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0 }}
-                  className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400 font-medium flex items-start gap-2"
+                  className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-[#E99A9A] font-medium flex items-start gap-2"
                 >
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{error}</span>
@@ -765,7 +765,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0 }}
-                  className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 font-medium flex items-start gap-2"
+                  className="p-3 rounded-xl bg-[#8BCBB0]/12 border border-emerald-500/20 text-xs text-[#8BCBB0] font-medium flex items-start gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{success}</span>
@@ -790,7 +790,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         maxLength={50}
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#75C9C1] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Saurabh"
                       />
                     </div>
@@ -809,7 +809,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         maxLength={50}
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#75C9C1] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Chakarvarti"
                       />
                     </div>
@@ -830,7 +830,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         max={120}
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#75C9C1] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="e.g. 22"
                       />
                     </div>
@@ -847,7 +847,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         </span>
                       )}
                       {emailStatus.state === 'valid' && (
-                        <span className="text-[10px] text-emerald-400 font-semibold">
+                        <span className="text-[10px] text-[#8BCBB0] font-semibold">
                           ✓ {isOtpVerified ? 'Verified' : 'Available'}
                         </span>
                       )}
@@ -861,7 +861,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                           disabled={isOtpVerified}
                           value={email}
                           onChange={(e) => handleEmailInputChange(e.target.value)}
-                          className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20 disabled:opacity-70"
+                          className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#75C9C1] transition-colors focus:ring-1 focus:ring-primary/20 disabled:opacity-70"
                           placeholder="you@gmail.com"
                         />
                       </div>
@@ -882,7 +882,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         ) : isOtpVerified ? (
                           <>
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#8BCBB0]" />
                             Verified
                           </>
                         ) : cooldown > 0 ? (
@@ -895,7 +895,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       </button>
                     </div>
                     {(emailStatus.state === 'invalid' || emailStatus.state === 'already_registered') && (
-                      <p className="text-[11px] text-amber-400 pt-0.5 flex items-center gap-1.5">
+                      <p className="text-[11px] text-[#E6CFA8] pt-0.5 flex items-center gap-1.5">
                         <span>{emailStatus.message}</span>
                         {emailStatus.state === 'already_registered' && (
                           <button
@@ -915,7 +915,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                 <div
                   className={`p-3.5 rounded-2xl border transition-all space-y-2.5 ${
                     isOtpVerified
-                      ? 'bg-emerald-500/10 border-emerald-500/30'
+                      ? 'bg-[#8BCBB0]/12 border-emerald-500/30'
                       : otpSent
                       ? 'bg-primary/10 border-primary/30'
                       : 'bg-white/[0.03] border-white/10'
@@ -929,7 +929,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         isOtpVerified
-                          ? 'bg-emerald-500/20 text-emerald-300'
+                          ? 'bg-[#8BCBB0]/16 text-[#8BCBB0]'
                           : otpSent
                           ? 'bg-primary/20 text-primary'
                           : 'bg-white/10 text-muted-foreground'
@@ -956,7 +956,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                               }}
                               onChange={(e) => handleOtpInputChange(e.target.value, index)}
                               onKeyDown={(e) => handleOtpKeyDown(e, index)}
-                              className="w-full h-10 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-center text-white focus:outline-none focus:border-[#9146FF] transition-colors font-mono focus:ring-2 focus:ring-primary/20 disabled:opacity-40"
+                              className="w-full h-10 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-center text-white focus:outline-none focus:border-[#75C9C1] transition-colors font-mono focus:ring-2 focus:ring-primary/20 disabled:opacity-40"
                               placeholder="•"
                             />
                           ))}
@@ -966,7 +966,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                           type="button"
                           disabled={!otpSent || otpCode.length !== 6 || isVerifyingOtp}
                           onClick={handleVerifyRegistrationOtp}
-                          className="w-full sm:w-auto h-10 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+                          className="w-full sm:w-auto h-10 px-4 rounded-xl bg-[#8BCBB0]/16 hover:bg-emerald-500/30 border border-emerald-500/30 text-[#8BCBB0] text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                         >
                           {isVerifyingOtp ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -982,7 +982,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       </p>
                     </>
                   ) : (
-                    <p className="text-xs text-emerald-400 font-medium flex items-center gap-1.5">
+                    <p className="text-xs text-[#8BCBB0] font-medium flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       Your email ({email}) is verified and ready for account creation.
                     </p>
@@ -1004,7 +1004,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
+                    className="w-full h-10 pl-9 pr-4 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#75C9C1] transition-colors focus:ring-1 focus:ring-primary/20"
                     placeholder={mode === 'login' ? 'email@example.com or username' : 'you@gmail.com'}
                   />
                 </div>
@@ -1030,7 +1030,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       }}
                       onChange={(e) => handleOtpInputChange(e.target.value, index)}
                       onKeyDown={(e) => handleOtpKeyDown(e, index)}
-                      className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-lg font-bold text-center text-white focus:outline-none focus:border-[#9146FF] transition-colors font-mono"
+                      className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-lg font-bold text-center text-white focus:outline-none focus:border-[#75C9C1] transition-colors font-mono"
                     />
                   ))}
                 </div>
@@ -1067,7 +1067,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       minLength={8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-10 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
+                      className="w-full h-10 pl-9 pr-10 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#75C9C1] transition-colors focus:ring-1 focus:ring-primary/20"
                       placeholder="Minimum 8 characters"
                     />
                     <button
@@ -1107,12 +1107,12 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                         minLength={8}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#9146FF] transition-colors focus:ring-1 focus:ring-primary/20"
+                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-muted-foreground focus:outline-none focus:border-[#75C9C1] transition-colors focus:ring-1 focus:ring-primary/20"
                         placeholder="Re-enter your password"
                       />
                     </div>
                     {confirmPassword.length > 0 && password !== confirmPassword && (
-                      <p className="text-[11px] text-amber-400">Passwords do not match yet</p>
+                      <p className="text-[11px] text-[#E6CFA8]">Passwords do not match yet</p>
                     )}
                   </div>
                 )}
@@ -1159,7 +1159,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                       }}
                       onChange={(e) => handleOtpInputChange(e.target.value, index)}
                       onKeyDown={(e) => handleOtpKeyDown(e, index)}
-                      whileFocus={{ scale: 1.05, borderColor: '#6366f1' }}
+                      whileFocus={{ scale: 1.05, borderColor: '#75C9C1' }}
                       className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 text-lg font-bold text-center text-white focus:outline-none transition-colors font-mono focus:ring-2 focus:ring-primary/20"
                     />
                   ))}
@@ -1173,7 +1173,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.985 }}
               disabled={isLoading || ((mode === 'otp-verify' || mode === 'reset') && otpCode.length !== 6)}
-              className="btn-shimmer w-full h-11 rounded-full bg-[#F8FAFC] hover:bg-[#36D9FF] text-[#070916] text-sm font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-4 cursor-pointer"
+              className="btn-shimmer w-full h-11 rounded-full bg-[#E8EEF1] hover:bg-[#75C9C1] text-[#101820] text-sm font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-4 cursor-pointer"
             >
               {isLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1192,14 +1192,14 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           </form>
 
           {/* Interactive Mode Switching Footer */}
-          <div className="mt-6 pt-5 border-t border-white/[0.08] text-center text-xs text-[#A1A1B5] space-y-2.5">
+          <div className="mt-6 pt-5 border-t border-white/[0.08] text-center text-xs text-[#91A4AE] space-y-2.5">
             {mode === 'login' && (
               <p>
                 New to Momentum?{' '}
                 <button
                   type="button"
                   onClick={() => handleModeChange('register')}
-                  className="text-[#36D9FF] hover:underline font-bold cursor-pointer"
+                  className="text-[#75C9C1] hover:underline font-bold cursor-pointer"
                 >
                   Create an account
                 </button>
@@ -1260,9 +1260,9 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
         </div>
 
         {/* Minimal Security Notice */}
-        <div className="flex justify-center items-center gap-6 mt-5 text-[11px] text-[#A1A1B5]">
+        <div className="flex justify-center items-center gap-6 mt-5 text-[11px] text-[#91A4AE]">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#36D9FF]" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#75C9C1]" />
             <span>Authenticated Sessions · Email OTP Verified</span>
           </div>
         </div>
@@ -1270,7 +1270,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       </div>
 
       {/* Subtle Footer */}
-      <div className="relative z-10 max-w-7xl w-full mx-auto pt-4 text-center text-[11px] text-[#A1A1B5]/70">
+      <div className="relative z-10 max-w-7xl w-full mx-auto pt-4 text-center text-[11px] text-[#91A4AE]/70">
         Momentum — Learn together. Challenge your limits.
       </div>
     </div>

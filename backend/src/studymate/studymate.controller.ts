@@ -274,19 +274,30 @@ export class StudyMateController {
     });
 
     if (submission.bothAnswered) {
-      const advanceRes = await this.battlesService.advanceBattleQuestion(
-        battleId,
-        submission.questionIndex,
-      );
-      if (advanceRes?.completed) {
-        const finalState = await this.battlesService.formatBattleForUser(userId, battleId);
-        this.battlesGateway.emitBattleStateSync(memberIds, 'battle:completed', finalState);
-        return { ok: true, bothAnswered: true, completed: true, state: finalState };
-      }
-      if (advanceRes && !advanceRes.completed) {
-        const nextState = await this.battlesService.formatBattleForUser(userId, battleId);
-        this.battlesGateway.emitBattleStateSync(memberIds, 'battle:next_question', nextState);
-        return { ok: true, bothAnswered: true, completed: false, state: nextState };
+      try {
+        const advanceRes = await this.battlesService.advanceBattleQuestion(
+          battleId,
+          submission.questionIndex,
+        );
+        if (advanceRes?.completed) {
+          const finalState = await this.battlesService.formatBattleForUser(userId, battleId);
+          this.battlesGateway.emitBattleStateSync(memberIds, 'battle:completed', finalState);
+          return { ok: true, bothAnswered: true, completed: true, state: finalState };
+        }
+        if (advanceRes && !advanceRes.completed) {
+          const nextState = await this.battlesService.formatBattleForUser(userId, battleId);
+          this.battlesGateway.emitBattleStateSync(memberIds, 'battle:next_question', nextState);
+          return { ok: true, bothAnswered: true, completed: false, state: nextState };
+        }
+      } catch {
+        // Concurrent timeout advance may have already progressed this question
+        const latest = await this.battlesService.formatBattleForUser(userId, battleId);
+        return {
+          ok: true,
+          bothAnswered: true,
+          completed: latest.battle.status === 'COMPLETED',
+          state: latest,
+        };
       }
     }
 

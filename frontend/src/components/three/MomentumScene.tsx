@@ -16,7 +16,7 @@ export interface MomentumSceneProps {
  */
 function buildStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#070916');
+  envScene.background = new THREE.Color('#101820');
 
   const panelGeo = new THREE.PlaneGeometry(1, 1);
 
@@ -38,11 +38,11 @@ function buildStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   };
 
   // Architectural studio reflection panels matching the Momentum palette
-  addSoftbox('#F8FAFC', 2.4, [0, 8, 5], [14, 4]);
-  addSoftbox('#36D9FF', 2.8, [9, 3, 6], [6, 9]);
-  addSoftbox('#9146FF', 2.6, [-9, 2, 5], [7, 10]);
-  addSoftbox('#397BFF', 2.2, [0, -7, 4], [12, 5]);
-  addSoftbox('#21123F', 1.4, [0, 0, -9], [16, 12]);
+  addSoftbox('#E8EEF1', 2.4, [0, 8, 5], [14, 4]);
+  addSoftbox('#75C9C1', 2.8, [9, 3, 6], [6, 9]);
+  addSoftbox('#75C9C1', 2.6, [-9, 2, 5], [7, 10]);
+  addSoftbox('#A8D8E8', 2.2, [0, -7, 4], [12, 5]);
+  addSoftbox('#1B2933', 1.4, [0, 0, -9], [16, 12]);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
@@ -102,28 +102,28 @@ function Css3DMomentumFallback({ className = '' }: { className?: string }) {
       aria-hidden="true"
     >
       <div className="relative w-56 h-56 sm:w-72 sm:h-72 flex items-center justify-center preserve-3d">
-        <div className="absolute inset-4 rounded-full border border-[#36D9FF]/30 animate-orbit-slow" />
+        <div className="absolute inset-4 rounded-full border border-[#75C9C1]/30 animate-orbit-slow" />
         <div
-          className="absolute inset-0 rounded-full border border-[#9146FF]/25"
+          className="absolute inset-0 rounded-full border border-[#75C9C1]/24"
           style={{ transform: 'rotateX(72deg) rotateY(22deg)' }}
         />
-        <div className="relative animate-float drop-shadow-[0_24px_48px_rgba(57,123,255,0.35)]">
+        <div className="relative animate-float drop-shadow-[0_24px_48px_rgba(168,216,232,0.35)]">
           <svg width="160" height="160" viewBox="0 0 64 64" fill="none">
             <defs>
               <linearGradient id="fb-ml" x1="10" y1="54" x2="26" y2="10" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#21123F" />
-                <stop offset="48%" stopColor="#9146FF" />
-                <stop offset="100%" stopColor="#C4B5FD" />
+                <stop offset="0%" stopColor="#1B2933" />
+                <stop offset="48%" stopColor="#75C9C1" />
+                <stop offset="100%" stopColor="#A8D8E8" />
               </linearGradient>
               <linearGradient id="fb-mc" x1="18" y1="12" x2="46" y2="42" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#36D9FF" />
-                <stop offset="55%" stopColor="#397BFF" />
-                <stop offset="100%" stopColor="#9146FF" />
+                <stop offset="0%" stopColor="#75C9C1" />
+                <stop offset="55%" stopColor="#A8D8E8" />
+                <stop offset="100%" stopColor="#75C9C1" />
               </linearGradient>
               <linearGradient id="fb-mr" x1="38" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#1B3A8A" />
-                <stop offset="55%" stopColor="#397BFF" />
-                <stop offset="100%" stopColor="#36D9FF" />
+                <stop offset="55%" stopColor="#A8D8E8" />
+                <stop offset="100%" stopColor="#75C9C1" />
               </linearGradient>
             </defs>
             <path d="M10 50L18 14H28L20 50H10Z" fill="url(#fb-ml)" />
@@ -201,10 +201,10 @@ export function MomentumScene({
     camera.position.set(0, 0.1, restCameraZ);
 
     // Architectural studio lighting rig
-    const ambient = new THREE.AmbientLight('#1A1D3D', 0.55);
+    const ambient = new THREE.AmbientLight('#24343E', 0.55);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight('#F8FAFC', 2.2);
+    const keyLight = new THREE.DirectionalLight('#E8EEF1', 2.2);
     keyLight.position.set(5, 6, 7);
     if (variant === 'hero') {
       keyLight.castShadow = true;
@@ -213,15 +213,15 @@ export function MomentumScene({
     }
     scene.add(keyLight);
 
-    const cyanRim = new THREE.PointLight('#36D9FF', 28, 22, 1.5);
+    const cyanRim = new THREE.PointLight('#75C9C1', 28, 22, 1.5);
     cyanRim.position.set(5.2, 2.6, 3.2);
     scene.add(cyanRim);
 
-    const purpleRim = new THREE.PointLight('#9146FF', 26, 22, 1.5);
+    const purpleRim = new THREE.PointLight('#75C9C1', 26, 22, 1.5);
     purpleRim.position.set(-5.0, -1.8, 3.4);
     scene.add(purpleRim);
 
-    const blueFill = new THREE.PointLight('#397BFF', 16, 20, 1.6);
+    const blueFill = new THREE.PointLight('#A8D8E8', 16, 20, 1.6);
     blueFill.position.set(0, -4.5, 4.2);
     scene.add(blueFill);
 
@@ -232,7 +232,7 @@ export function MomentumScene({
     // Metallic brushed-titanium/obsidian extruded Momentum M
     const mGeo = createMomentumMGeometry();
     const mMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#C7D2FE'),
+      color: new THREE.Color('#CFE0E5'),
       metalness: 0.92,
       roughness: 0.19,
       clearcoat: 1.0,
@@ -248,7 +248,7 @@ export function MomentumScene({
     // Razor wireframe edge shimmer wrapping the extruded M
     const edgeGeo = new THREE.EdgesGeometry(mGeo, 24);
     const edgeMat = new THREE.LineBasicMaterial({
-      color: '#36D9FF',
+      color: '#75C9C1',
       transparent: true,
       opacity: 0.28,
     });
@@ -259,8 +259,8 @@ export function MomentumScene({
     // Subtle glass-chevron energy core hovering inside the apex of M
     const coreGeo = new THREE.OctahedronGeometry(0.32, 0);
     const coreMat = new THREE.MeshPhysicalMaterial({
-      color: '#36D9FF',
-      emissive: '#397BFF',
+      color: '#75C9C1',
+      emissive: '#A8D8E8',
       emissiveIntensity: 0.9,
       metalness: 0.1,
       roughness: 0.08,
@@ -279,11 +279,11 @@ export function MomentumScene({
 
     const ringSpecs =
       variant === 'auth'
-        ? [{ radius: 2.85, tube: 0.022, color: '#36D9FF', opacity: 0.52, rx: 1.15, ry: 0.35 }]
+        ? [{ radius: 2.85, tube: 0.022, color: '#75C9C1', opacity: 0.52, rx: 1.15, ry: 0.35 }]
         : [
-            { radius: 2.45, tube: 0.022, color: '#36D9FF', opacity: 0.62, rx: 1.2, ry: 0.32 },
-            { radius: 2.82, tube: 0.016, color: '#9146FF', opacity: 0.48, rx: 1.0, ry: -0.68 },
-            { radius: 3.16, tube: 0.012, color: '#397BFF', opacity: 0.34, rx: 1.48, ry: 0.92 },
+            { radius: 2.45, tube: 0.022, color: '#75C9C1', opacity: 0.62, rx: 1.2, ry: 0.32 },
+            { radius: 2.82, tube: 0.016, color: '#75C9C1', opacity: 0.48, rx: 1.0, ry: -0.68 },
+            { radius: 3.16, tube: 0.012, color: '#A8D8E8', opacity: 0.34, rx: 1.48, ry: 0.92 },
           ];
 
     const ringMeshes: THREE.Mesh[] = [];
@@ -313,15 +313,15 @@ export function MomentumScene({
     // Subtle floating geometric study nodes orbiting the rings (intentionally sparse & architectural)
     const nodeGeo = new THREE.OctahedronGeometry(0.11, 0);
     const nodeMatCyan = new THREE.MeshStandardMaterial({
-      color: '#36D9FF',
-      emissive: '#36D9FF',
+      color: '#75C9C1',
+      emissive: '#75C9C1',
       emissiveIntensity: 0.65,
       metalness: 0.8,
       roughness: 0.18,
     });
     const nodeMatPurple = new THREE.MeshStandardMaterial({
-      color: '#9146FF',
-      emissive: '#9146FF',
+      color: '#75C9C1',
+      emissive: '#75C9C1',
       emissiveIntensity: 0.55,
       metalness: 0.8,
       roughness: 0.2,
@@ -390,10 +390,10 @@ export function MomentumScene({
     resizeObserver.observe(container);
 
     const STEP_PALETTES = [
-      { cyan: '#36D9FF', purple: '#9146FF', rx: 0.08, ry: -0.25 },
-      { cyan: '#397BFF', purple: '#36D9FF', rx: -0.14, ry: 0.42 },
-      { cyan: '#9146FF', purple: '#36D9FF', rx: 0.2, ry: 1.05 },
-      { cyan: '#36D9FF', purple: '#397BFF', rx: -0.06, ry: Math.PI * 0.65 },
+      { cyan: '#75C9C1', purple: '#75C9C1', rx: 0.08, ry: -0.25 },
+      { cyan: '#A8D8E8', purple: '#75C9C1', rx: -0.14, ry: 0.42 },
+      { cyan: '#75C9C1', purple: '#75C9C1', rx: 0.2, ry: 1.05 },
+      { cyan: '#75C9C1', purple: '#A8D8E8', rx: -0.06, ry: Math.PI * 0.65 },
     ];
 
     const tmpColor = new THREE.Color();

@@ -11,8 +11,8 @@ export default function ExamSelectorRedirectPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#070916] text-slate-300 gap-2 text-sm">
-      <Loader2 className="w-4 h-4 animate-spin text-[#C4B5FD]" />
+    <div className="min-h-screen flex items-center justify-center bg-[#101820] text-slate-300 gap-2 text-sm">
+      <Loader2 className="w-4 h-4 animate-spin text-[#A8D8E8]" />
       Redirecting to Quiz Setup...
     </div>
   );

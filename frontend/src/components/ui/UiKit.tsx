@@ -21,7 +21,7 @@ export function GradientButton({
     <button
       {...props}
       disabled={disabled || loading}
-      className={`btn-shimmer inline-flex items-center justify-center gap-2 rounded-full bg-[#F8FAFC] hover:bg-[#36D9FF] px-5 h-10 text-sm font-bold text-[#070916] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
+      className={`btn-shimmer inline-flex items-center justify-center gap-2 rounded-full bg-[#E8EEF1] hover:bg-[#75C9C1] px-5 h-10 text-sm font-bold text-[#101820] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
     >
       {loading && <Loader2 className="w-4 h-4 animate-spin" />}
       {children}
@@ -40,7 +40,7 @@ export function AnimatedButton({
     <button
       {...props}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-[#0C1024] hover:border-[#36D9FF]/45 hover:bg-[#141B38] px-4 h-10 text-sm font-medium text-[#F8FAFC] transition-all active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-[#15212B] hover:border-[#75C9C1]/45 hover:bg-[#24343E] px-4 h-10 text-sm font-medium text-[#E8EEF1] transition-all active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
     >
       {loading && <Loader2 className="w-4 h-4 animate-spin" />}
       {children}
@@ -58,11 +58,11 @@ interface StatCardProps {
 }
 
 const STAT_LINES = {
-  violet: 'text-[#9146FF] bg-[#9146FF]',
-  indigo: 'text-[#397BFF] bg-[#397BFF]',
-  cyan: 'text-[#36D9FF] bg-[#36D9FF]',
-  emerald: 'text-emerald-400 bg-emerald-400',
-  amber: 'text-amber-300 bg-amber-300',
+  violet: 'text-[#75C9C1] bg-[#75C9C1]',
+  indigo: 'text-[#A8D8E8] bg-[#A8D8E8]',
+  cyan: 'text-[#75C9C1] bg-[#75C9C1]',
+  emerald: 'text-[#8BCBB0] bg-emerald-400',
+  amber: 'text-[#E6CFA8] bg-amber-300',
 } as const;
 
 export function StatCard({
@@ -80,15 +80,15 @@ export function StatCard({
     >
       <span className={`absolute top-0 left-0 w-7 h-[2px] ${lineTone}`} />
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-[11px] font-display uppercase tracking-[0.14em] text-[#A1A1B5]">
+        <span className="text-[11px] font-display uppercase tracking-[0.14em] text-[#91A4AE]">
           {label}
         </span>
         <Icon className={`w-3.5 h-3.5 shrink-0 ${textTone}`} />
       </div>
-      <div className="font-display text-2xl sm:text-3xl font-bold text-[#F8FAFC] tabular-nums tracking-tight">
+      <div className="font-display text-2xl sm:text-3xl font-bold text-[#E8EEF1] tabular-nums tracking-tight">
         {value}
       </div>
-      {helper && <p className="mt-1 text-xs text-[#A1A1B5]">{helper}</p>}
+      {helper && <p className="mt-1 text-xs text-[#91A4AE]">{helper}</p>}
     </div>
   );
 }
@@ -125,14 +125,14 @@ export function UserAvatar({
         />
       ) : (
         <div
-          className={`${AVATAR_SIZES[size]} rounded-full bg-[#141B38] border border-white/[0.14] flex items-center justify-center font-heading font-bold text-[#F8FAFC]`}
+          className={`${AVATAR_SIZES[size]} rounded-full bg-[#24343E] border border-white/[0.14] flex items-center justify-center font-heading font-bold text-[#E8EEF1]`}
         >
           {initial}
         </div>
       )}
       {typeof isOnline === 'boolean' && (
         <span
-          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#070916] ${
+          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#101820] ${
             isOnline ? 'bg-emerald-400' : 'bg-slate-500'
           }`}
           aria-label={isOnline ? 'Online' : 'Offline'}
@@ -155,11 +155,11 @@ export function AchievementBadge({
     <div
       className={`inline-flex items-center gap-2 px-3 py-1.5 border text-xs font-medium ${
         unlocked
-          ? 'bg-[#141B38] border-[#36D9FF]/35 text-[#F8FAFC]'
-          : 'bg-[#070916] border-white/[0.08] text-[#A1A1B5] opacity-60'
+          ? 'bg-[#24343E] border-[#75C9C1]/35 text-[#E8EEF1]'
+          : 'bg-[#101820] border-white/[0.08] text-[#91A4AE] opacity-60'
       }`}
     >
-      <Icon className={`w-3.5 h-3.5 ${unlocked ? 'text-[#36D9FF]' : 'text-[#A1A1B5]'}`} />
+      <Icon className={`w-3.5 h-3.5 ${unlocked ? 'text-[#75C9C1]' : 'text-[#91A4AE]'}`} />
       <span>{title}</span>
     </div>
   );
@@ -177,13 +177,13 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="border border-dashed border-white/[0.14] bg-[#0C1024]/60 p-8 text-center space-y-3">
-      <div className="w-11 h-11 bg-[#141B38] border border-white/[0.1] flex items-center justify-center text-[#36D9FF] mx-auto">
+    <div className="border border-dashed border-white/[0.14] bg-[#15212B]/60 p-8 text-center space-y-3">
+      <div className="w-11 h-11 bg-[#24343E] border border-white/[0.1] flex items-center justify-center text-[#75C9C1] mx-auto">
         <Icon className="w-5 h-5" />
       </div>
       <div className="space-y-1">
-        <p className="font-heading text-sm font-semibold text-[#F8FAFC]">{title}</p>
-        <p className="text-xs text-[#A1A1B5] max-w-sm mx-auto">{description}</p>
+        <p className="font-heading text-sm font-semibold text-[#E8EEF1]">{title}</p>
+        <p className="text-xs text-[#91A4AE] max-w-sm mx-auto">{description}</p>
       </div>
       {action && <div className="pt-1">{action}</div>}
     </div>
@@ -191,7 +191,7 @@ export function EmptyState({
 }
 
 export function LoadingSkeleton({ className = 'h-24 w-full' }: { className?: string }) {
-  return <div className={`bg-[#0C1024] border border-white/[0.06] animate-pulse ${className}`} />;
+  return <div className={`bg-[#15212B] border border-white/[0.06] animate-pulse ${className}`} />;
 }
 
 export function ConfirmationModal({
@@ -229,20 +229,20 @@ export function ConfirmationModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ duration: 0.2, ease: MA_EASE }}
-            className="relative z-10 w-full max-w-md border border-white/[0.12] bg-[#0C1024] p-6 shadow-2xl space-y-4"
+            className="relative z-10 w-full max-w-md border border-white/[0.12] bg-[#15212B] p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
-              <h3 className="font-heading text-base font-bold text-[#F8FAFC]">{title}</h3>
+              <h3 className="font-heading text-base font-bold text-[#E8EEF1]">{title}</h3>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1 text-[#A1A1B5] hover:text-white cursor-pointer"
+                className="p-1 text-[#91A4AE] hover:text-white cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-sm text-[#A1A1B5] leading-relaxed">{message}</p>
+            <p className="text-sm text-[#91A4AE] leading-relaxed">{message}</p>
             <div className="flex justify-end gap-2.5 pt-2">
               <AnimatedButton type="button" onClick={onClose}>
                 {cancelLabel}
@@ -256,7 +256,7 @@ export function ConfirmationModal({
                 className={`px-5 h-10 rounded-full text-sm font-bold cursor-pointer transition-colors ${
                   destructive
                     ? 'bg-rose-500 hover:bg-rose-400 text-white'
-                    : 'bg-[#F8FAFC] hover:bg-[#36D9FF] text-[#070916]'
+                    : 'bg-[#E8EEF1] hover:bg-[#75C9C1] text-[#101820]'
                 }`}
               >
                 {confirmLabel}

@@ -39,13 +39,13 @@ export function ScrollProgressLine() {
     <motion.div
       aria-hidden="true"
       style={{ scaleX }}
-      className="fixed top-0 left-0 right-0 h-[2px] z-[60] origin-left bg-gradient-to-r from-[#36D9FF] via-[#397BFF] to-[#9146FF] pointer-events-none"
+      className="fixed top-0 left-0 right-0 h-[2px] z-[60] origin-left bg-gradient-to-r from-[#75C9C1] via-[#8BCBB0] to-[#A8D8E8] pointer-events-none"
     />
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/*  AuroraBackground: Restrained deep-space #070916 atmospheric lighting      */
+/*  AuroraBackground: Restrained deep-space #101820 atmospheric lighting      */
 /* -------------------------------------------------------------------------- */
 
 interface AuroraBackgroundProps {
@@ -62,16 +62,16 @@ export function AuroraBackground({ variant = 'app', className = '' }: AuroraBack
       aria-hidden="true"
       className={`pointer-events-none select-none overflow-hidden ${
         variant === 'app' ? 'fixed inset-0 z-0' : 'absolute inset-0 z-0'
-      } bg-[#070916] ${className}`}
+      } bg-[#101820] ${className}`}
     >
       <div
         className="absolute inset-0"
         style={{
           background: isHero
-            ? 'radial-gradient(ellipse 68% 50% at 72% 28%, rgba(57,123,255,0.18) 0%, rgba(145,70,255,0.12) 38%, transparent 70%), radial-gradient(ellipse 52% 45% at 14% 12%, rgba(33,18,63,0.72) 0%, transparent 64%), radial-gradient(ellipse 60% 40% at 50% 100%, rgba(54,217,255,0.06) 0%, transparent 72%)'
+            ? 'radial-gradient(ellipse 68% 50% at 72% 28%, rgba(168,216,232,0.18) 0%, rgba(117,201,193,0.12) 38%, transparent 70%), radial-gradient(ellipse 52% 45% at 14% 12%, rgba(27,41,51,0.72) 0%, transparent 64%), radial-gradient(ellipse 60% 40% at 50% 100%, rgba(117,201,193,0.06) 0%, transparent 72%)'
             : isAuth
-            ? 'radial-gradient(ellipse 65% 58% at 22% 45%, rgba(33,18,63,0.75) 0%, rgba(57,123,255,0.1) 46%, transparent 70%), radial-gradient(ellipse 45% 45% at 88% 18%, rgba(54,217,255,0.08) 0%, transparent 65%)'
-            : 'radial-gradient(ellipse 58% 42% at 60% -12%, rgba(33,18,63,0.65) 0%, transparent 68%), radial-gradient(ellipse 42% 35% at 96% 96%, rgba(54,217,255,0.05) 0%, transparent 70%)',
+            ? 'radial-gradient(ellipse 65% 58% at 22% 45%, rgba(27,41,51,0.75) 0%, rgba(168,216,232,0.1) 46%, transparent 70%), radial-gradient(ellipse 45% 45% at 88% 18%, rgba(117,201,193,0.08) 0%, transparent 65%)'
+            : 'radial-gradient(ellipse 58% 42% at 60% -12%, rgba(27,41,51,0.65) 0%, transparent 68%), radial-gradient(ellipse 42% 35% at 96% 96%, rgba(117,201,193,0.05) 0%, transparent 70%)',
         }}
       />
 
@@ -83,7 +83,7 @@ export function AuroraBackground({ variant = 'app', className = '' }: AuroraBack
         />
       )}
 
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#36D9FF]/35 to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#75C9C1]/35 to-transparent" />
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function TiltSurface({
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
             opacity: glare.active ? 1 : 0,
-            background: `radial-gradient(circle 240px at ${glare.x}% ${glare.y}%, rgba(54,217,255,0.12), transparent 70%)`,
+            background: `radial-gradient(circle 240px at ${glare.x}% ${glare.y}%, rgba(117,201,193,0.12), transparent 70%)`,
           }}
         />
         <div className="relative z-10 h-full">{children}</div>
@@ -240,7 +240,7 @@ export function SplitTextReveal({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  SpotlightCard / GlassCard: Architectural Momentum #0C1024 surface         */
+/*  SpotlightCard / GlassCard: Architectural Momentum #15212B surface         */
 /* -------------------------------------------------------------------------- */
 
 interface SpotlightCardProps extends Omit<HTMLMotionProps<'div'>, 'children'> {
@@ -265,7 +265,7 @@ export function SpotlightCard({
       {...props}
       whileHover={hoverLift && !prefersReducedMotion ? { y: -2 } : undefined}
       transition={{ duration: 0.2, ease: MA_EASE }}
-      className={`group relative rounded-2xl border border-white/[0.08] bg-[#0C1024] shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_12px_32px_rgba(3,5,14,0.42)] transition-colors hover:border-[#397BFF]/35 ${className}`}
+      className={`group relative rounded-2xl border border-white/[0.08] bg-[#15212B] shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_12px_32px_rgba(6,12,18,0.42)] transition-colors hover:border-[#A8D8E8]/35 ${className}`}
     >
       {children}
     </motion.div>
@@ -280,24 +280,24 @@ export const GlassCard = SpotlightCard;
 
 const PROGRESS_TONES = {
   primary: {
-    bar: 'bg-gradient-to-r from-[#9146FF] via-[#397BFF] to-[#36D9FF]',
-    text: 'text-[#36D9FF]',
+    bar: 'bg-gradient-to-r from-[#75C9C1] via-[#8BCBB0] to-[#A8D8E8]',
+    text: 'text-[#75C9C1]',
   },
   emerald: {
-    bar: 'bg-gradient-to-r from-emerald-400 to-[#36D9FF]',
-    text: 'text-emerald-400',
+    bar: 'bg-gradient-to-r from-emerald-400 to-[#75C9C1]',
+    text: 'text-[#8BCBB0]',
   },
   amber: {
     bar: 'bg-gradient-to-r from-amber-400 to-orange-400',
-    text: 'text-amber-300',
+    text: 'text-[#E6CFA8]',
   },
   fuchsia: {
-    bar: 'bg-gradient-to-r from-[#9146FF] to-[#36D9FF]',
-    text: 'text-[#C4B5FD]',
+    bar: 'bg-gradient-to-r from-[#75C9C1] to-[#A8D8E8]',
+    text: 'text-[#A8D8E8]',
   },
   cyan: {
-    bar: 'bg-gradient-to-r from-[#397BFF] to-[#36D9FF]',
-    text: 'text-[#36D9FF]',
+    bar: 'bg-gradient-to-r from-[#75C9C1] to-[#A8D8E8]',
+    text: 'text-[#75C9C1]',
   },
 } as const;
 
@@ -333,7 +333,7 @@ export function AnimatedProgressBar({
     <div className={`w-full ${className}`}>
       {(label || sublabel || showPercent) && (
         <div className="flex items-center justify-between gap-2 mb-1.5 text-[11px]">
-          <span className="font-medium text-[#A1A1B5] truncate">{label}</span>
+          <span className="font-medium text-[#91A4AE] truncate">{label}</span>
           <span className={`font-display font-semibold shrink-0 tabular-nums ${palette.text}`}>
             {sublabel ?? (showPercent ? `${Math.round(pct)}%` : '')}
           </span>
@@ -344,7 +344,7 @@ export function AnimatedProgressBar({
         aria-valuenow={Math.round(pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className={`relative w-full ${heightClass} rounded-full bg-[#070916]/85 border border-white/[0.06] overflow-hidden`}
+        className={`relative w-full ${heightClass} rounded-full bg-[#101820]/85 border border-white/[0.06] overflow-hidden`}
       >
         <motion.div
           initial={prefersReducedMotion ? { width: `${pct}%` } : { width: 0 }}

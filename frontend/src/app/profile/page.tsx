@@ -113,7 +113,7 @@ export default function ProfilePage() {
         {/* Summary & Stats Card */}
         <div className="space-y-5">
           <div className="glass-panel rounded-2xl p-6 border border-white/10 text-center space-y-3">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] mx-auto flex items-center justify-center text-2xl font-extrabold text-white">
+            <div className="w-20 h-20 rounded-2xl bg-[#75C9C1] hover:bg-[#8BD4CD] mx-auto flex items-center justify-center text-2xl font-extrabold text-[#101820]">
               {profile.displayName.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -130,14 +130,14 @@ export default function ProfilePage() {
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-mono text-primary hover:bg-white/10"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-[#8BCBB0]" /> : <Copy className="w-3.5 h-3.5" />}
               {profile.friendCode}
             </button>
           </div>
 
           <div className="glass-panel rounded-2xl p-5 border border-white/10 grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
-              <p className="text-slate-400 flex items-center gap-1"><Zap className="w-3.5 h-3.5 text-[#C4B5FD]" /> Level &amp; XP</p>
+              <p className="text-slate-400 flex items-center gap-1"><Zap className="w-3.5 h-3.5 text-[#A8D8E8]" /> Level &amp; XP</p>
               <p className="text-base font-extrabold text-white mt-1">Lv.{s.level} &middot; {s.xp}</p>
             </div>
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
@@ -145,12 +145,12 @@ export default function ProfilePage() {
               <p className="text-base font-extrabold text-white mt-1">{s.currentStreak} days</p>
             </div>
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
-              <p className="text-slate-400 flex items-center gap-1"><Trophy className="w-3.5 h-3.5 text-amber-400" /> Record</p>
+              <p className="text-slate-400 flex items-center gap-1"><Trophy className="w-3.5 h-3.5 text-[#E6CFA8]" /> Record</p>
               <p className="text-base font-extrabold text-white mt-1">{s.totalWins}W / {s.totalLosses}L</p>
             </div>
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
-              <p className="text-slate-400 flex items-center gap-1"><Award className="w-3.5 h-3.5 text-emerald-400" /> Accuracy</p>
-              <p className="text-base font-extrabold text-emerald-400 mt-1">{s.averageAccuracy}%</p>
+              <p className="text-slate-400 flex items-center gap-1"><Award className="w-3.5 h-3.5 text-[#8BCBB0]" /> Accuracy</p>
+              <p className="text-base font-extrabold text-[#8BCBB0] mt-1">{s.averageAccuracy}%</p>
             </div>
             <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
               <p className="text-slate-400">Quizzes Done</p>
@@ -174,7 +174,7 @@ export default function ProfilePage() {
           </h2>
 
           {message && (
-            <div className="p-3 rounded-xl bg-primary/15 border border-primary/30 text-xs text-[#C4B5FD]">
+            <div className="p-3 rounded-xl bg-primary/15 border border-primary/30 text-xs text-[#A8D8E8]">
               {message}
             </div>
           )}
@@ -261,7 +261,7 @@ export default function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl bg-gradient-to-r bg-[#75C9C1] hover:bg-[#8BD4CD] text-[#101820] text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Profile Changes

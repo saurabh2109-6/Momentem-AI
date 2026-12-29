@@ -3,7 +3,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 
 interface MomentumLogoProps {
-  /** Show "MOMENTUM" wordmark next to the mark. Defaults to false for top-left logo-only usage. */
   showWordmark?: boolean;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   animated?: boolean;
@@ -27,8 +26,7 @@ const WORD_CLS = {
 } as const;
 
 /**
- * Reusable Momentum brand mark — sculptural kinetic "M" built from three precision-beveled planes.
- * Identical geometry is used for the navbar, sidebar, auth screens, loading states, and favicon (icon.svg).
+ * Reusable Momentum brand mark — Midnight Serenity slate, teal & ice blue sculpted "M".
  */
 export function MomentumLogo({
   showWordmark = false,
@@ -38,7 +36,7 @@ export function MomentumLogo({
 }: MomentumLogoProps) {
   const prefersReducedMotion = useReducedMotion();
   const px = MARK_PX[size];
-  const uid = `mm-${size}-${animated ? 'a' : 's'}`;
+  const uid = `ms-${size}-${animated ? 'a' : 's'}`;
 
   const mark = (
     <svg
@@ -52,50 +50,42 @@ export function MomentumLogo({
     >
       <defs>
         <linearGradient id={`${uid}-left`} x1="10" y1="54" x2="26" y2="10" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#21123F" />
-          <stop offset="45%" stopColor="#9146FF" />
-          <stop offset="100%" stopColor="#C4B5FD" />
+          <stop offset="0%" stopColor="#1B2933" />
+          <stop offset="50%" stopColor="#539895" />
+          <stop offset="100%" stopColor="#75C9C1" />
         </linearGradient>
         <linearGradient id={`${uid}-center`} x1="18" y1="12" x2="46" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#36D9FF" />
-          <stop offset="55%" stopColor="#397BFF" />
-          <stop offset="100%" stopColor="#9146FF" />
+          <stop offset="0%" stopColor="#A8D8E8" />
+          <stop offset="55%" stopColor="#75C9C1" />
+          <stop offset="100%" stopColor="#4A8A94" />
         </linearGradient>
         <linearGradient id={`${uid}-right`} x1="38" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1B3A8A" />
-          <stop offset="55%" stopColor="#397BFF" />
-          <stop offset="100%" stopColor="#36D9FF" />
+          <stop offset="0%" stopColor="#24343E" />
+          <stop offset="55%" stopColor="#6DAAB9" />
+          <stop offset="100%" stopColor="#A8D8E8" />
         </linearGradient>
         <linearGradient id={`${uid}-rim`} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.45)" />
-          <stop offset="50%" stopColor="rgba(54,217,255,0.18)" />
-          <stop offset="100%" stopColor="rgba(145,70,255,0.4)" />
+          <stop offset="0%" stopColor="rgba(232,238,241,0.35)" />
+          <stop offset="55%" stopColor="rgba(168,216,232,0.18)" />
+          <stop offset="100%" stopColor="rgba(117,201,193,0.32)" />
         </linearGradient>
       </defs>
 
-      {/* Subtle architectural squircle plate */}
       <rect
         x="2"
         y="2"
         width="60"
         height="60"
         rx="16"
-        fill="#0C1024"
+        fill="#15212B"
         stroke={`url(#${uid}-rim)`}
         strokeWidth="1.25"
       />
 
-      {/* Sculpted Momentum "M" left blade */}
       <path d="M13 48L20 16H28L21 48H13Z" fill={`url(#${uid}-left)`} />
-
-      {/* Central kinetic chevron connecting the two angled pillars */}
       <path d="M20 16H28L34.5 34L44 16H51L36.5 43H31.5L20 16Z" fill={`url(#${uid}-center)`} />
-
-      {/* Sculpted Momentum "M" right blade */}
       <path d="M43 48L46.5 29L51 16L54 48H43Z" fill={`url(#${uid}-right)`} opacity="0.96" />
-
-      {/* Razor specular apex highlight */}
-      <path d="M22.5 18L33.5 37.5L44.5 18" stroke="rgba(255,255,255,0.42)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M22.5 18L33.5 37.5L44.5 18" stroke="rgba(232,238,241,0.42)" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 
@@ -103,8 +93,8 @@ export function MomentumLogo({
     animated && !prefersReducedMotion ? (
       <motion.span
         className="inline-flex items-center justify-center"
-        whileHover={{ scale: 1.06, rotateY: 12 }}
-        transition={{ type: 'spring', stiffness: 360, damping: 22 }}
+        whileHover={{ scale: 1.05, rotateY: 10 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 24 }}
         style={{ transformPerspective: 400 }}
       >
         {mark}
@@ -120,7 +110,7 @@ export function MomentumLogo({
   return (
     <span className={`inline-flex items-center gap-3 shrink-0 ${className}`}>
       {wrappedMark}
-      <span className={`font-display font-bold uppercase text-[#F8FAFC] leading-none select-none ${WORD_CLS[size]}`}>
+      <span className={`font-display font-bold uppercase text-[#E8EEF1] leading-none select-none ${WORD_CLS[size]}`}>
         Momentum
       </span>
     </span>

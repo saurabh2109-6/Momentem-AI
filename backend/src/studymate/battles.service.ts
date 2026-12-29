@@ -596,7 +596,7 @@ export class BattlesService {
         ? new Date(state.battle.questionStartedAt).getTime()
         : Date.now();
       const elapsedMs = Math.max(0, Date.now() - questionStartMs);
-      const maxAllowedMs = state.battle.timePerQuestionSec * 1000 + 1500; // small network grace
+      const maxAllowedMs = state.battle.timePerQuestionSec * 1000 + 4500; // generous network/serverless grace
       if (elapsedMs > maxAllowedMs) {
         throw new BadRequestException('Time expired for the current question');
       }

@@ -167,7 +167,8 @@ export class StudyAiService {
 
     for (let round = 0; round < maxRounds && accepted.length < req.count; round++) {
       const remaining = req.count - accepted.length;
-      const askCount = round === 0 ? remaining : Math.min(remaining + 2, 20);
+      // Request a small buffer even on round 0 so Hindi/strict validation succeeds in ONE call
+      const askCount = Math.min(remaining + 2, 20);
       const excludeList = Array.from(seenStatements).slice(-25);
 
       const prompt = this.buildQuestionGenerationPrompt({
@@ -255,8 +256,8 @@ export class StudyAiService {
   ): GeneratedQuestionPayload | null {
     if (!raw || typeof raw !== 'object') return null;
 
-    const statement = String(raw.statement ?? '').trim();
-    if (statement.length < 15) return null;
+    const statement = String(raw.statement ?? '').normalize('NFC').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+    if (statement.length < 8) return null;
 
     const lowerStmt = statement.toLowerCase();
     // Prevent fabricating PYQ attribution
@@ -276,22 +277,41 @@ export class StudyAiService {
       qType = allowedTypes[0];
     }
 
-    const explanation = String(raw.explanation ?? '').trim();
-    if (explanation.length < 10) return null;
+    const explanation = String(raw.explanation ?? '').normalize('NFC').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+    if (explanation.length < 8) return null;
 
     const rawOptions: string[] = Array.isArray(raw.options)
-      ? raw.options.map((o: unknown) => String(o ?? '').trim()).filter(Boolean)
+      ? raw.options
+          .map((o: unknown) =>
+            String(o ?? '')
+              .normalize('NFC')
+              .replace(/[\u200B-\u200D\uFEFF]/g, '')
+              .trim(),
+          )
+          .filter(Boolean)
       : [];
+
+    const dedupeOptions = (list: string[]): string[] => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of list) {
+        const key = this.normalizeAnswerKey(item);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        out.push(item);
+      }
+      return out;
+    };
 
     let options: string[] = [];
     let correctAnswer: string | string[];
 
     if (qType === 'TRUE_FALSE') {
       options = ['True', 'False'];
-      const ans = String(raw.correctAnswer ?? '').trim().toLowerCase();
-      if (ans === 'true' || ans === 't' || ans === 'सत्य' || ans === 'सही') {
+      const ans = this.normalizeAnswerKey(String(raw.correctAnswer ?? ''));
+      if (ans === 'true' || ans === 't' || ans === 'सत्य' || ans === 'सही' || ans === 'हाँ') {
         correctAnswer = 'True';
-      } else if (ans === 'false' || ans === 'f' || ans === 'असत्य' || ans === 'गलत') {
+      } else if (ans === 'false' || ans === 'f' || ans === 'असत्य' || ans === 'गलत' || ans === 'नहीं') {
         correctAnswer = 'False';
       } else {
         return null;
@@ -305,7 +325,7 @@ export class StudyAiService {
       }
       correctAnswer = String(parsed);
     } else if (qType === 'MULTI_SELECT') {
-      const uniqueOptions = Array.from(new Set(rawOptions));
+      const uniqueOptions = dedupeOptions(rawOptions);
       if (uniqueOptions.length < 4) return null;
       options = uniqueOptions.slice(0, 4);
 
@@ -318,22 +338,31 @@ export class StudyAiService {
       const matched = Array.from(
         new Set(
           candidateList
-            .map((ans) =>
-              options.find((opt) => opt.toLowerCase() === ans.toLowerCase()),
-            )
+            .map((ans) => {
+              const target = this.normalizeAnswerKey(ans);
+              return (
+                options.find((opt) => this.normalizeAnswerKey(opt) === target) ||
+                this.matchOptionLetterFallback(ans, options)
+              );
+            })
             .filter((x): x is string => Boolean(x)),
         ),
       );
       if (matched.length === 0) return null;
       correctAnswer = matched;
     } else {
-      // Standard single-answer MCQ
-      const uniqueOptions = Array.from(new Set(rawOptions));
+      // Standard single-answer MCQ (Unicode NFC & Devanagari-safe matching)
+      const uniqueOptions = dedupeOptions(rawOptions);
       if (uniqueOptions.length < 4) return null;
       options = uniqueOptions.slice(0, 4);
       const ansStr = String(raw.correctAnswer ?? '').trim();
+      const ansKey = this.normalizeAnswerKey(ansStr);
       const exactMatch =
-        options.find((opt) => opt.toLowerCase() === ansStr.toLowerCase()) ||
+        options.find((opt) => this.normalizeAnswerKey(opt) === ansKey) ||
+        options.find((opt) => {
+          const optKey = this.normalizeAnswerKey(opt);
+          return Boolean(ansKey && optKey && (optKey.includes(ansKey) || ansKey.includes(optKey)));
+        }) ||
         this.matchOptionLetterFallback(ansStr, options);
       if (!exactMatch) return null;
       correctAnswer = exactMatch;
@@ -539,17 +568,37 @@ export class StudyAiService {
    */
   private normalizeStatement(text: string): string {
     return text
+      .normalize('NFC')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
       .toLowerCase()
       .replace(/\s+/g, ' ')
       .replace(/[^\p{L}\p{M}\p{N}\s]/gu, '')
       .trim();
   }
 
+  private normalizeAnswerKey(text: string): string {
+    return text
+      .normalize('NFC')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/^\s*(?:\(?[A-Da-d1-4क-घ]\)?[.)\-:]\s*)/, '')
+      .replace(/[।.,;:]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
   private matchOptionLetterFallback(ans: string, options: string[]): string | null {
-    const letterMatch = ans.match(/^(?:option\s*)?([A-Da-d])$/);
+    const cleaned = ans.normalize('NFC').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+    const letterMatch = cleaned.match(/^(?:option\s*|विकल्प\s*)?\(?([A-Da-d1-4क-घ])\)?[.)]?$/i);
     if (!letterMatch) return null;
-    const idx = letterMatch[1].toUpperCase().charCodeAt(0) - 65;
-    return options[idx] ?? null;
+    const ch = letterMatch[1].toUpperCase();
+    const map: Record<string, number> = {
+      A: 0, B: 1, C: 2, D: 3,
+      '1': 0, '2': 1, '3': 2, '4': 3,
+      'क': 0, 'ख': 1, 'ग': 2, 'घ': 3,
+    };
+    const idx = map[ch];
+    return idx !== undefined ? (options[idx] ?? null) : null;
   }
 
   private buildQuestionGenerationPrompt(
@@ -580,7 +629,7 @@ Output Language: ${languageLabel}
 Strict rules:
 1. Write every question statement, MCQ/MULTI_SELECT option, and pedagogical explanation clearly in ${languageLabel} (keeping standard scientific/mathematical notation accurate).
 2. Every MCQ and MULTI_SELECT question MUST have exactly 4 distinct plausible options.
-3. Never put option labels like "A)" inside the option strings unless necessary; put the exact option text in both options and correctAnswer (and correctAnswersList for MULTI_SELECT).
+3. Never put option labels like "A)" or "क)" inside the option strings; put the EXACT character-for-character matching option text (Unicode NFC) in both options and correctAnswer (and correctAnswersList for MULTI_SELECT).
 4. For TRUE_FALSE, keep options strictly as ["True", "False"] and correctAnswer as "True" or "False".
 5. For NUMERICAL, set options to [] and correctAnswer to an exact clean number string (e.g. "42" or "3.14").
 6. Set subjectName to "${params.subjectName}" and topicName to whichever selected topic the question tests.

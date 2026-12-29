@@ -52,7 +52,7 @@ export function LanguageSelector({
         compact ? 'p-1' : 'p-1 w-fit'
       } ${disabled ? 'opacity-60' : ''}`}
     >
-      <span className="pl-2 pr-1 text-[#C4B5FD] flex items-center" aria-hidden="true">
+      <span className="pl-2 pr-1 text-[#A8D8E8] flex items-center" aria-hidden="true">
         {isBusy ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
@@ -77,7 +77,7 @@ export function LanguageSelector({
               <motion.span
                 layoutId={`q-lang-pill-${layoutScope}`}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#9146FF] to-[#397BFF] hover:from-[#A15CFF] hover:to-[#4D89FF] shadow-[0_0_16px_rgba(145,70,255,0.4)] -z-10"
+                className="absolute inset-0 rounded-lg bg-[#75C9C1] -z-10"
               />
             )}
             {compact ? lang.shortLabel : lang.name === 'English' ? 'English' : 'हिन्दी (Hindi)'}
