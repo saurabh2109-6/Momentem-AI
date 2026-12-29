@@ -150,6 +150,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       ? queryMode
       : initialMode;
   const [mode, setMode] = useState<AuthMode>(resolvedInitialMode);
+  const [slideDir, setSlideDir] = useState<number>(1);
 
   // Registration & Login fields
   const [firstName, setFirstName] = useState('');
@@ -245,14 +246,24 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
     setCooldown(0);
   };
 
+  const MODE_ORDER: Record<AuthMode, number> = {
+    login: 0,
+    'otp-request': 1,
+    'otp-verify': 2,
+    forgot: 1,
+    reset: 2,
+    register: 3,
+  };
+
   const handleModeChange = (newMode: AuthMode) => {
+    setSlideDir(MODE_ORDER[newMode] >= MODE_ORDER[mode] ? 1 : -1);
     setMode(newMode);
     setError(null);
     setSuccess(null);
     if (newMode === 'otp-verify' || newMode === 'reset') {
       setOtpArray(Array(6).fill(''));
       setOtpCode('');
-      setTimeout(() => otpInputsRef.current[0]?.focus(), 100);
+      setTimeout(() => otpInputsRef.current[0]?.focus(), 180);
     }
     if (newMode === 'login') {
       setEmailStatus({ state: 'idle', message: '' });
@@ -686,16 +697,21 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
           </div>
         </motion.div>
 
-        {/* Right: Minimalist Form Panel */}
+        {/* Right: Minimalist Form Panel with Smooth Width, Height & Directional Slide Transition */}
         <motion.div
+          layout
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.36, ease: MA_EASE }}
-          className={`w-full mx-auto lg:col-span-6 transition-all duration-300 ${
+          transition={{ duration: 0.36, ease: MA_EASE, layout: { duration: 0.4, ease: MA_EASE } }}
+          className={`w-full mx-auto lg:col-span-6 transition-[max-width] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
             mode === 'register' ? 'max-w-xl' : 'max-w-md lg:ml-auto lg:mr-0'
           }`}
         >
-          <div className="border border-white/[0.1] bg-[#131A27]/92 p-6 sm:p-8 shadow-[0_24px_64px_rgba(4,8,16,0.65)] relative overflow-hidden">
+          <motion.div
+            layout
+            transition={{ layout: { duration: 0.38, ease: MA_EASE } }}
+            className="rounded-2xl border border-white/[0.1] bg-[#131A27]/94 p-6 sm:p-8 shadow-[0_24px_64px_rgba(4,8,16,0.65)] relative overflow-hidden"
+          >
             <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#7C9BFF] via-[#6EE7B7] to-[#93AEFF]" />
 
             {/* Mode Switcher */}
@@ -726,6 +742,15 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               ))}
             </div>
 
+          <AnimatePresence mode="wait" initial={false} custom={slideDir}>
+            <motion.div
+              key={mode}
+              custom={slideDir}
+              initial={{ opacity: 0, x: slideDir >= 0 ? 28 : -28, scale: 0.99 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: slideDir >= 0 ? -24 : 24, scale: 0.99 }}
+              transition={{ duration: 0.28, ease: MA_EASE }}
+            >
           {/* Heading */}
           <div className="space-y-1.5 mb-6">
             <h2 className="font-heading text-2xl font-bold tracking-tight text-[#E2E8F0]">
@@ -876,7 +901,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                           emailStatus.state === 'already_registered'
                         }
                         onClick={handleSendRegistrationOtp}
-                        className="h-10 px-3.5 rounded-xl bg-primary/20 hover:bg-primary/30 border border-primary/30 text-xs font-bold text-white whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+                        className="h-10 px-3.5 rounded-xl bg-[#7C9BFF]/18 hover:bg-[#7C9BFF]/28 border border-[#7C9BFF]/35 text-xs font-bold text-[#E2E8F0] whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
                       >
                         {isSendingOtp ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1257,7 +1282,9 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
               </div>
             )}
           </div>
-        </div>
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
 
         {/* Minimal Security Notice */}
         <div className="flex justify-center items-center gap-6 mt-5 text-[11px] text-[#94A3B8]">
