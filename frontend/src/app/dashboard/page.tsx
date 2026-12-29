@@ -36,13 +36,18 @@ import {
   History,
   Archive,
   GraduationCap,
+  Image as ImageIcon,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Smile,
   Swords,
   Trophy,
 } from 'lucide-react';
 import { api } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
 import { encryptRoomText, decryptRoomText } from '@/utils/chatCrypto';
+import { unlockAudio, requestNotificationPermission } from '@/utils/sounds';
 import { UnifiedSidebar, type DashboardViewId } from '@/components/UnifiedSidebar';
 import { CalendarWorkspace } from '@/components/CalendarWorkspace';
 import { AuroraBackground, AnimatedCounter, AnimatedProgressBar } from '@/components/ui/MotionPrimitives';
@@ -166,6 +171,8 @@ interface ChatRoom {
     text: string;
     encryptedBody?: string;
     nonce?: string;
+    isMedia?: boolean;
+    isViewOnce?: boolean;
     senderId: string;
     senderName?: string;
     sentAt: string;
@@ -177,8 +184,23 @@ interface DecryptedMessage {
   senderId: string;
   text: string;
   encrypted: boolean;
+  isMedia?: boolean;
+  mediaUrl?: string | null;
+  isViewOnce?: boolean;
+  viewedBy?: string[];
   sentAt: string;
 }
+
+const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
+  {
+    label: 'Reactions',
+    emojis: ['😀', '😂', '🥰', '😎', '🤔', '😭', '😅', '🥳', '🤩', '😍', '😴', '🤯', '🙏', '👏', '👍', '🤝', '🫡', '🙌', '❤️', '🔥'],
+  },
+  {
+    label: 'Study & Goals',
+    emojis: ['✨', '🎉', '💯', '🚀', '📚', '🎯', '⚡', '✅', '💪', '🧠', '📝', '🏆', '⏰', '💡', '📈', '🎓', '🌟', '💥', '🥇', '☕'],
+  },
+];
 
 function toLocalDateKey(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -209,7 +231,7 @@ function extractError(err: any, fallback: string): string {
   return fallback;
 }
 
-async function resizeAvatarImage(file: File, maxDim = 256): Promise<string> {
+async function resizeAvatarImage(file: File, maxDim = 256, quality = 0.82): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file.');
   }
@@ -235,7 +257,7 @@ async function resizeAvatarImage(file: File, maxDim = 256): Promise<string> {
       throw new Error('Image processing is unavailable in this browser.');
     }
     ctx.drawImage(img, 0, 0, width, height);
-    return canvas.toDataURL('image/jpeg', 0.82);
+    return canvas.toDataURL('image/jpeg', quality);
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -262,6 +284,7 @@ export default function DashboardPage() {
   }, []);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatImageInputRef = useRef<HTMLInputElement | null>(null);
   const lastMsgSentAtRef = useRef<string | null>(null);
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [chatSearch, setChatSearch] = useState('');
@@ -277,7 +300,30 @@ export default function DashboardPage() {
     }
   });
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [chatSidebarCollapsed, setChatSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('momentum_chat_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [pendingChatImage, setPendingChatImage] = useState<{ dataUrl: string; isViewOnce: boolean } | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; isViewOnce?: boolean } | null>(null);
   const [stripDirection, setStripDirection] = useState<number>(1);
+
+  const toggleChatSidebar = useCallback(() => {
+    setChatSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('momentum_chat_sidebar_collapsed', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   const handleSelectDashboardView = useCallback((view: DashboardViewId) => {
     setActiveView(view);
@@ -476,7 +522,9 @@ export default function DashboardPage() {
           const lm = room.lastMessage;
           if (!lm?.sentAt) return null;
           let text = lm.text || '';
-          if (lm.encryptedBody && lm.nonce && Array.isArray(room.participants)) {
+          if (lm.isMedia) {
+            text = lm.isViewOnce ? '📷 View-once photo' : '📷 Photo';
+          } else if (lm.encryptedBody && lm.nonce && Array.isArray(room.participants)) {
             try {
               const dec = await decryptRoomText(
                 lm.encryptedBody,
@@ -545,6 +593,10 @@ export default function DashboardPage() {
             senderId: m.senderId,
             text: result.text,
             encrypted: result.encrypted,
+            isMedia: Boolean(m.isMedia),
+            mediaUrl: m.mediaUrl || null,
+            isViewOnce: Boolean(m.isViewOnce),
+            viewedBy: Array.isArray(m.viewedBy) ? m.viewedBy : [],
             sentAt: m.sentAt,
           };
         }),
@@ -773,6 +825,7 @@ export default function DashboardPage() {
       );
       setRoomMessages((prev) => {
         if (prev.some((m) => m.id === msg.id)) return prev;
+        const isViewOnce = Boolean(msg.isViewOnce);
         const next = [
           ...prev,
           {
@@ -780,12 +833,31 @@ export default function DashboardPage() {
             senderId: msg.senderId,
             text: result.text,
             encrypted: result.encrypted,
+            isMedia: Boolean(msg.isMedia),
+            mediaUrl: isViewOnce && msg.senderId === currentUserId ? null : msg.mediaUrl || null,
+            isViewOnce,
+            viewedBy: Array.isArray(msg.viewedBy) ? msg.viewedBy : [],
             sentAt: msg.sentAt,
           },
         ].sort((a, b) => String(a.sentAt).localeCompare(String(b.sentAt)));
         lastMsgSentAtRef.current = next[next.length - 1]?.sentAt || lastMsgSentAtRef.current;
         return next;
       });
+    };
+
+    const onChatMessageViewed = (payload: { roomId?: string; messageId?: string; viewedBy?: string[] }) => {
+      if (!payload?.messageId || payload.roomId !== room.id) return;
+      setRoomMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.messageId
+            ? {
+                ...m,
+                mediaUrl: null,
+                viewedBy: Array.isArray(payload.viewedBy) ? payload.viewedBy : m.viewedBy,
+              }
+            : m,
+        ),
+      );
     };
 
     const onChatDeleted = (payload: { roomId?: string; messageId?: string }) => {
@@ -799,6 +871,7 @@ export default function DashboardPage() {
 
     if (socket) {
       socket.on('chat:message', onChatMessage);
+      socket.on('chat:message:viewed', onChatMessageViewed);
       socket.on('chat:message:deleted', onChatDeleted);
     }
 
@@ -821,10 +894,11 @@ export default function DashboardPage() {
       clearInterval(reconcileTimer);
       if (socket) {
         socket.off('chat:message', onChatMessage);
+        socket.off('chat:message:viewed', onChatMessageViewed);
         socket.off('chat:message:deleted', onChatDeleted);
       }
     };
-  }, [activeView, activeRoom, loadRoomMessages]);
+  }, [activeView, activeRoom, loadRoomMessages, currentUserId]);
 
   // Refresh friend presence & sidebar previews periodically while viewing Chat
   useEffect(() => {
@@ -1321,17 +1395,70 @@ export default function DashboardPage() {
     }
   };
 
+  const handlePickChatImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setBannerError('Please select a valid image file (JPEG, PNG, WebP, or GIF).');
+      return;
+    }
+    try {
+      const dataUrl = await resizeAvatarImage(file, 1024, 0.78);
+      if (dataUrl.length > 2_400_000) {
+        setBannerError('Image is too large even after compression. Try a smaller photo.');
+        return;
+      }
+      setPendingChatImage({ dataUrl, isViewOnce: false });
+      setEmojiPickerOpen(false);
+    } catch (err: any) {
+      setBannerError(err?.message || 'Could not process image.');
+    }
+  };
+
+  const handleOpenViewOnceImage = async (msg: DecryptedMessage) => {
+    if (!activeRoom || !msg.mediaUrl) return;
+    const url = msg.mediaUrl;
+    setLightboxImage({ url, isViewOnce: true });
+    // Immediately mark viewed locally and permanently wipe server mediaUrl
+    setRoomMessages((prev) =>
+      prev.map((m) =>
+        m.id === msg.id
+          ? {
+              ...m,
+              mediaUrl: null,
+              viewedBy: Array.from(new Set([...(m.viewedBy || []), currentUserId])),
+            }
+          : m,
+      ),
+    );
+    try {
+      await api.post(`/chat/rooms/${activeRoom.id}/messages/${msg.id}/view-once`);
+    } catch {
+      // non-fatal if already wiped
+    }
+  };
+
   const handleSendChatMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageText.trim() || !activeRoom) return;
+    if ((!messageText.trim() && !pendingChatImage) || !activeRoom) return;
 
-    const text = messageText.trim();
+    unlockAudio();
+    requestNotificationPermission();
+
+    const rawText = messageText.trim();
+    const imgDraft = pendingChatImage;
+    const text =
+      rawText ||
+      (imgDraft ? (imgDraft.isViewOnce ? '📷 View-once photo' : '📷 Photo') : '');
     const room = activeRoom;
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const optimisticSentAt = new Date().toISOString();
 
     // Instant optimistic append so sending feels immediate
     setMessageText('');
+    setPendingChatImage(null);
+    setEmojiPickerOpen(false);
     setIsSendingChat(true);
     setRoomMessages((prev) => [
       ...prev,
@@ -1340,6 +1467,10 @@ export default function DashboardPage() {
         senderId: currentUserId,
         text,
         encrypted: true,
+        isMedia: Boolean(imgDraft),
+        mediaUrl: imgDraft && !imgDraft.isViewOnce ? imgDraft.dataUrl : null,
+        isViewOnce: Boolean(imgDraft?.isViewOnce),
+        viewedBy: [],
         sentAt: optimisticSentAt,
       },
     ]);
@@ -1353,6 +1484,13 @@ export default function DashboardPage() {
       const res = await api.post(`/chat/rooms/${room.id}/messages`, {
         encryptedBody,
         nonce,
+        ...(imgDraft
+          ? {
+              isMedia: true,
+              mediaUrl: imgDraft.dataUrl,
+              isViewOnce: imgDraft.isViewOnce,
+            }
+          : {}),
       });
       const saved = res.data;
       if (saved?.id) {
@@ -1363,7 +1501,15 @@ export default function DashboardPage() {
             ? prev.filter((m) => m.id !== tempId)
             : prev.map((m) =>
                 m.id === tempId
-                  ? { ...m, id: saved.id, sentAt: saved.sentAt || m.sentAt }
+                  ? {
+                      ...m,
+                      id: saved.id,
+                      isMedia: Boolean(saved.isMedia),
+                      mediaUrl: saved.isViewOnce ? null : saved.mediaUrl || m.mediaUrl,
+                      isViewOnce: Boolean(saved.isViewOnce),
+                      viewedBy: Array.isArray(saved.viewedBy) ? saved.viewedBy : [],
+                      sentAt: saved.sentAt || m.sentAt,
+                    }
                   : m,
               );
           lastMsgSentAtRef.current = replaced[replaced.length - 1]?.sentAt || lastMsgSentAtRef.current;
@@ -1372,7 +1518,8 @@ export default function DashboardPage() {
       }
     } catch (err: any) {
       setRoomMessages((prev) => prev.filter((m) => m.id !== tempId));
-      setMessageText(text);
+      setMessageText(rawText);
+      if (imgDraft) setPendingChatImage(imgDraft);
       setBannerError(extractError(err, 'Failed to send message.'));
     } finally {
       setIsSendingChat(false);
@@ -1617,7 +1764,11 @@ export default function DashboardPage() {
   const bestActiveStreak = habits.length > 0 ? Math.max(...habits.map((h) => h.currentStreak || 0)) : 0;
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#0F141E] text-[#E2E8F0] overflow-x-clip">
+    <div
+      className={`relative isolate flex bg-[#0F141E] text-[#E2E8F0] overflow-x-clip ${
+        activeView === 'chat' ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+      }`}
+    >
       <AuroraBackground variant="app" />
       {/* ONE Unified Navigation Sidebar — identical on every single page of Momentum */}
       <UnifiedSidebar
@@ -1630,9 +1781,13 @@ export default function DashboardPage() {
         userAvatarUrl={profilePic}
       />
 
-      {/* Main Workspace content — single clean window scroll (no nested scrollbars) */}
-      <main className="relative z-10 flex-1 flex flex-col min-w-0">
-        <header className="h-[64px] border-b border-white/[0.08] px-4 sm:px-7 flex items-center justify-between sticky top-0 bg-[#131A27]/92 backdrop-blur-md z-20">
+      {/* Main Workspace content — single clean window scroll (locked to viewport on Messages) */}
+      <main
+        className={`relative z-10 flex-1 flex flex-col min-w-0 ${
+          activeView === 'chat' ? 'h-[100dvh] overflow-hidden' : ''
+        }`}
+      >
+        <header className="h-[64px] shrink-0 border-b border-white/[0.08] px-4 sm:px-7 flex items-center justify-between sticky top-0 bg-[#131A27]/92 backdrop-blur-md z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -2700,22 +2855,39 @@ export default function DashboardPage() {
                   transition={{ duration: 0.18, ease: 'easeOut' }}
                   className="flex-1 w-full h-full min-h-0 flex bg-[#0F141E] overflow-hidden"
                 >
-                  {/* LEFT: Conversations Sidebar */}
+                  {/* LEFT: Collapsible Conversations Sidebar */}
                   <aside
                     className={`${
                       mobileChatOpen ? 'hidden lg:flex' : 'flex'
-                    } w-full lg:w-80 xl:w-[340px] shrink-0 border-r border-white/[0.08] bg-[#131A27] flex-col min-h-0`}
+                    } w-full ${
+                      chatSidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-80 xl:w-[340px]'
+                    } shrink-0 border-r border-white/[0.08] bg-[#131A27] flex-col min-h-0 transition-[width] duration-200 ease-out`}
                   >
-                    <div className="px-4 py-3.5 border-b border-white/[0.08] space-y-3 shrink-0">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-heading text-sm font-bold text-[#E2E8F0]">
+                    <div className={`${chatSidebarCollapsed ? 'lg:px-2 lg:py-3' : 'px-4 py-3.5'} border-b border-white/[0.08] space-y-3 shrink-0`}>
+                      <div className={`flex items-center ${chatSidebarCollapsed ? 'lg:justify-center' : 'justify-between'} gap-2`}>
+                        <h3 className={`font-heading text-sm font-bold text-[#E2E8F0] ${chatSidebarCollapsed ? 'lg:hidden' : ''}`}>
                           Conversations
                         </h3>
-                        <span className="text-[11px] font-medium text-[#6EE7B7]">
-                          {friendsList.filter((f) => f.isOnline).length} online
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`text-[11px] font-medium text-[#6EE7B7] ${chatSidebarCollapsed ? 'lg:hidden' : ''}`}>
+                            {friendsList.filter((f) => f.isOnline).length} online
+                          </span>
+                          <button
+                            type="button"
+                            onClick={toggleChatSidebar}
+                            title={chatSidebarCollapsed ? 'Expand conversations' : 'Minimize conversations'}
+                            aria-label={chatSidebarCollapsed ? 'Expand conversations' : 'Minimize conversations'}
+                            className="hidden lg:inline-flex p-1.5 rounded-lg text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D] transition-colors cursor-pointer"
+                          >
+                            {chatSidebarCollapsed ? (
+                              <PanelLeftOpen className="w-4 h-4" />
+                            ) : (
+                              <PanelLeftClose className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
                       </div>
-                      {friendsList.length > 0 && (
+                      {friendsList.length > 0 && !chatSidebarCollapsed && (
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 text-[#718096] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
@@ -2731,7 +2903,7 @@ export default function DashboardPage() {
 
                     <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-2 space-y-1">
                       {friendsList.length === 0 ? (
-                        <div className="p-6 text-center space-y-2">
+                        <div className={`p-6 text-center space-y-2 ${chatSidebarCollapsed ? 'lg:hidden' : ''}`}>
                           <p className="text-xs text-[#94A3B8]">
                             Add friends to start messaging.
                           </p>
@@ -2746,6 +2918,7 @@ export default function DashboardPage() {
                       ) : (
                         friendsList
                           .filter((f) => {
+                            if (chatSidebarCollapsed) return true;
                             const q = chatSearch.trim().toLowerCase();
                             if (!q) return true;
                             return (
@@ -2784,20 +2957,31 @@ export default function DashboardPage() {
                                 key={f.userId}
                                 type="button"
                                 onClick={() => openChatWithFriend(f.userId, true)}
-                                className={`w-full text-left p-2.5 rounded-xl transition-colors flex items-center gap-3 cursor-pointer ${
+                                title={formatDisplayName(f.displayName)}
+                                className={`relative w-full text-left p-2.5 rounded-xl transition-colors flex items-center ${
+                                  chatSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'gap-3'
+                                } cursor-pointer ${
                                   isActive
                                     ? 'bg-[#202A3D] border border-[#7C9BFF]/25 text-[#E2E8F0]'
                                     : 'border border-transparent text-[#E2E8F0] hover:bg-[#171E2E]'
                                 }`}
                               >
-                                <UserAvatar
-                                  name={f.displayName}
-                                  src={f.avatarUrl}
-                                  size="md"
-                                  isOnline={isOnline}
-                                  borderTone={isActive ? 'border-[#202A3D]' : 'border-[#131A27]'}
-                                />
-                                <div className="min-w-0 flex-1">
+                                <div className="relative shrink-0">
+                                  <UserAvatar
+                                    name={f.displayName}
+                                    src={f.avatarUrl}
+                                    size="md"
+                                    isOnline={isOnline}
+                                    borderTone={isActive ? 'border-[#202A3D]' : 'border-[#131A27]'}
+                                  />
+                                  {isUnread && chatSidebarCollapsed && (
+                                    <span
+                                      className="hidden lg:block absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#7C9BFF] border-2 border-[#131A27]"
+                                      aria-label="Unread message"
+                                    />
+                                  )}
+                                </div>
+                                <div className={`min-w-0 flex-1 ${chatSidebarCollapsed ? 'lg:hidden' : ''}`}>
                                   <div className="flex items-center justify-between gap-2">
                                     <p className="text-[13px] font-semibold truncate">
                                       {formatDisplayName(f.displayName)}
@@ -2888,7 +3072,9 @@ export default function DashboardPage() {
                           <>
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                unlockAudio();
+                                requestNotificationPermission();
                                 window.dispatchEvent(
                                   new CustomEvent('momentum:start-call', {
                                     detail: {
@@ -2897,8 +3083,8 @@ export default function DashboardPage() {
                                       mode: 'audio',
                                     },
                                   }),
-                                )
-                              }
+                                );
+                              }}
                               className="p-2 rounded-xl text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D] transition-colors cursor-pointer"
                               title="Voice call"
                               aria-label="Start audio call"
@@ -2907,7 +3093,9 @@ export default function DashboardPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                unlockAudio();
+                                requestNotificationPermission();
                                 window.dispatchEvent(
                                   new CustomEvent('momentum:start-call', {
                                     detail: {
@@ -2916,8 +3104,8 @@ export default function DashboardPage() {
                                       mode: 'video',
                                     },
                                   }),
-                                )
-                              }
+                                );
+                              }}
                               className="p-2 rounded-xl text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D] transition-colors cursor-pointer"
                               title="Video call"
                               aria-label="Start video call"
@@ -3040,7 +3228,11 @@ export default function DashboardPage() {
                                     )}
 
                                     <div
-                                      className={`max-w-[80%] sm:max-w-[66%] px-3.5 py-2 text-[13.5px] leading-relaxed transition-opacity ${
+                                      className={`max-w-[80%] sm:max-w-[66%] ${
+                                        msg.isMedia && !msg.isViewOnce && msg.mediaUrl
+                                          ? 'p-1.5'
+                                          : 'px-3.5 py-2'
+                                      } text-[13.5px] leading-relaxed transition-opacity ${
                                         isPending ? 'opacity-70' : 'opacity-100'
                                       } ${
                                         isMe
@@ -3052,9 +3244,63 @@ export default function DashboardPage() {
                                             }`
                                       }`}
                                     >
-                                      <p className="break-words whitespace-pre-wrap">{msg.text}</p>
+                                      {msg.isMedia && msg.isViewOnce ? (
+                                        (msg.viewedBy && msg.viewedBy.length > 0) || (!isMe && !msg.mediaUrl) ? (
+                                          <div
+                                            className={`flex items-center gap-2 text-xs italic ${
+                                              isMe ? 'text-[#0F141E]/70' : 'text-[#94A3B8]'
+                                            }`}
+                                          >
+                                            <span className="w-5 h-5 rounded-full border border-current/40 inline-flex items-center justify-center text-[10px] font-bold not-italic shrink-0">
+                                              1
+                                            </span>
+                                            <span>Opened · Photo expired</span>
+                                          </div>
+                                        ) : isMe ? (
+                                          <div className="flex items-center gap-2 text-xs font-medium text-[#0F141E]/85">
+                                            <span className="w-5 h-5 rounded-full border border-dashed border-[#0F141E]/60 inline-flex items-center justify-center text-[10px] font-bold shrink-0">
+                                              1
+                                            </span>
+                                            <span>View-once photo sent</span>
+                                          </div>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleOpenViewOnceImage(msg)}
+                                            className="flex items-center gap-2.5 text-xs font-semibold text-[#7C9BFF] hover:text-[#93AEFF] cursor-pointer py-0.5"
+                                          >
+                                            <span className="w-6 h-6 rounded-full border border-[#7C9BFF] bg-[#7C9BFF]/15 inline-flex items-center justify-center text-[11px] font-bold shrink-0">
+                                              1
+                                            </span>
+                                            <span>Photo · Tap to view once</span>
+                                          </button>
+                                        )
+                                      ) : msg.isMedia && msg.mediaUrl ? (
+                                        <div className="space-y-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => setLightboxImage({ url: msg.mediaUrl || '' })}
+                                            className="block rounded-xl overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/40"
+                                            aria-label="Open photo"
+                                          >
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                              src={msg.mediaUrl}
+                                              alt={msg.text && msg.text !== '📷 Photo' ? msg.text : 'Shared photo'}
+                                              className="max-h-72 w-auto max-w-full rounded-xl object-cover"
+                                            />
+                                          </button>
+                                          {msg.text && msg.text !== '📷 Photo' && msg.text !== '📷 View-once photo' && (
+                                            <p className="px-2 break-words whitespace-pre-wrap">{msg.text}</p>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <p className="break-words whitespace-pre-wrap">{msg.text}</p>
+                                      )}
                                       <div
-                                        className={`mt-0.5 flex items-center justify-end gap-1 text-[10px] ${
+                                        className={`mt-0.5 ${
+                                          msg.isMedia && !msg.isViewOnce && msg.mediaUrl ? 'px-1.5 pb-0.5' : ''
+                                        } flex items-center justify-end gap-1 text-[10px] ${
                                           isMe ? 'text-[#0F141E]/70' : 'text-[#718096]'
                                         }`}
                                       >
@@ -3071,35 +3317,217 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    {/* Fixed Bottom Composer */}
-                    <form
-                      onSubmit={handleSendChatMessage}
-                      className="px-4 sm:px-6 py-3 border-t border-white/[0.08] bg-[#131A27] flex items-center gap-2.5 shrink-0"
-                    >
-                      <div className="max-w-4xl mx-auto w-full flex items-center gap-2.5">
-                        <input
-                          type="text"
-                          disabled={!activeRoom}
-                          value={messageText}
-                          onChange={(e) => setMessageText(e.target.value)}
-                          placeholder={
-                            activeRoom
-                              ? `Message ${formatDisplayName(activeFriend?.displayName || 'friend')}...`
-                              : 'Select a friend to message...'
-                          }
-                          className="flex-1 h-11 px-4 rounded-xl bg-[#0F141E] border border-white/[0.08] text-sm text-[#E2E8F0] placeholder-[#718096] focus:outline-none focus:border-[#7C9BFF] disabled:opacity-50 transition-colors"
+                    {/* Pending Image Staging Bar + Fixed Bottom Composer */}
+                    <div className="relative border-t border-white/[0.08] bg-[#131A27] shrink-0">
+                      <input
+                        ref={chatImageInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        onChange={handlePickChatImage}
+                        className="hidden"
+                      />
+
+                      {emojiPickerOpen && activeRoom && (
+                        <div className="absolute bottom-full left-4 sm:left-6 mb-2 z-30 w-72 sm:w-80 rounded-2xl bg-[#171E2E] border border-white/[0.12] shadow-2xl p-3 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                              Emojis
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEmojiPickerOpen(false)}
+                              className="p-1 rounded-lg text-[#94A3B8] hover:text-white cursor-pointer"
+                              aria-label="Close emoji picker"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {CHAT_EMOJI_GROUPS.map((group) => (
+                            <div key={group.label} className="space-y-1">
+                              <p className="text-[10px] font-semibold text-[#718096]">{group.label}</p>
+                              <div className="grid grid-cols-10 gap-0.5">
+                                {group.emojis.map((emoji) => (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={() => setMessageText((prev) => prev + emoji)}
+                                    className="h-7 w-7 rounded-lg hover:bg-[#202A3D] flex items-center justify-center text-base cursor-pointer transition-colors"
+                                  >
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {pendingChatImage && (
+                        <div className="px-4 sm:px-6 pt-3 pb-1 max-w-4xl mx-auto w-full flex items-center gap-3 flex-wrap">
+                          <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-white/[0.12] bg-[#0F141E] shrink-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={pendingChatImage.dataUrl}
+                              alt="Selected preview"
+                              className="w-full h-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setPendingChatImage(null)}
+                              className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#0F141E]/85 text-white flex items-center justify-center hover:bg-red-500/80 cursor-pointer"
+                              aria-label="Remove photo"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0F141E] border border-white/[0.08]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingChatImage((prev) =>
+                                  prev ? { ...prev, isViewOnce: false } : prev,
+                                )
+                              }
+                              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                !pendingChatImage.isViewOnce
+                                  ? 'bg-[#7C9BFF] text-[#0F141E]'
+                                  : 'text-[#94A3B8] hover:text-white'
+                              }`}
+                            >
+                              Permanent
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingChatImage((prev) =>
+                                  prev ? { ...prev, isViewOnce: true } : prev,
+                                )
+                              }
+                              className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                                pendingChatImage.isViewOnce
+                                  ? 'bg-[#A78BFA] text-[#0F141E]'
+                                  : 'text-[#94A3B8] hover:text-white'
+                              }`}
+                            >
+                              <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px] font-bold">
+                                1
+                              </span>
+                              View once
+                            </button>
+                          </div>
+                          <span className="text-[11px] text-[#94A3B8]">
+                            {pendingChatImage.isViewOnce
+                              ? 'Deletes permanently after your friend opens it once.'
+                              : 'Add an optional caption or press Send.'}
+                          </span>
+                        </div>
+                      )}
+
+                      <form
+                        onSubmit={handleSendChatMessage}
+                        className="px-4 sm:px-6 py-3 pb-3.5 flex items-center gap-2"
+                      >
+                        <div className="max-w-4xl mx-auto w-full flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={!activeRoom}
+                            onClick={() => {
+                              unlockAudio();
+                              chatImageInputRef.current?.click();
+                            }}
+                            title="Send image"
+                            aria-label="Send image"
+                            className="h-11 w-10 rounded-xl bg-[#0F141E] border border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/40 flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
+                          >
+                            <ImageIcon className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!activeRoom}
+                            onClick={() => setEmojiPickerOpen((o) => !o)}
+                            title="Add emoji"
+                            aria-label="Add emoji"
+                            className={`h-11 w-10 rounded-xl border flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors ${
+                              emojiPickerOpen
+                                ? 'bg-[#202A3D] border-[#7C9BFF]/50 text-[#7C9BFF]'
+                                : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/40'
+                            }`}
+                          >
+                            <Smile className="w-4 h-4" />
+                          </button>
+                          <input
+                            type="text"
+                            disabled={!activeRoom}
+                            value={messageText}
+                            onChange={(e) => setMessageText(e.target.value)}
+                            onFocus={() => setEmojiPickerOpen(false)}
+                            placeholder={
+                              !activeRoom
+                                ? 'Select a friend to message...'
+                                : pendingChatImage
+                                  ? 'Add a caption (optional)...'
+                                  : `Message ${formatDisplayName(activeFriend?.displayName || 'friend')}...`
+                            }
+                            className="flex-1 min-w-0 h-11 px-4 rounded-xl bg-[#0F141E] border border-white/[0.08] text-sm text-[#E2E8F0] placeholder-[#718096] focus:outline-none focus:border-[#7C9BFF] disabled:opacity-50 transition-colors"
+                          />
+                          <button
+                            type="submit"
+                            disabled={
+                              !activeRoom ||
+                              (!messageText.trim() && !pendingChatImage) ||
+                              isSendingChat
+                            }
+                            className="h-11 px-4 sm:px-5 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 active:scale-95 cursor-pointer shrink-0 transition-all"
+                            aria-label="Send message"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Send</span>
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+
+                    {/* Full-screen Photo Lightbox Modal */}
+                    {lightboxImage && (
+                      <div
+                        className="fixed inset-0 z-[90] bg-[#0F141E]/95 backdrop-blur-md flex flex-col items-center justify-center p-4"
+                        onClick={() => setLightboxImage(null)}
+                      >
+                        <div className="absolute top-4 inset-x-4 flex items-center justify-between max-w-4xl mx-auto">
+                          {lightboxImage.isViewOnce ? (
+                            <span className="px-3 py-1 rounded-full bg-[#A78BFA]/20 border border-[#A78BFA]/40 text-xs font-semibold text-[#C4B5FD] inline-flex items-center gap-1.5">
+                              <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px] font-bold">
+                                1
+                              </span>
+                              View once · Expires permanently when closed
+                            </span>
+                          ) : (
+                            <span />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImage(null)}
+                            className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+                            aria-label="Close photo"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={lightboxImage.url}
+                          alt="Chat photo"
+                          onClick={(e) => e.stopPropagation()}
+                          onContextMenu={(e) => {
+                            if (lightboxImage.isViewOnce) e.preventDefault();
+                          }}
+                          className={`max-h-[85dvh] max-w-full rounded-2xl object-contain shadow-2xl ${
+                            lightboxImage.isViewOnce ? 'select-none' : ''
+                          }`}
+                          draggable={!lightboxImage.isViewOnce}
                         />
-                        <button
-                          type="submit"
-                          disabled={!activeRoom || !messageText.trim() || isSendingChat}
-                          className="h-11 px-5 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 active:scale-95 cursor-pointer shrink-0 transition-all"
-                          aria-label="Send message"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Send</span>
-                        </button>
                       </div>
-                    </form>
+                    )}
                   </div>
                 </motion.div>
               )}

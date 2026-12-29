@@ -54,4 +54,8 @@ export class SendMessageDto {
   @IsString()
   @IsOptional()
   mediaUrl?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isViewOnce?: boolean;
 }

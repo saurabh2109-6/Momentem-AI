@@ -503,9 +503,13 @@ function StudyAiAssistantContent() {
           })}
 
           {loading && (
-            <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#7C9BFF]/12 border border-[#7C9BFF]/25 w-fit text-xs font-medium text-[#93AEFF]">
-              <Loader2 className="w-4 h-4 animate-spin text-[#7C9BFF]" />
-              Preparing your study notes...
+            <div
+              aria-label="Thinking"
+              className="flex items-center gap-1.5 px-4 py-3.5 rounded-2xl rounded-tl-sm bg-[#171E2E] border border-white/[0.08] w-fit"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#7C9BFF] animate-bounce [animation-delay:0ms]" />
+              <span className="w-2 h-2 rounded-full bg-[#7C9BFF] animate-bounce [animation-delay:150ms]" />
+              <span className="w-2 h-2 rounded-full bg-[#7C9BFF] animate-bounce [animation-delay:300ms]" />
             </div>
           )}
         </div>

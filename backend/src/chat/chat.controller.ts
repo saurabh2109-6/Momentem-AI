@@ -62,6 +62,15 @@ export class ChatController {
     return this.chatService.deleteMessage(userId, roomId, messageId);
   }
 
+  @Post('rooms/:roomId/messages/:messageId/view-once')
+  async markViewOnceViewed(
+    @GetUser('id') userId: string,
+    @Param('roomId') roomId: string,
+    @Param('messageId') messageId: string,
+  ) {
+    return this.chatService.markViewOnceViewed(userId, roomId, messageId);
+  }
+
   @Post('call/signal')
   async sendCallSignal(
     @GetUser('id') userId: string,

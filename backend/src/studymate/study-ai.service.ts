@@ -145,19 +145,21 @@ export class StudyAiService {
       this.cachedKey = apiKey;
     }
 
-    const primary = this.readEnvVar('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+    const primary = this.readEnvVar('GEMINI_MODEL');
     const customFallbacks = this.readEnvVar('GEMINI_FALLBACK_MODELS')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const defaultFallbacks = [
+    // Prioritize benchmarked fast 200 OK models (1.2s–1.9s) first so AI Tutor feels snappy
+    const fastDefaults = [
       'gemini-flash-lite-latest',
       'gemini-3.1-flash-lite',
       'gemini-3-flash-preview',
+      'gemini-3.5-flash-lite',
       'gemini-3.6-flash',
     ];
-    const models = Array.from(new Set([primary, ...customFallbacks, ...defaultFallbacks]));
-    return { ai: this.client, model: primary, models };
+    const models = Array.from(new Set([...fastDefaults, ...(primary ? [primary] : []), ...customFallbacks]));
+    return { ai: this.client, model: models[0], models };
   }
 
   private isRetryableModelError(err: any): boolean {
@@ -181,16 +183,26 @@ export class StudyAiService {
     contents: any,
     config: Record<string, any>,
     label: string,
+    perModelTimeoutMs = 12000,
   ): Promise<{ text: string; modelUsed: string }> {
     let lastError: any = null;
     for (let i = 0; i < models.length; i++) {
       const candidateModel = models[i];
       try {
-        const response = await ai.models.generateContent({
-          model: candidateModel,
-          contents,
-          config,
-        });
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error(`ETIMEDOUT after ${perModelTimeoutMs}ms on ${candidateModel}`)),
+            perModelTimeoutMs,
+          ),
+        );
+        const response = await Promise.race([
+          ai.models.generateContent({
+            model: candidateModel,
+            contents,
+            config,
+          }),
+          timeoutPromise,
+        ]);
         const text = response.text?.trim();
         if (!text) {
           throw new Error(`Empty response from ${candidateModel}`);
@@ -492,10 +504,11 @@ export class StudyAiService {
       .join(' | ');
 
     const userPrompt = this.buildAssistantPrompt(params);
+    // Keep only the last 4 compact turns so Gemini responds rapidly
     const contents = [
-      ...(params.history || []).slice(-10).map((turn) => ({
+      ...(params.history || []).slice(-4).map((turn) => ({
         role: turn.role,
-        parts: [{ text: turn.text }],
+        parts: [{ text: (turn.text || '').slice(0, 500) }],
       })),
       { role: 'user' as const, parts: [{ text: userPrompt }] },
     ];
@@ -506,10 +519,12 @@ export class StudyAiService {
         models,
         contents,
         {
-          systemInstruction: `You are Momentum AI, an expert competitive exam mentor and tutor. Tailor every explanation, example, note, and revision plan strictly to the student's exam context (${contextSummary || 'General Academic Study'}). Write your response primarily in ${languageLabel} while preserving standard technical terms if clearer. Be structured, accurate, clear with bullet headings, and never invent official past exam claims.`,
-          temperature: 0.55,
+          systemInstruction: `You are Momentum AI, a sharp exam tutor. Context: ${contextSummary || 'General Study'}. Reply in ${languageLabel} (keep technical terms accurate). Be direct, concise, structured with clean bullet points, skip filler intros, and never invent official past exam claims.`,
+          temperature: 0.45,
+          maxOutputTokens: params.mode === 'revision_plan' ? 1400 : 1000,
         },
         'Gemini study assistant',
+        11000,
       );
 
       return { reply, model: modelUsed };

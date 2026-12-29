@@ -70,7 +70,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           'CREATE TABLE IF NOT EXISTS "ChatRoom" ("id" TEXT PRIMARY KEY, "isGroup" BOOLEAN NOT NULL DEFAULT FALSE, "name" TEXT, "participants" TEXT NOT NULL, "lastMessage" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(), "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
         );
         await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "ChatMessage" ("id" TEXT PRIMARY KEY, "roomId" TEXT NOT NULL, "senderId" TEXT NOT NULL, "encryptedBody" TEXT NOT NULL, "nonce" TEXT NOT NULL, "isMedia" BOOLEAN NOT NULL DEFAULT FALSE, "mediaUrl" TEXT, "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          'CREATE TABLE IF NOT EXISTS "ChatMessage" ("id" TEXT PRIMARY KEY, "roomId" TEXT NOT NULL, "senderId" TEXT NOT NULL, "encryptedBody" TEXT NOT NULL, "nonce" TEXT NOT NULL, "isMedia" BOOLEAN NOT NULL DEFAULT FALSE, "mediaUrl" TEXT, "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, "viewedBy" TEXT NOT NULL DEFAULT \'[]\', "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+        );
+        await this.$executeRawUnsafe(
+          'ALTER TABLE "ChatMessage" ADD COLUMN IF NOT EXISTS "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "viewedBy" TEXT NOT NULL DEFAULT \'[]\';',
         );
         await this.$executeRawUnsafe(
           'CREATE INDEX IF NOT EXISTS "idx_chatmessage_room_sent" ON "ChatMessage" ("roomId", "sentAt");',

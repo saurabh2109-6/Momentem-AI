@@ -18,6 +18,13 @@ import {
 } from 'lucide-react';
 import { api } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
+import {
+  requestNotificationPermission,
+  showBrowserNotification,
+  startIncomingBell,
+  startOutgoingRingtone,
+  unlockAudio,
+} from '@/utils/sounds';
 
 type CallMode = 'audio' | 'video';
 type CallPhase = 'idle' | 'outgoing' | 'incoming' | 'connecting' | 'connected';
@@ -88,6 +95,24 @@ export function ChatCallOverlay() {
   phaseRef.current = phase;
   modeRef.current = mode;
   peerIdRef.current = peerId;
+
+  // Real-time outgoing ringback tone & incoming harmonic bell + browser notification
+  useEffect(() => {
+    if (phase === 'outgoing') {
+      unlockAudio();
+      requestNotificationPermission();
+      return startOutgoingRingtone();
+    }
+    if (phase === 'incoming') {
+      unlockAudio();
+      showBrowserNotification(
+        `Incoming ${mode === 'video' ? 'video' : 'voice'} call`,
+        `${peerName} is calling you on Momentum`,
+      );
+      return startIncomingBell();
+    }
+    return undefined;
+  }, [phase, mode, peerName]);
 
   const cleanupCall = useCallback(() => {
     try {

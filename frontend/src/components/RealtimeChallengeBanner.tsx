@@ -8,6 +8,11 @@ import { api } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
 import { decryptRoomText } from '@/utils/chatCrypto';
 import { UserAvatar, formatDisplayName } from '@/components/ui/UiKit';
+import {
+  playChallengeChime,
+  playMessageChime,
+  showBrowserNotification,
+} from '@/utils/sounds';
 
 interface IncomingChallengeToast {
   id: string;
@@ -74,6 +79,12 @@ export function RealtimeChallengeBanner() {
     if (seenMessageKeysRef.current.has(toast.id)) return;
     seenMessageKeysRef.current.add(toast.id);
 
+    playMessageChime();
+    showBrowserNotification(
+      `Message from ${toast.senderName}`,
+      toast.preview,
+    );
+
     setMessageToasts((prev) => {
       const next = [...prev.filter((t) => t.id !== toast.id), toast];
       return next.slice(-3);
@@ -102,6 +113,11 @@ export function RealtimeChallengeBanner() {
       if (pathname.startsWith('/studymate/battles/')) return;
       if (seenChallengeIdsRef.current.has(challenge.id)) return;
       seenChallengeIdsRef.current.add(challenge.id);
+      playChallengeChime();
+      showBrowserNotification(
+        'Quiz Battle Challenge',
+        `${challenge.sender?.displayName || challenge.sender?.username || 'A friend'} challenged you (${challenge.examName})`,
+      );
       setIncomingChallenge(challenge);
     };
 

@@ -310,6 +310,22 @@ export class ChatService {
    * Saves an encrypted message to the room and emits it in real time via Socket.IO.
    */
   async sendMessage(userId: string, roomId: string, dto: SendMessageDto) {
+    const isMedia = Boolean(dto.isMedia && dto.mediaUrl);
+    const isViewOnce = Boolean(isMedia && dto.isViewOnce);
+    if (isMedia && dto.mediaUrl) {
+      if (dto.mediaUrl.length > 2_500_000) {
+        throw new BadRequestException('Image is too large. Please choose a smaller photo.');
+      }
+      if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(dto.mediaUrl) && !/^https:\/\//i.test(dto.mediaUrl)) {
+        throw new BadRequestException('Unsupported image format.');
+      }
+    }
+    const lastTextLabel = isViewOnce
+      ? '📷 View-once photo'
+      : isMedia
+        ? '📷 Photo'
+        : '🔒 Encrypted Message';
+
     if (this.prisma.isFallbackMode) {
       const rooms = this.prisma.getMockChatRooms();
       const roomIndex = rooms.findIndex((r) => r.id === roomId);
@@ -332,8 +348,10 @@ export class ChatService {
         senderId: userId,
         encryptedBody: dto.encryptedBody,
         nonce: dto.nonce,
-        isMedia: dto.isMedia || false,
-        mediaUrl: dto.mediaUrl || null,
+        isMedia,
+        mediaUrl: isMedia ? dto.mediaUrl || null : null,
+        isViewOnce,
+        viewedBy: [] as string[],
         sentAt,
       };
       messages.push(newMessage);
@@ -341,9 +359,11 @@ export class ChatService {
 
       rooms[roomIndex].lastMessage = {
         messageId: newMessage.id,
-        text: '🔒 Encrypted Message',
+        text: lastTextLabel,
         encryptedBody: dto.encryptedBody,
         nonce: dto.nonce,
+        isMedia,
+        isViewOnce,
         senderId: userId,
         senderName,
         sentAt,
@@ -387,9 +407,11 @@ export class ChatService {
 
     const lastMessage = {
       messageId: id,
-      text: '🔒 Encrypted Message',
+      text: lastTextLabel,
       encryptedBody: dto.encryptedBody,
       nonce: dto.nonce,
+      isMedia,
+      isViewOnce,
       senderId: userId,
       senderName,
       sentAt,
@@ -397,15 +419,16 @@ export class ChatService {
 
     await Promise.all([
       this.prisma.$executeRawUnsafe(
-        `INSERT INTO "ChatMessage" ("id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        `INSERT INTO "ChatMessage" ("id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "isViewOnce", "viewedBy", "sentAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '[]', $9)`,
         id,
         roomId,
         userId,
         dto.encryptedBody,
         dto.nonce,
-        Boolean(dto.isMedia),
-        dto.mediaUrl || null,
+        isMedia,
+        isMedia ? dto.mediaUrl || null : null,
+        isViewOnce,
         now,
       ),
       this.prisma.$executeRawUnsafe(
@@ -422,8 +445,10 @@ export class ChatService {
       senderId: userId,
       encryptedBody: dto.encryptedBody,
       nonce: dto.nonce,
-      isMedia: Boolean(dto.isMedia),
-      mediaUrl: dto.mediaUrl || null,
+      isMedia,
+      mediaUrl: isMedia ? dto.mediaUrl || null : null,
+      isViewOnce,
+      viewedBy: [] as string[],
       sentAt,
     };
 
@@ -433,7 +458,69 @@ export class ChatService {
       senderName,
     });
 
-    return createdMessage;
+    return isViewOnce ? { ...createdMessage, mediaUrl: null } : createdMessage;
+  }
+
+  /**
+   * Marks a view-once photo as opened by the recipient and permanently wipes its mediaUrl bytes.
+   */
+  async markViewOnceViewed(userId: string, roomId: string, messageId: string) {
+    if (this.prisma.isFallbackMode) {
+      const room = this.prisma.getMockChatRooms().find((r) => r.id === roomId);
+      if (!room) throw new NotFoundException('Chat room not found');
+      if (!room.participants.includes(userId)) {
+        throw new ForbiddenException('Not authorized for this chat room');
+      }
+      const messages = this.prisma.getMockChatMessages();
+      const idx = messages.findIndex((m) => m.id === messageId && m.roomId === roomId);
+      if (idx === -1) throw new NotFoundException('Message not found');
+      const msg = messages[idx];
+      if (!msg.isViewOnce) return { roomId, messageId, viewedBy: msg.viewedBy || [] };
+      if (msg.senderId === userId) return { roomId, messageId, viewedBy: msg.viewedBy || [] };
+      const viewedBy = Array.from(new Set([...(Array.isArray(msg.viewedBy) ? msg.viewedBy : []), userId]));
+      messages[idx] = { ...msg, viewedBy, mediaUrl: null };
+      this.prisma.saveMockChatMessages(messages);
+      this.battlesGateway?.emitChatMessageViewed(room.participants, { roomId, messageId, viewedBy });
+      return { roomId, messageId, viewedBy };
+    }
+
+    const [roomRows, msgRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<Array<any>>(
+        'SELECT "id", "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1',
+        roomId,
+      ),
+      this.prisma.$queryRawUnsafe<Array<any>>(
+        'SELECT "id", "senderId", "isViewOnce", "viewedBy" FROM "ChatMessage" WHERE "id" = $1 AND "roomId" = $2 LIMIT 1',
+        messageId,
+        roomId,
+      ),
+    ]);
+    if (!roomRows?.[0]) throw new NotFoundException('Chat room not found');
+    const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
+    if (!participants.includes(userId)) {
+      throw new ForbiddenException('Not authorized for this chat room');
+    }
+    const msg = msgRows?.[0];
+    if (!msg) throw new NotFoundException('Message not found');
+    let viewedBy: string[] = [];
+    try {
+      viewedBy = JSON.parse(msg.viewedBy || '[]');
+      if (!Array.isArray(viewedBy)) viewedBy = [];
+    } catch {
+      viewedBy = [];
+    }
+    if (!msg.isViewOnce || msg.senderId === userId) {
+      return { roomId, messageId, viewedBy };
+    }
+    viewedBy = Array.from(new Set([...viewedBy, userId]));
+    await this.prisma.$executeRawUnsafe(
+      'UPDATE "ChatMessage" SET "viewedBy" = $1, "mediaUrl" = NULL WHERE "id" = $2 AND "roomId" = $3',
+      JSON.stringify(viewedBy),
+      messageId,
+      roomId,
+    );
+    this.battlesGateway?.emitChatMessageViewed(participants, { roomId, messageId, viewedBy });
+    return { roomId, messageId, viewedBy };
   }
 
   /**
@@ -469,9 +556,15 @@ export class ChatService {
       const lastMessage = newest
         ? {
             messageId: newest.id,
-            text: '🔒 Encrypted Message',
+            text: newest.isViewOnce
+              ? '📷 View-once photo'
+              : newest.isMedia
+                ? '📷 Photo'
+                : '🔒 Encrypted Message',
             encryptedBody: newest.encryptedBody,
             nonce: newest.nonce,
+            isMedia: Boolean(newest.isMedia),
+            isViewOnce: Boolean(newest.isViewOnce),
             senderId: newest.senderId,
             sentAt: newest.sentAt,
           }
@@ -526,16 +619,22 @@ export class ChatService {
     );
 
     const latestRows = await this.prisma.$queryRawUnsafe<Array<any>>(
-      'SELECT "id", "senderId", "encryptedBody", "nonce", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 1',
+      'SELECT "id", "senderId", "encryptedBody", "nonce", "isMedia", "isViewOnce", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 1',
       roomId,
     );
     const newest = latestRows?.[0];
     const lastMessage = newest
       ? {
           messageId: newest.id,
-          text: '🔒 Encrypted Message',
+          text: newest.isViewOnce
+            ? '📷 View-once photo'
+            : newest.isMedia
+              ? '📷 Photo'
+              : '🔒 Encrypted Message',
           encryptedBody: newest.encryptedBody,
           nonce: newest.nonce,
+          isMedia: Boolean(newest.isMedia),
+          isViewOnce: Boolean(newest.isViewOnce),
           senderId: newest.senderId,
           sentAt: newest.sentAt instanceof Date ? newest.sentAt.toISOString() : newest.sentAt,
         }
@@ -593,27 +692,51 @@ export class ChatService {
 
     if (parsedSince) {
       const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-        'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 AND "sentAt" > $2 ORDER BY "sentAt" ASC LIMIT 100',
+        'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "isViewOnce", "viewedBy", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 AND "sentAt" > $2 ORDER BY "sentAt" ASC LIMIT 100',
         roomId,
         parsedSince,
       );
-      return rows.map((m) => ({
-        ...m,
-        sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
-      }));
+      return rows.map((m) => {
+        let viewedBy: string[] = [];
+        try {
+          viewedBy = JSON.parse(m.viewedBy || '[]');
+        } catch {
+          viewedBy = [];
+        }
+        const isViewOnce = Boolean(m.isViewOnce);
+        return {
+          ...m,
+          isViewOnce,
+          mediaUrl: isViewOnce && m.senderId === userId ? null : m.mediaUrl,
+          viewedBy: Array.isArray(viewedBy) ? viewedBy : [],
+          sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
+        };
+      });
     }
 
     const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-      'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 150',
+      'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "isViewOnce", "viewedBy", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 150',
       roomId,
     );
 
     return rows
       .reverse()
-      .map((m) => ({
-        ...m,
-        sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
-      }));
+      .map((m) => {
+        let viewedBy: string[] = [];
+        try {
+          viewedBy = JSON.parse(m.viewedBy || '[]');
+        } catch {
+          viewedBy = [];
+        }
+        const isViewOnce = Boolean(m.isViewOnce);
+        return {
+          ...m,
+          isViewOnce,
+          mediaUrl: isViewOnce && m.senderId === userId ? null : m.mediaUrl,
+          viewedBy: Array.isArray(viewedBy) ? viewedBy : [],
+          sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
+        };
+      });
   }
 
   /**
