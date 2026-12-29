@@ -14,6 +14,7 @@ interface StudyMateShellProps {
   subtitle?: string;
   headerAction?: ReactNode;
   hideGlobalLanguageSelector?: boolean;
+  fullHeight?: boolean;
   children: ReactNode;
 }
 
@@ -24,6 +25,7 @@ export function StudyMateShell({
   title,
   subtitle,
   headerAction,
+  fullHeight = false,
   children,
 }: StudyMateShellProps) {
   const router = useRouter();
@@ -56,7 +58,11 @@ export function StudyMateShell({
   }, [router]);
 
   return (
-    <div className="relative isolate min-h-screen bg-[#0F141E] text-[#E2E8F0] flex overflow-x-clip">
+    <div
+      className={`relative isolate bg-[#0F141E] text-[#E2E8F0] flex overflow-x-clip ${
+        fullHeight ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+      }`}
+    >
       <AuroraBackground variant="app" />
 
       <UnifiedSidebar
@@ -66,8 +72,16 @@ export function StudyMateShell({
         userAvatarUrl={avatarUrl}
       />
 
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#131A27]/92 backdrop-blur-md px-4 sm:px-7 py-3.5">
+      <div
+        className={`relative z-10 flex-1 min-w-0 flex flex-col ${
+          fullHeight ? 'h-[100dvh] overflow-hidden' : ''
+        }`}
+      >
+        <header
+          className={`${
+            fullHeight ? 'flex-none' : 'sticky top-0'
+          } z-30 border-b border-white/[0.08] bg-[#131A27]/95 backdrop-blur-md px-4 sm:px-7 py-3.5`}
+        >
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -112,8 +126,20 @@ export function StudyMateShell({
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 px-4 sm:px-7 py-6">
-          <PageTransition className="max-w-6xl mx-auto min-w-0">{children}</PageTransition>
+        <main
+          className={
+            fullHeight
+              ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-0'
+              : 'flex-1 min-w-0 px-4 sm:px-7 py-6'
+          }
+        >
+          {fullHeight ? (
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+              {children}
+            </div>
+          ) : (
+            <PageTransition className="max-w-6xl mx-auto min-w-0">{children}</PageTransition>
+          )}
         </main>
       </div>
     </div>

@@ -132,7 +132,7 @@ export class StudyAiService {
     return '';
   }
 
-  private getClient(): { ai: GoogleGenAI; model: string } {
+  private getClient(): { ai: GoogleGenAI; model: string; models: string[] } {
     const apiKey = this.readEnvVar('GEMINI_API_KEY');
     if (!apiKey) {
       throw new ServiceUnavailableException(
@@ -145,8 +145,76 @@ export class StudyAiService {
       this.cachedKey = apiKey;
     }
 
-    const model = this.readEnvVar('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
-    return { ai: this.client, model };
+    const primary = this.readEnvVar('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+    const customFallbacks = this.readEnvVar('GEMINI_FALLBACK_MODELS')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const defaultFallbacks = [
+      'gemini-3.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-flash-lite-latest',
+    ];
+    const models = Array.from(new Set([primary, ...customFallbacks, ...defaultFallbacks]));
+    return { ai: this.client, model: primary, models };
+  }
+
+  private isRetryableModelError(err: any): boolean {
+    const status = Number(err?.status || err?.code || 0);
+    const msg = String(err?.message || err || '');
+    return (
+      status === 503 ||
+      status === 429 ||
+      status === 500 ||
+      status === 504 ||
+      status === 404 ||
+      /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|NOT_FOUND|fetch failed|ECONNRESET|ETIMEDOUT|DEADLINE_EXCEEDED/i.test(
+        msg,
+      )
+    );
+  }
+
+  private async generateWithFallback(
+    ai: GoogleGenAI,
+    models: string[],
+    contents: any,
+    config: Record<string, any>,
+    label: string,
+  ): Promise<{ text: string; modelUsed: string }> {
+    let lastError: any = null;
+    for (let i = 0; i < models.length; i++) {
+      const candidateModel = models[i];
+      try {
+        const response = await ai.models.generateContent({
+          model: candidateModel,
+          contents,
+          config,
+        });
+        const text = response.text?.trim();
+        if (!text) {
+          throw new Error(`Empty response from ${candidateModel}`);
+        }
+        if (i > 0) {
+          this.logger.warn(`${label}: succeeded via fallback model "${candidateModel}"`);
+        }
+        return { text, modelUsed: candidateModel };
+      } catch (err: any) {
+        lastError = err;
+        const msg = String(err?.message || err || 'Unknown error');
+        const retryable = this.isRetryableModelError(err);
+        if (retryable && i < models.length - 1) {
+          this.logger.warn(
+            `${label}: model "${candidateModel}" unavailable (${msg.slice(0, 140)}). Falling back to "${models[i + 1]}".`,
+          );
+          await new Promise((r) => setTimeout(r, 250));
+          continue;
+        }
+        this.logger.error(`${label} failed on "${candidateModel}": ${msg}`);
+        if (!retryable) break;
+      }
+    }
+    throw lastError || new Error(`${label} failed across all configured models`);
   }
 
   /**
@@ -156,7 +224,7 @@ export class StudyAiService {
   async generateQuestions(
     req: GenerateQuestionsRequest,
   ): Promise<GeneratedQuestionPayload[]> {
-    const { ai, model } = this.getClient();
+    const { ai, models } = this.getClient();
     const accepted: GeneratedQuestionPayload[] = [];
     const seenStatements = new Set<string>(
       (req.excludeStatements || []).map((s) => this.normalizeStatement(s)),
@@ -180,32 +248,28 @@ export class StudyAiService {
 
       let parsedQuestions: any[] = [];
       try {
-        const response = await ai.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
+        const { text } = await this.generateWithFallback(
+          ai,
+          models,
+          prompt,
+          {
             systemInstruction:
               'You are Momentum AI, a senior competitive exam paper setter. Generate original, rigorous, unambiguous exam questions in strict JSON matching the schema. NEVER fabricate previous-year exam labels (do not write "Asked in UPSC 2022" or "Official PYQ"). Always give four mutually distinct plausible options for MCQ and MULTI_SELECT, and ensure exactly one unambiguous correct answer for MCQ/TRUE_FALSE/NUMERICAL.',
             responseMimeType: 'application/json',
             responseSchema: QUESTION_RESPONSE_SCHEMA,
             temperature: 0.45,
           },
-        });
-
-        const text = response.text?.trim();
-        if (!text) {
-          throw new Error('Empty response received from AI service');
-        }
+          `Gemini question generation (round ${round + 1})`,
+        );
         const rawJson = JSON.parse(text);
         parsedQuestions = Array.isArray(rawJson?.questions) ? rawJson.questions : [];
       } catch (err: any) {
         const msg = String(err?.message || err || 'Unknown error');
         const transient =
-          round < maxRounds - 1 &&
-          (err?.status === 503 || /503|UNAVAILABLE|fetch failed|ECONNRESET|ETIMEDOUT/i.test(msg));
+          round < maxRounds - 1 && this.isRetryableModelError(err);
         this.logger.error(`Gemini generation attempt ${round + 1} failed: ${msg}`);
         if (transient) {
-          await new Promise((r) => setTimeout(r, 600));
+          await new Promise((r) => setTimeout(r, 450));
           continue;
         }
         if (round === maxRounds - 1 && accepted.length === 0) {
@@ -411,7 +475,7 @@ export class StudyAiService {
     weakTopics?: string[];
     history?: Array<{ role: 'user' | 'model'; text: string }>;
   }): Promise<{ reply: string; model: string }> {
-    const { ai, model } = this.getClient();
+    const { ai, models } = this.getClient();
     const languageLabel = resolveLanguageLabel(params.language);
 
     const contextSummary = [
@@ -437,25 +501,22 @@ export class StudyAiService {
     ];
 
     try {
-      const response = await ai.models.generateContent({
-        model,
+      const { text: reply, modelUsed } = await this.generateWithFallback(
+        ai,
+        models,
         contents,
-        config: {
+        {
           systemInstruction: `You are Momentum AI, an expert competitive exam mentor and tutor. Tailor every explanation, example, note, and revision plan strictly to the student's exam context (${contextSummary || 'General Academic Study'}). Write your response primarily in ${languageLabel} while preserving standard technical terms if clearer. Be structured, accurate, clear with bullet headings, and never invent official past exam claims.`,
           temperature: 0.55,
         },
-      });
+        'Gemini study assistant',
+      );
 
-      const reply = response.text?.trim();
-      if (!reply) {
-        throw new Error('Empty response returned from AI service');
-      }
-
-      return { reply, model };
+      return { reply, model: modelUsed };
     } catch (err: any) {
-      this.logger.error(`Gemini study assistant failed: ${err.message}`);
+      this.logger.error(`Gemini study assistant failed across fallbacks: ${err?.message}`);
       throw new ServiceUnavailableException(
-        'AI Tutor is temporarily unavailable. Please try again in a moment.',
+        'AI Tutor is experiencing heavy demand right now. Please tap Retry in a few seconds.',
       );
     }
   }
@@ -482,7 +543,7 @@ export class StudyAiService {
       explanation?: string;
     }>
   > {
-    const { ai, model } = this.getClient();
+    const { ai, models } = this.getClient();
     const languageLabel = resolveLanguageLabel(targetLanguage);
     const payload = questions.map((q) => ({
       id: q.id,
@@ -492,74 +553,65 @@ export class StudyAiService {
       ...(includeExplanations && q.explanation ? { explanation: q.explanation } : {}),
     }));
 
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model,
-          contents: `Translate the following quiz questions into ${languageLabel}. Preserve the exact "id" values, keep the "options" array in the exact same count and index order as provided (leaving empty array if empty), preserve mathematical symbols/numbers accurately, and translate "explanation" when present:\n${JSON.stringify(payload)}`,
-          config: {
-            systemInstruction: `You are a precision academic translator. Translate exam questions cleanly into ${languageLabel}. Return valid JSON matching the schema without changing any question meaning or option ordering.`,
-            responseMimeType: 'application/json',
-            responseSchema: TRANSLATION_RESPONSE_SCHEMA,
-            temperature: 0.2,
-          },
-        });
+    try {
+      const { text } = await this.generateWithFallback(
+        ai,
+        models,
+        `Translate the following quiz questions into ${languageLabel}. Preserve the exact "id" values, keep the "options" array in the exact same count and index order as provided (leaving empty array if empty), preserve mathematical symbols/numbers accurately, and translate "explanation" when present:\n${JSON.stringify(payload)}`,
+        {
+          systemInstruction: `You are a precision academic translator. Translate exam questions cleanly into ${languageLabel}. Return valid JSON matching the schema without changing any question meaning or option ordering.`,
+          responseMimeType: 'application/json',
+          responseSchema: TRANSLATION_RESPONSE_SCHEMA,
+          temperature: 0.2,
+        },
+        'Gemini question translation',
+      );
 
-        const parsed = JSON.parse((response.text || '').trim());
-        const items: Array<{ id: string; statement: string; options: string[]; explanation?: string }> =
-          Array.isArray(parsed?.items) ? parsed.items : [];
-        const byId = new Map(items.map((item) => [item.id, item]));
+      const parsed = JSON.parse(text);
+      const items: Array<{ id: string; statement: string; options: string[]; explanation?: string }> =
+        Array.isArray(parsed?.items) ? parsed.items : [];
+      const byId = new Map(items.map((item) => [item.id, item]));
 
-        return questions.map((orig) => {
-          const translated = byId.get(orig.id);
-          if (!translated) {
-            return {
-              id: orig.id,
-              statement: orig.statement,
-              options: orig.options,
-              ...(includeExplanations ? { explanation: orig.explanation } : {}),
-            };
-          }
-          const safeOptions =
-            orig.questionType === 'TRUE_FALSE' ||
-            !Array.isArray(translated.options) ||
-            translated.options.length !== orig.options.length
-              ? orig.options
-              : translated.options;
-
+      return questions.map((orig) => {
+        const translated = byId.get(orig.id);
+        if (!translated) {
           return {
             id: orig.id,
-            statement: translated.statement?.trim() || orig.statement,
-            options: safeOptions,
-            ...(includeExplanations
-              ? { explanation: translated.explanation?.trim() || orig.explanation }
-              : {}),
+            statement: orig.statement,
+            options: orig.options,
+            ...(includeExplanations ? { explanation: orig.explanation } : {}),
           };
-        });
-      } catch (err: any) {
-        const msg = String(err?.message || err || 'Unknown error');
-        const causeCode = err?.cause?.code ? String(err.cause.code) : '';
-        const transient =
-          attempt === 0 &&
-          (err?.status === 503 ||
-            /503|UNAVAILABLE|fetch failed|ECONNRESET|ETIMEDOUT/i.test(msg));
-        if (transient) {
-          await new Promise((r) => setTimeout(r, 700));
-          continue;
         }
-        const detail =
-          causeCode === 'ENOTFOUND' || (/fetch failed/i.test(msg) && !causeCode)
-            ? 'Cannot reach the AI service right now. Please check your internet connection.'
-            : causeCode
-              ? `${msg} (${causeCode})`
-              : msg;
-        this.logger.error(`Gemini question translation failed: ${detail}`);
-        throw new ServiceUnavailableException(
-          `Could not translate questions into ${languageLabel}: ${detail}`,
-        );
-      }
+        const safeOptions =
+          orig.questionType === 'TRUE_FALSE' ||
+          !Array.isArray(translated.options) ||
+          translated.options.length !== orig.options.length
+            ? orig.options
+            : translated.options;
+
+        return {
+          id: orig.id,
+          statement: translated.statement?.trim() || orig.statement,
+          options: safeOptions,
+          ...(includeExplanations
+            ? { explanation: translated.explanation?.trim() || orig.explanation }
+            : {}),
+        };
+      });
+    } catch (err: any) {
+      const msg = String(err?.message || err || 'Unknown error');
+      const causeCode = err?.cause?.code ? String(err.cause.code) : '';
+      const detail =
+        causeCode === 'ENOTFOUND' || (/fetch failed/i.test(msg) && !causeCode)
+          ? 'Cannot reach the AI service right now. Please check your internet connection.'
+          : causeCode
+            ? `${msg} (${causeCode})`
+            : msg;
+      this.logger.error(`Gemini question translation failed: ${detail}`);
+      throw new ServiceUnavailableException(
+        `Could not translate questions into ${languageLabel}: ${detail}`,
+      );
     }
-    throw new ServiceUnavailableException(`Could not translate questions into ${languageLabel}`);
   }
 
   /**
