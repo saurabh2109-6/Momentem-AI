@@ -29,6 +29,7 @@ import {
   CreateCustomExamDto,
   CreateCustomSubjectDto,
   CreateCustomTopicDto,
+  ExtractAiImageDto,
   ResolveQuizInputDto,
   StartSoloQuizDto,
   StudyAssistantDto,
@@ -372,7 +373,35 @@ export class StudyMateController {
     return this.statsService.getAchievementsForUser(userId);
   }
 
-  // --- Study with AI (Persistent History!) ---
+  // --- Study with AI (Persistent Session-Scoped History + Image OCR Pipeline!) ---
+
+  private async ensureAiSession(userId: string): Promise<{
+    sessionId: string;
+    extractedContext: string | null;
+    extractedSummary: string | null;
+  }> {
+    if (this.prisma.isFallbackMode) {
+      return { sessionId: `local-${userId}`, extractedContext: null, extractedSummary: null };
+    }
+    const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
+      'SELECT "sessionId", "extractedContext", "extractedSummary" FROM "AiTutorSession" WHERE "userId" = $1 LIMIT 1',
+      userId,
+    );
+    if (rows?.[0]?.sessionId) {
+      return {
+        sessionId: rows[0].sessionId,
+        extractedContext: rows[0].extractedContext || null,
+        extractedSummary: rows[0].extractedSummary || null,
+      };
+    }
+    const newSessionId = crypto.randomUUID();
+    await this.prisma.$executeRawUnsafe(
+      'INSERT INTO "AiTutorSession" ("userId", "sessionId", "extractedContext", "extractedSummary", "updatedAt") VALUES ($1, $2, NULL, NULL, NOW()) ON CONFLICT ("userId") DO NOTHING',
+      userId,
+      newSessionId,
+    );
+    return { sessionId: newSessionId, extractedContext: null, extractedSummary: null };
+  }
 
   @Get('ai/history')
   async getAiHistory(@GetUser('id') userId: string) {
@@ -383,6 +412,8 @@ export class StudyMateController {
         .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
       const last = rows[rows.length - 1];
       return {
+        sessionId: `local-${userId}`,
+        imageContext: null,
         messages: rows.map((r) => ({
           id: r.id,
           role: r.role === 'user' ? 'user' : 'model',
@@ -401,12 +432,21 @@ export class StudyMateController {
       };
     }
 
+    const session = await this.ensureAiSession(userId);
     const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-      'SELECT "id", "role", "text", "examName", "subjectName", "topicName", "difficulty", "language", "createdAt" FROM "AiTutorMessage" WHERE "userId" = $1 ORDER BY "createdAt" ASC LIMIT 120',
+      'SELECT "id", "role", "text", "examName", "subjectName", "topicName", "difficulty", "language", "createdAt" FROM "AiTutorMessage" WHERE "userId" = $1 AND ("sessionId" = $2 OR "sessionId" IS NULL) ORDER BY "createdAt" ASC LIMIT 120',
       userId,
+      session.sessionId,
     );
     const last = rows[rows.length - 1];
     return {
+      sessionId: session.sessionId,
+      imageContext: session.extractedContext
+        ? {
+            summary: session.extractedSummary || 'Uploaded study image context',
+            text: session.extractedContext,
+          }
+        : null,
       messages: rows.map((r) => ({
         id: r.id,
         role: r.role === 'user' ? 'user' : 'model',
@@ -425,29 +465,180 @@ export class StudyMateController {
     };
   }
 
+  @Post('ai/extract-image')
+  @HttpCode(HttpStatus.OK)
+  async extractAiImage(@GetUser('id') userId: string, @Body() dto: ExtractAiImageDto) {
+    const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,/i.exec((dto.dataUrl || '').trim());
+    if (!match || dto.dataUrl.length > 4_000_000) {
+      return { error: 'Please upload a valid image (JPEG, PNG, WebP, GIF) under 3 MB.' };
+    }
+    const mimeType = match[1].toLowerCase();
+    const session = await this.ensureAiSession(userId);
+    const tempId = crypto.randomUUID();
+
+    // 1. Store temporary copy FIRST so extraction failures never lose the user's image
+    if (!this.prisma.isFallbackMode) {
+      await this.prisma.$executeRawUnsafe(
+        'INSERT INTO "AiTutorTempImage" ("id", "userId", "sessionId", "mimeType", "dataUrl", "createdAt") VALUES ($1,$2,$3,$4,$5,NOW())',
+        tempId,
+        userId,
+        session.sessionId,
+        mimeType,
+        dto.dataUrl,
+      );
+      // Opportunistically clean abandoned temporary uploads older than 30 minutes
+      this.prisma
+        .$executeRawUnsafe(
+          'DELETE FROM "AiTutorTempImage" WHERE "createdAt" < NOW() - INTERVAL \'30 minutes\'',
+        )
+        .catch(() => {});
+    }
+
+    try {
+      // 2. Run multimodal Gemini OCR / diagram understanding
+      const extracted = await this.studyAi.extractImageContent({
+        dataUrl: dto.dataUrl,
+        language: dto.language,
+        promptHint: dto.promptHint,
+      });
+
+      // 3. Persist extracted structured text into active AiTutorSession BEFORE deleting temp image
+      if (!this.prisma.isFallbackMode) {
+        await this.prisma.$executeRawUnsafe(
+          `INSERT INTO "AiTutorSession" ("userId", "sessionId", "extractedContext", "extractedSummary", "updatedAt")
+           VALUES ($1, $2, $3, $4, NOW())
+           ON CONFLICT ("userId") DO UPDATE SET "extractedContext" = EXCLUDED."extractedContext", "extractedSummary" = EXCLUDED."extractedSummary", "updatedAt" = NOW()`,
+          userId,
+          session.sessionId,
+          extracted.extractedText,
+          extracted.summary,
+        );
+        // 4. Verify save succeeded, THEN delete temporary image binary
+        await this.prisma.$executeRawUnsafe(
+          'DELETE FROM "AiTutorTempImage" WHERE "id" = $1 AND "userId" = $2',
+          tempId,
+          userId,
+        );
+      }
+
+      return {
+        ok: true,
+        tempId,
+        sessionId: session.sessionId,
+        deletedTempImage: true,
+        summary: extracted.summary,
+        extractedText: extracted.extractedText,
+        model: extracted.model,
+      };
+    } catch (err: any) {
+      // Keep temp image retained for retry instead of deleting the only copy!
+      return {
+        ok: false,
+        tempId,
+        retainedForRetry: true,
+        deletedTempImage: false,
+        error: err?.message || 'Image extraction failed. Tap Retry to try again.',
+      };
+    }
+  }
+
+  @Post('ai/extract-image/retry/:tempId')
+  @HttpCode(HttpStatus.OK)
+  async retryExtractAiImage(
+    @GetUser('id') userId: string,
+    @Param('tempId') tempId: string,
+    @Body() body: { language?: string },
+  ) {
+    if (this.prisma.isFallbackMode) {
+      return { ok: false, error: 'Retry requires database storage.' };
+    }
+    const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
+      'SELECT "id", "sessionId", "dataUrl" FROM "AiTutorTempImage" WHERE "id" = $1 AND "userId" = $2 LIMIT 1',
+      tempId,
+      userId,
+    );
+    const temp = rows?.[0];
+    if (!temp?.dataUrl) {
+      return { ok: false, error: 'Temporary image expired. Please upload the image again.' };
+    }
+    const extracted = await this.studyAi.extractImageContent({
+      dataUrl: temp.dataUrl,
+      language: body?.language,
+    });
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO "AiTutorSession" ("userId", "sessionId", "extractedContext", "extractedSummary", "updatedAt")
+       VALUES ($1, $2, $3, $4, NOW())
+       ON CONFLICT ("userId") DO UPDATE SET "extractedContext" = EXCLUDED."extractedContext", "extractedSummary" = EXCLUDED."extractedSummary", "updatedAt" = NOW()`,
+      userId,
+      temp.sessionId,
+      extracted.extractedText,
+      extracted.summary,
+    );
+    await this.prisma.$executeRawUnsafe(
+      'DELETE FROM "AiTutorTempImage" WHERE "id" = $1 AND "userId" = $2',
+      tempId,
+      userId,
+    );
+    return {
+      ok: true,
+      tempId,
+      sessionId: temp.sessionId,
+      deletedTempImage: true,
+      summary: extracted.summary,
+      extractedText: extracted.extractedText,
+    };
+  }
+
+  @Delete('ai/context')
+  async clearAiImageContext(@GetUser('id') userId: string) {
+    if (!this.prisma.isFallbackMode) {
+      await Promise.all([
+        this.prisma.$executeRawUnsafe(
+          'UPDATE "AiTutorSession" SET "extractedContext" = NULL, "extractedSummary" = NULL, "updatedAt" = NOW() WHERE "userId" = $1',
+          userId,
+        ),
+        this.prisma.$executeRawUnsafe(
+          'DELETE FROM "AiTutorTempImage" WHERE "userId" = $1',
+          userId,
+        ),
+      ]);
+    }
+    return { cleared: true };
+  }
+
   @Delete('ai/history')
   async clearAiHistory(@GetUser('id') userId: string) {
+    const newSessionId = crypto.randomUUID();
     if (this.prisma.isFallbackMode) {
       const remaining = this.prisma
         .getMockTable<any>('aiTutorHistory')
         .filter((r) => r.userId !== userId);
       this.prisma.saveMockTable('aiTutorHistory', remaining);
-      return { cleared: true };
+      return { cleared: true, sessionId: newSessionId };
     }
 
-    await this.prisma.$executeRawUnsafe(
-      'DELETE FROM "AiTutorMessage" WHERE "userId" = $1',
-      userId,
-    );
-    return { cleared: true };
+    // Complete AI reset: delete all chat messages, temp images, extracted context, and rotate sessionId!
+    await Promise.all([
+      this.prisma.$executeRawUnsafe('DELETE FROM "AiTutorMessage" WHERE "userId" = $1', userId),
+      this.prisma.$executeRawUnsafe('DELETE FROM "AiTutorTempImage" WHERE "userId" = $1', userId),
+      this.prisma.$executeRawUnsafe(
+        `INSERT INTO "AiTutorSession" ("userId", "sessionId", "extractedContext", "extractedSummary", "updatedAt")
+         VALUES ($1, $2, NULL, NULL, NOW())
+         ON CONFLICT ("userId") DO UPDATE SET "sessionId" = EXCLUDED."sessionId", "extractedContext" = NULL, "extractedSummary" = NULL, "updatedAt" = NOW()`,
+        userId,
+        newSessionId,
+      ),
+    ]);
+    return { cleared: true, sessionId: newSessionId };
   }
 
   @Post('ai/assist')
   @HttpCode(HttpStatus.OK)
   async studyAssistant(@GetUser('id') userId: string, @Body() dto: StudyAssistantDto) {
-    const [weakTopics, profile] = await Promise.all([
+    const [weakTopics, profile, session] = await Promise.all([
       this.statsService.getWeakTopicsForUser(userId),
       this.profileService.getProfile(userId),
+      this.ensureAiSession(userId),
     ]);
     const effectiveLang = dto.language || profile.preferredLanguage || 'en';
     const result = await this.studyAi.runStudyAssistant({
@@ -462,6 +653,7 @@ export class StudyMateController {
       userAnswer: dto.userAnswer,
       correctAnswer: dto.correctAnswer,
       weakTopics,
+      extractedImageContext: session.extractedContext,
       history: dto.history,
     });
 
@@ -514,7 +706,7 @@ export class StudyMateController {
       this.prisma.saveMockTable('aiTutorHistory', table);
     } else {
       await this.prisma.$executeRawUnsafe(
-        'INSERT INTO "AiTutorMessage" ("id","userId","role","text","examName","subjectName","topicName","difficulty","language","createdAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10), ($11,$12,$13,$14,$15,$16,$17,$18,$19,$20)',
+        'INSERT INTO "AiTutorMessage" ("id","userId","role","text","examName","subjectName","topicName","difficulty","language","sessionId","createdAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11), ($12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)',
         userMsgId,
         userId,
         'user',
@@ -524,6 +716,7 @@ export class StudyMateController {
         dto.topicName || null,
         dto.difficulty || null,
         effectiveLang,
+        session.sessionId,
         new Date(nowUser),
         modelMsgId,
         userId,
@@ -534,12 +727,14 @@ export class StudyMateController {
         dto.topicName || null,
         dto.difficulty || null,
         effectiveLang,
+        session.sessionId,
         new Date(nowModel),
       );
     }
 
     return {
       ...result,
+      sessionId: session.sessionId,
       userMessageId: userMsgId,
       modelMessageId: modelMsgId,
     };

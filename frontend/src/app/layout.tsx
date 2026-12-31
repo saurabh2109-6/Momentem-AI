@@ -3,6 +3,7 @@ import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
 import { RealtimeChallengeBanner } from "@/components/RealtimeChallengeBanner";
 import { ChatCallOverlay } from "@/components/ChatCallOverlay";
+import { FloatingStudyTimer } from "@/components/FloatingStudyTimer";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
 const inter = Inter({
@@ -40,6 +41,7 @@ export default function RootLayout({
           {children}
           <RealtimeChallengeBanner />
           <ChatCallOverlay />
+          <FloatingStudyTimer />
         </LanguageProvider>
       </body>
     </html>

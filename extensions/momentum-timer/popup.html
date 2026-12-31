@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    body {
+      margin: 0; padding: 14px; width: 240px;
+      background: #0F141E; color: #E2E8F0;
+      font-family: Inter, system-ui, sans-serif;
+    }
+    h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: 0.04em; color: #A8D8E8; }
+    .subj { font-size: 11px; color: #94A3B8; margin-bottom: 10px; }
+    .time { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+    .row { display: flex; gap: 6px; margin-bottom: 10px; }
+    button {
+      flex: 1; height: 32px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12);
+      background: #171E2E; color: #E2E8F0; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: #7C9BFF; color: #0F141E; border-color: #7C9BFF; }
+    label { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #94A3B8; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h3>MOMENTUM TIMER</h3>
+  <div class="subj" id="subj">General</div>
+  <div class="time" id="time">25:00</div>
+  <div class="row">
+    <button class="primary" id="toggle">Start</button>
+    <button id="reset">Reset</button>
+  </div>
+  <label>
+    <input type="checkbox" id="overlayToggle" />
+    Show floating overlay on other sites
+  </label>
+  <script src="popup.js"></script>
+</body>
+</html>

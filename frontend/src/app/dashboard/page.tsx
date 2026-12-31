@@ -41,8 +41,23 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Smile,
+  SmilePlus,
   Swords,
   Trophy,
+  Bell,
+  BellOff,
+  CheckCheck,
+  Clock,
+  Download,
+  FileText,
+  Mic,
+  Paperclip,
+  Pencil,
+  Pin,
+  PinOff,
+  Reply,
+  Square,
+  RotateCcw,
 } from 'lucide-react';
 import { api, getProfileMeCached, invalidateProfileCache } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
@@ -173,6 +188,7 @@ interface ChatRoom {
     encryptedBody?: string;
     nonce?: string;
     isMedia?: boolean;
+    mediaType?: 'image' | 'file' | 'audio' | null;
     isViewOnce?: boolean;
     senderId: string;
     senderName?: string;
@@ -187,9 +203,58 @@ interface DecryptedMessage {
   encrypted: boolean;
   isMedia?: boolean;
   mediaUrl?: string | null;
+  mediaType?: 'image' | 'file' | 'audio' | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+  audioDurationSec?: number | null;
   isViewOnce?: boolean;
   viewedBy?: string[];
+  replyToId?: string | null;
+  reactions?: Record<string, string[]>;
+  editedAt?: string | null;
+  isPinned?: boolean;
+  readBy?: string[];
+  failed?: boolean;
+  retryPayload?: {
+    rawText: string;
+    img?: { dataUrl: string; isViewOnce: boolean } | null;
+    file?: { dataUrl: string; name: string; size: number } | null;
+    audio?: { dataUrl: string; durationSec: number } | null;
+    replyToId?: string | null;
+  };
   sentAt: string;
+}
+
+interface StudyAnalyticsData {
+  todaySec: number;
+  weekSec: number;
+  monthSec: number;
+  totalSec: number;
+  sessionCount: number;
+  averageDailySec: number;
+  streakDays: number;
+  peakHourLabel: string | null;
+  bySubject: Array<{ subject: string; seconds: number }>;
+  dailySeries: Array<{ date: string; label: string; focusedSec: number }>;
+}
+
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '👏', '🎯'];
+
+function formatStudyDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec || 0));
+  if (s === 0) return '0m';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+}
+
+function formatFileSize(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 const CHAT_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
@@ -286,7 +351,16 @@ export default function DashboardPage() {
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const chatImageInputRef = useRef<HTMLInputElement | null>(null);
+  const chatFileInputRef = useRef<HTMLInputElement | null>(null);
   const lastMsgSentAtRef = useRef<string | null>(null);
+  const typingEmitTimerRef = useRef<number>(0);
+  const typingIdleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const remoteTypingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingStartRef = useRef<number>(0);
+
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [chatSearch, setChatSearch] = useState('');
   const [chatRooms, setChatRooms] = useState<ChatRoom[]>([]);
@@ -300,6 +374,29 @@ export default function DashboardPage() {
       return {};
     }
   });
+  const [mutedRoomIds, setMutedRoomIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = JSON.parse(localStorage.getItem('momentum_chat_muted_rooms') || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  });
+  const [msgSearchOpen, setMsgSearchOpen] = useState(false);
+  const [msgSearchQuery, setMsgSearchQuery] = useState('');
+  const [replyingToMsg, setReplyingToMsg] = useState<DecryptedMessage | null>(null);
+  const [editingMsg, setEditingMsg] = useState<DecryptedMessage | null>(null);
+  const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
+  const [remoteTypingMap, setRemoteTypingMap] = useState<Record<string, boolean>>({});
+  const [unreadDividerMsgId, setUnreadDividerMsgId] = useState<string | null>(null);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [pendingFile, setPendingFile] = useState<{ dataUrl: string; name: string; size: number } | null>(null);
+  const [pendingAudio, setPendingAudio] = useState<{ dataUrl: string; durationSec: number } | null>(null);
+  const [studyAnalytics, setStudyAnalytics] = useState<StudyAnalyticsData | null>(null);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [chatSidebarCollapsed, setChatSidebarCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -512,6 +609,15 @@ export default function DashboardPage() {
     return list;
   }, []);
 
+  const fetchStudyAnalytics = useCallback(async () => {
+    try {
+      const res = await api.get('/study-sessions/analytics');
+      if (res.data) setStudyAnalytics(res.data);
+    } catch {
+      // silent
+    }
+  }, []);
+
   const fetchChatRooms = useCallback(async () => {
     try {
       const res = await api.get('/chat/rooms');
@@ -524,7 +630,13 @@ export default function DashboardPage() {
           if (!lm?.sentAt) return null;
           let text = lm.text || '';
           if (lm.isMedia) {
-            text = lm.isViewOnce ? '📷 View-once photo' : '📷 Photo';
+            text = lm.isViewOnce
+              ? '📷 View-once photo'
+              : lm.mediaType === 'audio'
+                ? '🎤 Voice message'
+                : lm.mediaType === 'file'
+                  ? '📎 Document'
+                  : '📷 Photo';
           } else if (lm.encryptedBody && lm.nonce && Array.isArray(room.participants)) {
             try {
               const dec = await decryptRoomText(
@@ -566,6 +678,19 @@ export default function DashboardPage() {
       }
       return next;
     });
+    api.post(`/chat/rooms/${roomId}/read`).catch(() => {});
+  }, []);
+
+  const toggleMuteRoom = useCallback((roomId: string) => {
+    setMutedRoomIds((prev) => {
+      const next = prev.includes(roomId) ? prev.filter((id) => id !== roomId) : [...prev, roomId];
+      try {
+        localStorage.setItem('momentum_chat_muted_rooms', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }, []);
 
   const chatSyncInFlightRef = useRef(false);
@@ -590,14 +715,33 @@ export default function DashboardPage() {
           })
           .map((m) => {
             const meta = metaById.get(m.id);
-            if (!meta || !m.isViewOnce) return m;
-            const remoteViewed: string[] = Array.isArray(meta.viewedBy) ? meta.viewedBy : [];
-            const localViewed = m.viewedBy || [];
-            if (remoteViewed.length > localViewed.length) {
-              changed = true;
-              return { ...m, mediaUrl: null, viewedBy: remoteViewed };
+            if (!meta) return m;
+            let nextMsg = m;
+            if (m.isViewOnce) {
+              const remoteViewed: string[] = Array.isArray(meta.viewedBy) ? meta.viewedBy : [];
+              if (remoteViewed.length > (m.viewedBy || []).length) {
+                changed = true;
+                nextMsg = { ...nextMsg, mediaUrl: null, viewedBy: remoteViewed };
+              }
             }
-            return m;
+            const remoteRead: string[] = Array.isArray(meta.readBy) ? meta.readBy : [];
+            if (remoteRead.length !== (nextMsg.readBy || []).length) {
+              changed = true;
+              nextMsg = { ...nextMsg, readBy: remoteRead };
+            }
+            if (Boolean(meta.isPinned) !== Boolean(nextMsg.isPinned)) {
+              changed = true;
+              nextMsg = { ...nextMsg, isPinned: Boolean(meta.isPinned) };
+            }
+            if (meta.reactions && JSON.stringify(meta.reactions) !== JSON.stringify(nextMsg.reactions || {})) {
+              changed = true;
+              nextMsg = { ...nextMsg, reactions: meta.reactions };
+            }
+            if ((meta.editedAt || null) !== (nextMsg.editedAt || null)) {
+              changed = true;
+              nextMsg = { ...nextMsg, editedAt: meta.editedAt || null };
+            }
+            return nextMsg;
           });
         if (!changed) return prev;
         lastMsgSentAtRef.current = next[next.length - 1]?.sentAt || null;
@@ -638,8 +782,17 @@ export default function DashboardPage() {
             encrypted: result.encrypted,
             isMedia: Boolean(m.isMedia),
             mediaUrl: m.mediaUrl || null,
+            mediaType: m.mediaType || (m.isMedia ? 'image' : null),
+            fileName: m.fileName || null,
+            fileSize: m.fileSize ?? null,
+            audioDurationSec: m.audioDurationSec ?? null,
             isViewOnce: Boolean(m.isViewOnce),
             viewedBy: Array.isArray(m.viewedBy) ? m.viewedBy : [],
+            replyToId: m.replyToId || null,
+            reactions: m.reactions && typeof m.reactions === 'object' ? m.reactions : {},
+            editedAt: m.editedAt || null,
+            isPinned: Boolean(m.isPinned),
+            readBy: Array.isArray(m.readBy) ? m.readBy : [],
             sentAt: m.sentAt,
           };
         }),
@@ -658,6 +811,16 @@ export default function DashboardPage() {
         });
       } else {
         setRoomMessages(decrypted);
+        setHasOlderMessages(rawMessages.length >= 60);
+        const prevReadStamp = lastReadByRoom[room.id];
+        if (prevReadStamp) {
+          const firstUnread = decrypted.find(
+            (m) => m.senderId !== currentUserId && m.sentAt > prevReadStamp,
+          );
+          setUnreadDividerMsgId(firstUnread?.id || null);
+        } else {
+          setUnreadDividerMsgId(null);
+        }
         lastMsgSentAtRef.current = decrypted[decrypted.length - 1]?.sentAt || null;
       }
     } catch (err) {
@@ -681,6 +844,13 @@ export default function DashboardPage() {
         const room: ChatRoom = res.data;
         lastMsgSentAtRef.current = null;
         setActiveRoom(room);
+        setReplyingToMsg(null);
+        setEditingMsg(null);
+        setReactionPickerMsgId(null);
+        setMsgSearchOpen(false);
+        setMsgSearchQuery('');
+        setPendingFile(null);
+        setPendingAudio(null);
         const storedKeyFlag = localStorage.getItem(`momentum_e2ee_room_${room.id}`);
         setIsE2EESecured(storedKeyFlag === 'true');
         await loadRoomMessages(room, false);
@@ -738,6 +908,7 @@ export default function DashboardPage() {
           fetchSocialFeed(),
           fetchAnalytics(),
           fetchChatRooms(),
+          fetchStudyAnalytics(),
         ]);
 
         const loadedFriends =
@@ -838,6 +1009,15 @@ export default function DashboardPage() {
     return () => window.removeEventListener('momentum:open-chat', onOpenChat);
   }, [openChatWithFriend]);
 
+  // Refresh Study Time Analytics whenever a timer session completes/cancels
+  useEffect(() => {
+    const onStudySessionUpdated = () => {
+      fetchStudyAnalytics().catch(() => {});
+    };
+    window.addEventListener('momentum:study-session-updated', onStudySessionUpdated);
+    return () => window.removeEventListener('momentum:study-session-updated', onStudySessionUpdated);
+  }, [fetchStudyAnalytics]);
+
   // Let the global notification banner suppress pop-ups for the room currently in view
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -880,14 +1060,91 @@ export default function DashboardPage() {
             encrypted: result.encrypted,
             isMedia: Boolean(msg.isMedia),
             mediaUrl: isViewOnce && msg.senderId === currentUserId ? null : msg.mediaUrl || null,
+            mediaType: msg.mediaType || (msg.isMedia ? 'image' : null),
+            fileName: msg.fileName || null,
+            fileSize: msg.fileSize ?? null,
+            audioDurationSec: msg.audioDurationSec ?? null,
             isViewOnce,
             viewedBy: Array.isArray(msg.viewedBy) ? msg.viewedBy : [],
+            replyToId: msg.replyToId || null,
+            reactions: msg.reactions && typeof msg.reactions === 'object' ? msg.reactions : {},
+            editedAt: msg.editedAt || null,
+            isPinned: Boolean(msg.isPinned),
+            readBy: Array.isArray(msg.readBy) ? msg.readBy : [],
             sentAt: msg.sentAt,
           },
         ].sort((a, b) => String(a.sentAt).localeCompare(String(b.sentAt)));
         lastMsgSentAtRef.current = next[next.length - 1]?.sentAt || lastMsgSentAtRef.current;
         return next;
       });
+      if (msg.senderId !== currentUserId) {
+        markRoomRead(room.id, msg.sentAt);
+      }
+    };
+
+    const onChatMessageUpdated = async (payload: any) => {
+      if (!payload || payload.roomId !== room.id) return;
+      const targetId = payload.messageId || payload.id;
+      if (!targetId) return;
+      let decryptedText: string | undefined;
+      if (payload.encryptedBody && payload.nonce) {
+        try {
+          const res = await decryptRoomText(
+            payload.encryptedBody,
+            payload.nonce,
+            room.id,
+            room.participants || [],
+          );
+          if (res.text) decryptedText = res.text;
+        } catch {
+          // ignore
+        }
+      }
+      setRoomMessages((prev) =>
+        prev.map((m) =>
+          m.id === targetId
+            ? {
+                ...m,
+                ...(decryptedText !== undefined ? { text: decryptedText } : {}),
+                ...(payload.reactions ? { reactions: payload.reactions } : {}),
+                ...(typeof payload.isPinned === 'boolean' ? { isPinned: payload.isPinned } : {}),
+                ...(payload.editedAt ? { editedAt: payload.editedAt } : {}),
+              }
+            : m,
+        ),
+      );
+    };
+
+    const onChatRoomRead = (payload: { roomId?: string; userId?: string }) => {
+      if (!payload?.userId || payload.roomId !== room.id || payload.userId === currentUserId) return;
+      setRoomMessages((prev) =>
+        prev.map((m) =>
+          m.senderId === currentUserId && !(m.readBy || []).includes(payload.userId!)
+            ? { ...m, readBy: [...(m.readBy || []), payload.userId!] }
+            : m,
+        ),
+      );
+    };
+
+    const onChatTyping = (payload: { roomId?: string; userId?: string; isTyping?: boolean }) => {
+      if (!payload?.userId || payload.roomId !== room.id || payload.userId === currentUserId) return;
+      const uid = payload.userId;
+      const timers = remoteTypingTimersRef.current;
+      const prevTimer = timers.get(uid);
+      if (prevTimer) clearTimeout(prevTimer);
+      if (payload.isTyping) {
+        setRemoteTypingMap((prev) => ({ ...prev, [uid]: true }));
+        timers.set(
+          uid,
+          setTimeout(() => {
+            setRemoteTypingMap((prev) => ({ ...prev, [uid]: false }));
+            timers.delete(uid);
+          }, 4000),
+        );
+      } else {
+        setRemoteTypingMap((prev) => ({ ...prev, [uid]: false }));
+        timers.delete(uid);
+      }
     };
 
     const onChatMessageViewed = (payload: { roomId?: string; messageId?: string; viewedBy?: string[] }) => {
@@ -918,6 +1175,9 @@ export default function DashboardPage() {
       socket.on('chat:message', onChatMessage);
       socket.on('chat:message:viewed', onChatMessageViewed);
       socket.on('chat:message:deleted', onChatDeleted);
+      socket.on('chat:message:updated', onChatMessageUpdated);
+      socket.on('chat:room:read', onChatRoomRead);
+      socket.on('chat:typing', onChatTyping);
     }
 
     // Fast incremental sync every 2.5s (guarded against overlap; skips hidden tabs)
@@ -941,9 +1201,12 @@ export default function DashboardPage() {
         socket.off('chat:message', onChatMessage);
         socket.off('chat:message:viewed', onChatMessageViewed);
         socket.off('chat:message:deleted', onChatDeleted);
+        socket.off('chat:message:updated', onChatMessageUpdated);
+        socket.off('chat:room:read', onChatRoomRead);
+        socket.off('chat:typing', onChatTyping);
       }
     };
-  }, [activeView, activeRoom, loadRoomMessages, syncRoomMeta, currentUserId]);
+  }, [activeView, activeRoom, loadRoomMessages, syncRoomMeta, currentUserId, markRoomRead]);
 
   // Refresh friend presence & sidebar previews periodically while viewing Chat
   useEffect(() => {
@@ -1484,41 +1747,265 @@ export default function DashboardPage() {
     }
   };
 
-  const handleSendChatMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if ((!messageText.trim() && !pendingChatImage) || !activeRoom) return;
+  const handlePickChatFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2_000_000) {
+      setBannerError('Document must be under 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPendingFile({ dataUrl: reader.result, name: file.name, size: file.size });
+        setPendingChatImage(null);
+        setPendingAudio(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
-    unlockAudio();
-    requestNotificationPermission();
+  const stopAudioRecording = useCallback(() => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecordingAudio(false);
+  }, []);
 
-    const rawText = messageText.trim();
-    const imgDraft = pendingChatImage;
+  const handleToggleVoiceRecording = async () => {
+    if (isRecordingAudio) {
+      stopAudioRecording();
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setBannerError('Voice recording is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recordingStartRef.current = Date.now();
+      setRecordingSeconds(0);
+      setIsRecordingAudio(true);
+      setPendingChatImage(null);
+      setPendingFile(null);
+
+      recorder.ondataavailable = (evt) => {
+        if (evt.data.size > 0) audioChunksRef.current.push(evt.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const durationSec = Math.max(1, Math.round((Date.now() - recordingStartRef.current) / 1000));
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size > 2_400_000) {
+          setBannerError('Voice note is too large. Keep recordings under ~2 minutes.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            setPendingAudio({ dataUrl: reader.result, durationSec });
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      recordingTimerRef.current = setInterval(() => {
+        const secs = Math.floor((Date.now() - recordingStartRef.current) / 1000);
+        setRecordingSeconds(secs);
+        if (secs >= 120) stopAudioRecording();
+      }, 500);
+    } catch {
+      setBannerError('Microphone permission denied — allow access to record voice notes.');
+      setIsRecordingAudio(false);
+    }
+  };
+
+  const handleLoadOlderMessages = async () => {
+    if (!activeRoom || isLoadingOlder || roomMessages.length === 0) return;
+    const oldest = roomMessages.find((m) => !m.id.startsWith('temp-'))?.sentAt;
+    if (!oldest) return;
+    setIsLoadingOlder(true);
+    try {
+      const res = await api.get(
+        `/chat/rooms/${activeRoom.id}/messages?before=${encodeURIComponent(oldest)}`,
+      );
+      const rawMessages = Array.isArray(res.data) ? res.data : [];
+      if (rawMessages.length < 40) setHasOlderMessages(false);
+      if (rawMessages.length === 0) return;
+
+      const decrypted: DecryptedMessage[] = await Promise.all(
+        rawMessages.map(async (m: any) => {
+          const result = await decryptRoomText(
+            m.encryptedBody,
+            m.nonce,
+            activeRoom.id,
+            activeRoom.participants || [],
+          );
+          return {
+            id: m.id,
+            senderId: m.senderId,
+            text: result.text,
+            encrypted: result.encrypted,
+            isMedia: Boolean(m.isMedia),
+            mediaUrl: m.mediaUrl || null,
+            mediaType: m.mediaType || (m.isMedia ? 'image' : null),
+            fileName: m.fileName || null,
+            fileSize: m.fileSize ?? null,
+            audioDurationSec: m.audioDurationSec ?? null,
+            isViewOnce: Boolean(m.isViewOnce),
+            viewedBy: Array.isArray(m.viewedBy) ? m.viewedBy : [],
+            replyToId: m.replyToId || null,
+            reactions: m.reactions && typeof m.reactions === 'object' ? m.reactions : {},
+            editedAt: m.editedAt || null,
+            isPinned: Boolean(m.isPinned),
+            readBy: Array.isArray(m.readBy) ? m.readBy : [],
+            sentAt: m.sentAt,
+          };
+        }),
+      );
+      setRoomMessages((prev) => {
+        const existingIds = new Set(prev.map((m) => m.id));
+        const additions = decrypted.filter((m) => !existingIds.has(m.id));
+        if (additions.length === 0) return prev;
+        return [...additions, ...prev].sort((a, b) =>
+          String(a.sentAt).localeCompare(String(b.sentAt)),
+        );
+      });
+    } catch {
+      setBannerError('Could not load older messages.');
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  };
+
+  const handleToggleReaction = async (messageId: string, emoji: string) => {
+    if (!activeRoom || messageId.startsWith('temp-')) return;
+    setReactionPickerMsgId(null);
+    setRoomMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== messageId) return m;
+        const reactions = { ...(m.reactions || {}) };
+        const list = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : [];
+        const idx = list.indexOf(currentUserId);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(currentUserId);
+        if (list.length === 0) delete reactions[emoji];
+        else reactions[emoji] = list;
+        return { ...m, reactions };
+      }),
+    );
+    try {
+      await api.post(`/chat/rooms/${activeRoom.id}/messages/${messageId}/react`, { emoji });
+    } catch {
+      // silent reconciliation happens via syncMeta
+    }
+  };
+
+  const handleTogglePin = async (messageId: string) => {
+    if (!activeRoom || messageId.startsWith('temp-')) return;
+    setRoomMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, isPinned: !m.isPinned } : m)),
+    );
+    try {
+      await api.post(`/chat/rooms/${activeRoom.id}/messages/${messageId}/pin`);
+    } catch {
+      setBannerError('Could not update pinned message.');
+    }
+  };
+
+  const emitTypingThrottled = useCallback(
+    (isTyping: boolean) => {
+      if (!activeRoom) return;
+      const now = Date.now();
+      if (isTyping && now - typingEmitTimerRef.current < 2400) return;
+      typingEmitTimerRef.current = now;
+      api.post(`/chat/rooms/${activeRoom.id}/typing`, { isTyping }).catch(() => {});
+    },
+    [activeRoom],
+  );
+
+  const sendChatPayload = async (
+    room: ChatRoom,
+    payload: {
+      rawText: string;
+      img?: { dataUrl: string; isViewOnce: boolean } | null;
+      file?: { dataUrl: string; name: string; size: number } | null;
+      audio?: { dataUrl: string; durationSec: number } | null;
+      replyToId?: string | null;
+    },
+    existingTempId?: string,
+  ) => {
+    const imgDraft = payload.img || null;
+    const fileDraft = payload.file || null;
+    const audioDraft = payload.audio || null;
     const text =
-      rawText ||
-      (imgDraft ? (imgDraft.isViewOnce ? '📷 View-once photo' : '📷 Photo') : '');
-    const room = activeRoom;
-    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const optimisticSentAt = new Date().toISOString();
+      payload.rawText.trim() ||
+      (imgDraft
+        ? imgDraft.isViewOnce
+          ? '📷 View-once photo'
+          : '📷 Photo'
+        : audioDraft
+          ? '🎤 Voice message'
+          : fileDraft
+            ? `📎 ${fileDraft.name}`
+            : '');
+    if (!text) return;
 
-    // Instant optimistic append so sending feels immediate
-    setMessageText('');
-    setPendingChatImage(null);
-    setEmojiPickerOpen(false);
-    setIsSendingChat(true);
-    setRoomMessages((prev) => [
-      ...prev,
-      {
+    const tempId = existingTempId || `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticSentAt = new Date().toISOString();
+    const mediaType: 'image' | 'file' | 'audio' | null = imgDraft
+      ? 'image'
+      : audioDraft
+        ? 'audio'
+        : fileDraft
+          ? 'file'
+          : null;
+    const mediaUrl = imgDraft
+      ? imgDraft.isViewOnce
+        ? null
+        : imgDraft.dataUrl
+      : audioDraft
+        ? audioDraft.dataUrl
+        : fileDraft
+          ? fileDraft.dataUrl
+          : null;
+
+    setRoomMessages((prev) => {
+      const entry: DecryptedMessage = {
         id: tempId,
         senderId: currentUserId,
         text,
         encrypted: true,
-        isMedia: Boolean(imgDraft),
-        mediaUrl: imgDraft && !imgDraft.isViewOnce ? imgDraft.dataUrl : null,
+        isMedia: Boolean(mediaType),
+        mediaType,
+        mediaUrl,
+        fileName: fileDraft?.name || null,
+        fileSize: fileDraft?.size ?? null,
+        audioDurationSec: audioDraft?.durationSec ?? null,
         isViewOnce: Boolean(imgDraft?.isViewOnce),
         viewedBy: [],
+        replyToId: payload.replyToId || null,
+        reactions: {},
+        readBy: [currentUserId],
+        failed: false,
+        retryPayload: payload,
         sentAt: optimisticSentAt,
-      },
-    ]);
+      };
+      if (existingTempId) {
+        return prev.map((m) => (m.id === existingTempId ? entry : m));
+      }
+      return [...prev, entry];
+    });
 
     try {
       const { encryptedBody, nonce } = await encryptRoomText(
@@ -1529,18 +2016,29 @@ export default function DashboardPage() {
       const res = await api.post(`/chat/rooms/${room.id}/messages`, {
         encryptedBody,
         nonce,
+        ...(payload.replyToId ? { replyToId: payload.replyToId } : {}),
         ...(imgDraft
-          ? {
-              isMedia: true,
-              mediaUrl: imgDraft.dataUrl,
-              isViewOnce: imgDraft.isViewOnce,
-            }
-          : {}),
+          ? { isMedia: true, mediaType: 'image', mediaUrl: imgDraft.dataUrl, isViewOnce: imgDraft.isViewOnce }
+          : audioDraft
+            ? {
+                isMedia: true,
+                mediaType: 'audio',
+                mediaUrl: audioDraft.dataUrl,
+                audioDurationSec: audioDraft.durationSec,
+              }
+            : fileDraft
+              ? {
+                  isMedia: true,
+                  mediaType: 'file',
+                  mediaUrl: fileDraft.dataUrl,
+                  fileName: fileDraft.name,
+                  fileSize: fileDraft.size,
+                }
+              : {}),
       });
       const saved = res.data;
       if (saved?.id) {
         setRoomMessages((prev) => {
-          // Avoid duplicate if Socket.IO delivered the saved message first
           const alreadyHasReal = prev.some((m) => m.id === saved.id);
           const replaced = alreadyHasReal
             ? prev.filter((m) => m.id !== tempId)
@@ -1550,9 +2048,16 @@ export default function DashboardPage() {
                       ...m,
                       id: saved.id,
                       isMedia: Boolean(saved.isMedia),
+                      mediaType: saved.mediaType || m.mediaType,
                       mediaUrl: saved.isViewOnce ? null : saved.mediaUrl || m.mediaUrl,
+                      fileName: saved.fileName || m.fileName,
+                      fileSize: saved.fileSize ?? m.fileSize,
+                      audioDurationSec: saved.audioDurationSec ?? m.audioDurationSec,
                       isViewOnce: Boolean(saved.isViewOnce),
                       viewedBy: Array.isArray(saved.viewedBy) ? saved.viewedBy : [],
+                      readBy: Array.isArray(saved.readBy) ? saved.readBy : [currentUserId],
+                      failed: false,
+                      retryPayload: undefined,
                       sentAt: saved.sentAt || m.sentAt,
                     }
                   : m,
@@ -1561,11 +2066,73 @@ export default function DashboardPage() {
           return replaced;
         });
       }
-    } catch (err: any) {
-      setRoomMessages((prev) => prev.filter((m) => m.id !== tempId));
-      setMessageText(rawText);
-      if (imgDraft) setPendingChatImage(imgDraft);
-      setBannerError(extractError(err, 'Failed to send message.'));
+    } catch {
+      setRoomMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, failed: true } : m)),
+      );
+    }
+  };
+
+  const handleSendChatMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeRoom) return;
+
+    if (editingMsg) {
+      const updatedText = messageText.trim();
+      if (!updatedText) return;
+      const target = editingMsg;
+      const room = activeRoom;
+      setEditingMsg(null);
+      setMessageText('');
+      setIsSendingChat(true);
+      const editedAt = new Date().toISOString();
+      setRoomMessages((prev) =>
+        prev.map((m) => (m.id === target.id ? { ...m, text: updatedText, editedAt } : m)),
+      );
+      try {
+        const { encryptedBody, nonce } = await encryptRoomText(
+          updatedText,
+          room.id,
+          room.participants || [],
+        );
+        await api.patch(`/chat/rooms/${room.id}/messages/${target.id}`, { encryptedBody, nonce });
+      } catch (err: any) {
+        setRoomMessages((prev) =>
+          prev.map((m) =>
+            m.id === target.id ? { ...m, text: target.text, editedAt: target.editedAt } : m,
+          ),
+        );
+        setBannerError(extractError(err, 'Failed to edit message.'));
+      } finally {
+        setIsSendingChat(false);
+      }
+      return;
+    }
+
+    if (!messageText.trim() && !pendingChatImage && !pendingFile && !pendingAudio) return;
+
+    unlockAudio();
+    requestNotificationPermission();
+    emitTypingThrottled(false);
+
+    const payload = {
+      rawText: messageText.trim(),
+      img: pendingChatImage,
+      file: pendingFile,
+      audio: pendingAudio,
+      replyToId: replyingToMsg?.id || null,
+    };
+    const room = activeRoom;
+
+    setMessageText('');
+    setPendingChatImage(null);
+    setPendingFile(null);
+    setPendingAudio(null);
+    setReplyingToMsg(null);
+    setEmojiPickerOpen(false);
+    setIsSendingChat(true);
+    try {
+      await sendChatPayload(room, payload);
     } finally {
       setIsSendingChat(false);
     }
@@ -2139,6 +2706,127 @@ export default function DashboardPage() {
                           </div>
                         </div>
                       )}
+                  </div>
+
+                  {/* DB-Backed Study Time Analytics */}
+                  <div className="rounded-3xl surface-3d p-5 sm:p-6 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-[#7C9BFF]/14 border border-[#7C9BFF]/25 flex items-center justify-center text-[#7C9BFF]">
+                          <Clock className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h3 className="font-heading text-sm font-bold text-[#E2E8F0]">
+                            Study Time Analytics
+                          </h3>
+                          <p className="text-[11px] text-[#94A3B8]">
+                            Actual focused time tracked via your floating Study Timer (paused time excluded)
+                          </p>
+                        </div>
+                      </div>
+                      {studyAnalytics && studyAnalytics.streakDays > 0 && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6CFA8]/12 border border-[#E6CFA8]/30 text-[11px] font-semibold text-[#E6CFA8]">
+                          <Flame className="w-3.5 h-3.5" />
+                          {studyAnalytics.streakDays}d study streak
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      {[
+                        { label: 'Today', val: formatStudyDuration(studyAnalytics?.todaySec ?? 0), accent: 'text-[#7C9BFF]' },
+                        { label: 'This Week', val: formatStudyDuration(studyAnalytics?.weekSec ?? 0), accent: 'text-[#A8D8E8]' },
+                        { label: 'This Month', val: formatStudyDuration(studyAnalytics?.monthSec ?? 0), accent: 'text-[#6EE7B7]' },
+                        { label: 'Total Tracked', val: formatStudyDuration(studyAnalytics?.totalSec ?? 0), accent: 'text-[#E6CFA8]' },
+                      ].map((metric) => (
+                        <div
+                          key={metric.label}
+                          className="rounded-2xl bg-[#131A27] border border-white/[0.06] px-4 py-3"
+                        >
+                          <p className="text-[10px] font-display uppercase tracking-[0.18em] text-[#94A3B8]">
+                            {metric.label}
+                          </p>
+                          <p className={`mt-1 font-heading text-xl font-bold tabular-nums ${metric.accent}`}>
+                            {metric.val}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {!studyAnalytics || studyAnalytics.totalSec === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-white/[0.10] bg-[#131A27]/60 px-4 py-5 text-center space-y-1">
+                        <p className="text-xs font-semibold text-[#E2E8F0]">No tracked sessions yet</p>
+                        <p className="text-[11px] text-[#94A3B8]">
+                          Open the Study Timer pill in the bottom-left corner to start a Pomodoro, Countdown, or Stopwatch session.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-1">
+                        <div className="lg:col-span-7 space-y-2.5">
+                          <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
+                            <span className="font-display uppercase tracking-[0.16em]">Last 7 Days</span>
+                            <span>
+                              Avg/active day: <strong className="text-[#E2E8F0]">{formatStudyDuration(studyAnalytics.averageDailySec)}</strong>
+                              {studyAnalytics.peakHourLabel ? (
+                                <>
+                                  {' · '}Peak: <strong className="text-[#A8D8E8]">{studyAnalytics.peakHourLabel}</strong>
+                                </>
+                              ) : null}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-7 gap-2 items-end h-28 pt-2 px-1 rounded-2xl bg-[#131A27] border border-white/[0.06]">
+                            {studyAnalytics.dailySeries.map((day) => {
+                              const maxDay = Math.max(
+                                1,
+                                ...studyAnalytics.dailySeries.map((d) => d.focusedSec),
+                              );
+                              const pct = Math.round((day.focusedSec / maxDay) * 100);
+                              return (
+                                <div key={day.date} className="flex flex-col items-center gap-1 h-full justify-end pb-2">
+                                  <div
+                                    className="w-full max-w-[28px] rounded-t-md bg-gradient-to-t from-[#7C9BFF] to-[#A8D8E8] transition-all"
+                                    style={{ height: `${day.focusedSec > 0 ? Math.max(10, Math.round(pct * 0.72)) : 3}px`, opacity: day.focusedSec > 0 ? 1 : 0.2 }}
+                                    title={`${day.date}: ${formatStudyDuration(day.focusedSec)}`}
+                                  />
+                                  <span className="text-[9px] text-[#94A3B8] font-medium">
+                                    {day.label}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="lg:col-span-5 space-y-2.5">
+                          <p className="text-[11px] font-display uppercase tracking-[0.16em] text-[#94A3B8]">
+                            By Subject
+                          </p>
+                          <div className="space-y-2 rounded-2xl bg-[#131A27] border border-white/[0.06] p-3.5">
+                            {studyAnalytics.bySubject.map((item) => {
+                              const share = Math.round(
+                                (item.seconds / Math.max(1, studyAnalytics.totalSec)) * 100,
+                              );
+                              return (
+                                <div key={item.subject} className="space-y-1">
+                                  <div className="flex items-center justify-between text-[11px]">
+                                    <span className="text-[#E2E8F0] truncate font-medium">{item.subject}</span>
+                                    <span className="text-[#94A3B8] tabular-nums shrink-0 ml-2">
+                                      {formatStudyDuration(item.seconds)} · {share}%
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full bg-gradient-to-r from-[#7C9BFF] to-[#6EE7B7]"
+                                      style={{ width: `${Math.max(4, share)}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Habit Streaks grid */}
@@ -3107,14 +3795,18 @@ export default function DashboardPage() {
                             </p>
                             <p
                               className={`text-[11px] ${
-                                activeFriend.isOnline ? 'text-[#6EE7B7]' : 'text-[#94A3B8]'
+                                remoteTypingMap[activeFriend.userId] || activeFriend.isOnline
+                                  ? 'text-[#6EE7B7]'
+                                  : 'text-[#94A3B8]'
                               }`}
                             >
-                              {activeFriend.isOnline
-                                ? 'Online'
-                                : activeFriend.lastSeenAt
-                                  ? `Last seen ${formatRelativeTime(activeFriend.lastSeenAt)}`
-                                  : 'Offline'}
+                              {remoteTypingMap[activeFriend.userId]
+                                ? 'typing...'
+                                : activeFriend.isOnline
+                                  ? 'Online'
+                                  : activeFriend.lastSeenAt
+                                    ? `Last seen ${formatRelativeTime(activeFriend.lastSeenAt)}`
+                                    : 'Offline'}
                             </p>
                           </div>
                         </div>
@@ -3122,7 +3814,41 @@ export default function DashboardPage() {
                         <p className="text-sm text-[#94A3B8]">Select a conversation</p>
                       )}
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                        {activeRoom && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setMsgSearchOpen((v) => !v)}
+                              className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                                msgSearchOpen
+                                  ? 'text-[#7C9BFF] bg-[#202A3D]'
+                                  : 'text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D]'
+                              }`}
+                              title="Search in conversation"
+                              aria-label="Search messages"
+                            >
+                              <Search className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleMuteRoom(activeRoom.id)}
+                              className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                                mutedRoomIds.includes(activeRoom.id)
+                                  ? 'text-[#E6CFA8] bg-[#E6CFA8]/10'
+                                  : 'text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D]'
+                              }`}
+                              title={mutedRoomIds.includes(activeRoom.id) ? 'Unmute notifications' : 'Mute notifications'}
+                              aria-label={mutedRoomIds.includes(activeRoom.id) ? 'Unmute room' : 'Mute room'}
+                            >
+                              {mutedRoomIds.includes(activeRoom.id) ? (
+                                <BellOff className="w-4 h-4" />
+                              ) : (
+                                <Bell className="w-4 h-4" />
+                              )}
+                            </button>
+                          </>
+                        )}
                         {activeFriend && (
                           <>
                             <button
@@ -3189,9 +3915,90 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
+                    {/* Collapsible In-Chat Message Search */}
+                    {msgSearchOpen && activeRoom && (
+                      <div className="px-4 sm:px-6 py-2 border-b border-white/[0.08] bg-[#171E2E] flex items-center gap-2 shrink-0">
+                        <Search className="w-3.5 h-3.5 text-[#718096] shrink-0" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={msgSearchQuery}
+                          onChange={(e) => setMsgSearchQuery(e.target.value)}
+                          placeholder="Search messages in this chat..."
+                          className="flex-1 min-w-0 h-8 bg-transparent text-xs text-[#E2E8F0] placeholder-[#718096] focus:outline-none"
+                        />
+                        {msgSearchQuery && (
+                          <span className="text-[10px] text-[#94A3B8] shrink-0">
+                            {roomMessages.filter((m) =>
+                              m.text.toLowerCase().includes(msgSearchQuery.trim().toLowerCase()),
+                            ).length}{' '}
+                            found
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMsgSearchQuery('');
+                            setMsgSearchOpen(false);
+                          }}
+                          className="p-1 text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
+                          aria-label="Close message search"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Pinned Message Banner */}
+                    {(() => {
+                      const pinnedMsg = [...roomMessages].reverse().find((m) => m.isPinned);
+                      if (!pinnedMsg || !activeRoom) return null;
+                      return (
+                        <div className="px-4 sm:px-6 py-2 border-b border-white/[0.08] bg-[#171E2E]/90 flex items-center justify-between gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              document
+                                .getElementById(`chat-msg-${pinnedMsg.id}`)
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }}
+                            className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                          >
+                            <Pin className="w-3.5 h-3.5 text-[#7C9BFF] shrink-0" />
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold text-[#7C9BFF]">Pinned message</p>
+                              <p className="text-xs text-[#E2E8F0] truncate">{pinnedMsg.text}</p>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleTogglePin(pinnedMsg.id)}
+                            className="p-1 rounded-lg text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer shrink-0"
+                            title="Unpin message"
+                            aria-label="Unpin message"
+                          >
+                            <PinOff className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })()}
+
                     {/* Independently Scrollable Message Stream */}
                     <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 sm:px-6 lg:px-8 py-5 bg-[#0F141E]">
                       <div className="flex flex-col justify-end min-h-full max-w-4xl mx-auto w-full">
+                        {activeRoom && hasOlderMessages && !msgSearchQuery.trim() && (
+                          <div className="flex justify-center mb-4">
+                            <button
+                              type="button"
+                              disabled={isLoadingOlder}
+                              onClick={() => void handleLoadOlderMessages()}
+                              className="px-3.5 py-1.5 rounded-full bg-[#171E2E] border border-white/[0.10] text-[11px] font-medium text-[#A8D8E8] hover:border-[#7C9BFF]/40 disabled:opacity-50 cursor-pointer transition-colors"
+                            >
+                              {isLoadingOlder ? 'Loading...' : 'Load older messages'}
+                            </button>
+                          </div>
+                        )}
+
                         {!activeRoom ? (
                           <div className="my-auto py-16 text-center space-y-1.5">
                             <p className="text-sm font-semibold text-[#E2E8F0]">No chat selected</p>
@@ -3208,20 +4015,38 @@ export default function DashboardPage() {
                           </div>
                         ) : (
                           <AnimatePresence initial={false}>
-                            {roomMessages.map((msg, idx) => {
+                            {roomMessages
+                              .filter((m) =>
+                                msgSearchQuery.trim()
+                                  ? m.text.toLowerCase().includes(msgSearchQuery.trim().toLowerCase())
+                                  : true,
+                              )
+                              .map((msg, idx, list) => {
                               const isMe = msg.senderId === currentUserId;
-                              const isPending = msg.id.startsWith('temp-');
+                              const isPending = msg.id.startsWith('temp-') && !msg.failed;
                               const isDeleting = deletingMessageId === msg.id;
-                              const prevMsg = roomMessages[idx - 1];
-                              const nextMsg = roomMessages[idx + 1];
+                              const prevMsg = list[idx - 1];
+                              const nextMsg = list[idx + 1];
                               const sameAsPrev = prevMsg?.senderId === msg.senderId;
                               const sameAsNext = nextMsg?.senderId === msg.senderId;
+                              const repliedMsg = msg.replyToId
+                                ? roomMessages.find((r) => r.id === msg.replyToId)
+                                : null;
+                              const isReadByPeer = Boolean(
+                                isMe &&
+                                  Array.isArray(msg.readBy) &&
+                                  msg.readBy.some((uid) => uid !== currentUserId),
+                              );
+                              const reactionEntries = Object.entries(msg.reactions || {}).filter(
+                                ([, users]) => Array.isArray(users) && users.length > 0,
+                              );
 
                               const msgDateObj = msg.sentAt ? new Date(msg.sentAt) : null;
                               const prevDateObj = prevMsg?.sentAt ? new Date(prevMsg.sentAt) : null;
                               const dateKey = msgDateObj ? msgDateObj.toDateString() : '';
                               const prevDateKey = prevDateObj ? prevDateObj.toDateString() : '';
                               const showDateDivider = msgDateObj && dateKey !== prevDateKey;
+                              const showUnreadDivider = unreadDividerMsgId === msg.id;
                               const dateLabel = msgDateObj
                                 ? dateKey === new Date().toDateString()
                                   ? 'Today'
@@ -3239,12 +4064,26 @@ export default function DashboardPage() {
                                 : '';
 
                               return (
-                                <div key={msg.id} className={sameAsPrev && !showDateDivider ? 'mt-1' : 'mt-3'}>
+                                <div
+                                  id={`chat-msg-${msg.id}`}
+                                  key={msg.id}
+                                  className={sameAsPrev && !showDateDivider && !showUnreadDivider ? 'mt-1' : 'mt-3'}
+                                >
                                   {showDateDivider && (
                                     <div className="flex justify-center my-4">
                                       <span className="px-3 py-0.5 rounded-full bg-[#171E2E] border border-white/[0.06] text-[11px] font-medium text-[#94A3B8]">
                                         {dateLabel}
                                       </span>
+                                    </div>
+                                  )}
+
+                                  {showUnreadDivider && (
+                                    <div className="flex items-center gap-3 my-3">
+                                      <div className="h-px flex-1 bg-[#7C9BFF]/35" />
+                                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7C9BFF]">
+                                        New messages
+                                      </span>
+                                      <div className="h-px flex-1 bg-[#7C9BFF]/35" />
                                     </div>
                                   )}
 
@@ -3254,7 +4093,7 @@ export default function DashboardPage() {
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, scale: 0.96 }}
                                     transition={{ duration: 0.14 }}
-                                    className={`group flex items-end gap-2 ${
+                                    className={`group relative flex items-end gap-2 ${
                                       isMe ? 'justify-end' : 'justify-start'
                                     }`}
                                   >
@@ -3271,98 +4110,280 @@ export default function DashboardPage() {
                                       </div>
                                     )}
 
-                                    {isMe && !isPending && (
-                                      <button
-                                        type="button"
-                                        disabled={isDeleting}
-                                        onClick={() => handleDeleteChatMessage(msg.id)}
-                                        title="Delete message"
-                                        aria-label="Delete message"
-                                        className="p-1.5 rounded-lg text-[#718096] sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-[#F29B9B] hover:bg-[#F29B9B]/10 transition-all cursor-pointer disabled:opacity-40"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-
-                                    <div
-                                      className={`max-w-[80%] sm:max-w-[66%] ${
-                                        msg.isMedia && !msg.isViewOnce && msg.mediaUrl
-                                          ? 'p-1.5'
-                                          : 'px-3.5 py-2'
-                                      } text-[13.5px] leading-relaxed transition-opacity ${
-                                        isPending ? 'opacity-70' : 'opacity-100'
-                                      } ${
-                                        isMe
-                                          ? `bg-[#7C9BFF] text-[#0F141E] rounded-2xl ${
-                                              sameAsNext ? '' : 'rounded-br-sm'
-                                            }`
-                                          : `bg-[#171E2E] border border-white/[0.06] text-[#E2E8F0] rounded-2xl ${
-                                              sameAsNext ? '' : 'rounded-bl-sm'
-                                            }`
-                                      }`}
-                                    >
-                                      {msg.isMedia && msg.isViewOnce ? (
-                                        (msg.viewedBy && msg.viewedBy.length > 0) || (!isMe && !msg.mediaUrl) ? (
-                                          <div
-                                            className={`flex items-center gap-2 text-xs italic ${
-                                              isMe ? 'text-[#0F141E]/70' : 'text-[#94A3B8]'
-                                            }`}
-                                          >
-                                            <span className="w-5 h-5 rounded-full border border-current/40 inline-flex items-center justify-center text-[10px] font-bold not-italic shrink-0">
-                                              1
-                                            </span>
-                                            <span>Opened · Photo expired</span>
-                                          </div>
-                                        ) : isMe ? (
-                                          <div className="flex items-center gap-2 text-xs font-medium text-[#0F141E]/85">
-                                            <span className="w-5 h-5 rounded-full border border-dashed border-[#0F141E]/60 inline-flex items-center justify-center text-[10px] font-bold shrink-0">
-                                              1
-                                            </span>
-                                            <span>View-once photo sent</span>
-                                          </div>
-                                        ) : (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleOpenViewOnceImage(msg)}
-                                            className="flex items-center gap-2.5 text-xs font-semibold text-[#7C9BFF] hover:text-[#93AEFF] cursor-pointer py-0.5"
-                                          >
-                                            <span className="w-6 h-6 rounded-full border border-[#7C9BFF] bg-[#7C9BFF]/15 inline-flex items-center justify-center text-[11px] font-bold shrink-0">
-                                              1
-                                            </span>
-                                            <span>Photo · Tap to view once</span>
-                                          </button>
-                                        )
-                                      ) : msg.isMedia && msg.mediaUrl ? (
-                                        <div className="space-y-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => setLightboxImage({ url: msg.mediaUrl || '' })}
-                                            className="block rounded-xl overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/40"
-                                            aria-label="Open photo"
-                                          >
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img
-                                              src={msg.mediaUrl}
-                                              alt={msg.text && msg.text !== '📷 Photo' ? msg.text : 'Shared photo'}
-                                              className="max-h-72 w-auto max-w-full rounded-xl object-cover"
-                                            />
-                                          </button>
-                                          {msg.text && msg.text !== '📷 Photo' && msg.text !== '📷 View-once photo' && (
-                                            <p className="px-2 break-words whitespace-pre-wrap">{msg.text}</p>
-                                          )}
-                                        </div>
-                                      ) : (
-                                        <p className="break-words whitespace-pre-wrap">{msg.text}</p>
-                                      )}
+                                    {/* Message Quick Action Bar */}
+                                    {!msg.id.startsWith('temp-') && (
                                       <div
-                                        className={`mt-0.5 ${
-                                          msg.isMedia && !msg.isViewOnce && msg.mediaUrl ? 'px-1.5 pb-0.5' : ''
-                                        } flex items-center justify-end gap-1 text-[10px] ${
-                                          isMe ? 'text-[#0F141E]/70' : 'text-[#718096]'
+                                        className={`relative flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity ${
+                                          isMe ? 'order-first' : 'order-last'
                                         }`}
                                       >
-                                        {isPending ? <span>Sending...</span> : <span>{timeLabel}</span>}
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingMsg(null);
+                                            setReplyingToMsg(msg);
+                                          }}
+                                          title="Reply"
+                                          aria-label="Reply to message"
+                                          className="p-1.5 rounded-lg text-[#718096] hover:text-[#A8D8E8] hover:bg-[#202A3D] cursor-pointer"
+                                        >
+                                          <Reply className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setReactionPickerMsgId((cur) => (cur === msg.id ? null : msg.id))
+                                          }
+                                          title="React"
+                                          aria-label="React to message"
+                                          className="p-1.5 rounded-lg text-[#718096] hover:text-[#E6CFA8] hover:bg-[#202A3D] cursor-pointer"
+                                        >
+                                          <SmilePlus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleTogglePin(msg.id)}
+                                          title={msg.isPinned ? 'Unpin' : 'Pin'}
+                                          aria-label={msg.isPinned ? 'Unpin message' : 'Pin message'}
+                                          className="p-1.5 rounded-lg text-[#718096] hover:text-[#7C9BFF] hover:bg-[#202A3D] cursor-pointer"
+                                        >
+                                          {msg.isPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+                                        </button>
+                                        {isMe && !msg.isMedia && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setReplyingToMsg(null);
+                                              setEditingMsg(msg);
+                                              setMessageText(msg.text);
+                                            }}
+                                            title="Edit"
+                                            aria-label="Edit message"
+                                            className="p-1.5 rounded-lg text-[#718096] hover:text-[#E2E8F0] hover:bg-[#202A3D] cursor-pointer"
+                                          >
+                                            <Pencil className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                        {isMe && (
+                                          <button
+                                            type="button"
+                                            disabled={isDeleting}
+                                            onClick={() => handleDeleteChatMessage(msg.id)}
+                                            title="Delete"
+                                            aria-label="Delete message"
+                                            className="p-1.5 rounded-lg text-[#718096] hover:text-[#F29B9B] hover:bg-[#F29B9B]/10 cursor-pointer disabled:opacity-40"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                        {reactionPickerMsgId === msg.id && (
+                                          <div
+                                            className={`absolute bottom-full mb-1 z-30 flex items-center gap-1 rounded-full bg-[#171E2E] border border-white/[0.14] px-2 py-1 shadow-xl ${
+                                              isMe ? 'right-0' : 'left-0'
+                                            }`}
+                                          >
+                                            {QUICK_REACTIONS.map((em) => (
+                                              <button
+                                                key={em}
+                                                type="button"
+                                                onClick={() => void handleToggleReaction(msg.id, em)}
+                                                className="w-6 h-6 rounded-full hover:bg-[#202A3D] flex items-center justify-center text-sm cursor-pointer"
+                                              >
+                                                {em}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        )}
                                       </div>
+                                    )}
+
+                                    <div className={`max-w-[80%] sm:max-w-[66%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                                      <div
+                                        className={`w-full ${
+                                          msg.isMedia && !msg.isViewOnce && msg.mediaUrl && msg.mediaType === 'image'
+                                            ? 'p-1.5'
+                                            : 'px-3.5 py-2'
+                                        } text-[13.5px] leading-relaxed transition-opacity ${
+                                          isPending ? 'opacity-70' : 'opacity-100'
+                                        } ${
+                                          msg.failed
+                                            ? 'bg-[#F29B9B]/20 border border-[#F29B9B]/50 text-[#F29B9B] rounded-2xl'
+                                            : isMe
+                                              ? `bg-[#7C9BFF] text-[#0F141E] rounded-2xl ${
+                                                  sameAsNext ? '' : 'rounded-br-sm'
+                                                }`
+                                              : `bg-[#171E2E] border border-white/[0.06] text-[#E2E8F0] rounded-2xl ${
+                                                  sameAsNext ? '' : 'rounded-bl-sm'
+                                                }`
+                                        }`}
+                                      >
+                                        {repliedMsg && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              document
+                                                .getElementById(`chat-msg-${repliedMsg.id}`)
+                                                ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                                            }
+                                            className={`mb-1.5 w-full text-left pl-2.5 py-1 border-l-2 rounded-r-md text-[11px] truncate cursor-pointer ${
+                                              isMe
+                                                ? 'border-[#0F141E]/50 bg-[#0F141E]/10 text-[#0F141E]/85'
+                                                : 'border-[#7C9BFF] bg-[#0F141E]/40 text-[#94A3B8]'
+                                            }`}
+                                          >
+                                            <span className="font-semibold block text-[10px]">
+                                              {repliedMsg.senderId === currentUserId
+                                                ? 'You'
+                                                : formatDisplayName(activeFriend?.displayName || 'Friend')}
+                                            </span>
+                                            <span className="truncate block">{repliedMsg.text}</span>
+                                          </button>
+                                        )}
+
+                                        {msg.isMedia && msg.isViewOnce ? (
+                                          (msg.viewedBy && msg.viewedBy.length > 0) || (!isMe && !msg.mediaUrl) ? (
+                                            <div
+                                              className={`flex items-center gap-2 text-xs italic ${
+                                                isMe ? 'text-[#0F141E]/70' : 'text-[#94A3B8]'
+                                              }`}
+                                            >
+                                              <span className="w-5 h-5 rounded-full border border-current/40 inline-flex items-center justify-center text-[10px] font-bold not-italic shrink-0">
+                                                1
+                                              </span>
+                                              <span>Opened · Photo expired</span>
+                                            </div>
+                                          ) : isMe ? (
+                                            <div className="flex items-center gap-2 text-xs font-medium text-[#0F141E]/85">
+                                              <span className="w-5 h-5 rounded-full border border-dashed border-[#0F141E]/60 inline-flex items-center justify-center text-[10px] font-bold shrink-0">
+                                                1
+                                              </span>
+                                              <span>View-once photo sent</span>
+                                            </div>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenViewOnceImage(msg)}
+                                              className="flex items-center gap-2.5 text-xs font-semibold text-[#7C9BFF] hover:text-[#93AEFF] cursor-pointer py-0.5"
+                                            >
+                                              <span className="w-6 h-6 rounded-full border border-[#7C9BFF] bg-[#7C9BFF]/15 inline-flex items-center justify-center text-[11px] font-bold shrink-0">
+                                                1
+                                              </span>
+                                              <span>Photo · Tap to view once</span>
+                                            </button>
+                                          )
+                                        ) : msg.isMedia && msg.mediaUrl && msg.mediaType === 'audio' ? (
+                                          <div className="flex items-center gap-2 min-w-[200px] sm:min-w-[240px]">
+                                            <audio
+                                              controls
+                                              src={msg.mediaUrl}
+                                              className="h-8 w-full max-w-[240px]"
+                                            />
+                                            {msg.audioDurationSec ? (
+                                              <span className={`text-[10px] font-mono shrink-0 ${isMe ? 'text-[#0F141E]/75' : 'text-[#94A3B8]'}`}>
+                                                {formatStudyDuration(msg.audioDurationSec)}
+                                              </span>
+                                            ) : null}
+                                          </div>
+                                        ) : msg.isMedia && msg.mediaUrl && msg.mediaType === 'file' ? (
+                                          <a
+                                            href={msg.mediaUrl}
+                                            download={msg.fileName || 'document'}
+                                            className={`flex items-center gap-2.5 py-0.5 ${
+                                              isMe ? 'text-[#0F141E]' : 'text-[#E2E8F0]'
+                                            }`}
+                                          >
+                                            <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${isMe ? 'bg-[#0F141E]/15' : 'bg-[#202A3D]'}`}>
+                                              <FileText className="w-4 h-4" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                              <p className="text-xs font-semibold truncate">{msg.fileName || 'Document'}</p>
+                                              <p className="text-[10px] opacity-75">{formatFileSize(msg.fileSize) || 'File attachment'}</p>
+                                            </div>
+                                            <Download className="w-4 h-4 shrink-0 opacity-80" />
+                                          </a>
+                                        ) : msg.isMedia && msg.mediaUrl ? (
+                                          <div className="space-y-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => setLightboxImage({ url: msg.mediaUrl || '' })}
+                                              className="block rounded-xl overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/40"
+                                              aria-label="Open photo"
+                                            >
+                                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                                              <img
+                                                src={msg.mediaUrl}
+                                                alt={msg.text && msg.text !== '📷 Photo' ? msg.text : 'Shared photo'}
+                                                className="max-h-72 w-auto max-w-full rounded-xl object-cover"
+                                              />
+                                            </button>
+                                            {msg.text && msg.text !== '📷 Photo' && msg.text !== '📷 View-once photo' && (
+                                              <p className="px-2 break-words whitespace-pre-wrap">{msg.text}</p>
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <p className="break-words whitespace-pre-wrap">{msg.text}</p>
+                                        )}
+
+                                        <div
+                                          className={`mt-0.5 ${
+                                            msg.isMedia && !msg.isViewOnce && msg.mediaUrl && msg.mediaType === 'image'
+                                              ? 'px-1.5 pb-0.5'
+                                              : ''
+                                          } flex items-center justify-end gap-1 text-[10px] ${
+                                            msg.failed ? 'text-[#F29B9B]' : isMe ? 'text-[#0F141E]/70' : 'text-[#718096]'
+                                          }`}
+                                        >
+                                          {msg.isPinned && <Pin className="w-2.5 h-2.5" />}
+                                          {msg.editedAt && <span className="italic">edited</span>}
+                                          {msg.failed && msg.retryPayload ? (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                activeRoom &&
+                                                void sendChatPayload(activeRoom, msg.retryPayload!, msg.id)
+                                              }
+                                              className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+                                            >
+                                              <RotateCcw className="w-2.5 h-2.5" /> Retry
+                                            </button>
+                                          ) : isPending ? (
+                                            <span>Sending...</span>
+                                          ) : (
+                                            <>
+                                              <span>{timeLabel}</span>
+                                              {isMe &&
+                                                (isReadByPeer ? (
+                                                  <CheckCheck className="w-3.5 h-3.5 text-[#0F141E]" />
+                                                ) : (
+                                                  <Check className="w-3 h-3 opacity-70" />
+                                                ))}
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      {reactionEntries.length > 0 && (
+                                        <div className="flex flex-wrap gap-1 mt-1 px-1">
+                                          {reactionEntries.map(([emoji, users]) => {
+                                            const mine = users.includes(currentUserId);
+                                            return (
+                                              <button
+                                                key={emoji}
+                                                type="button"
+                                                onClick={() => void handleToggleReaction(msg.id, emoji)}
+                                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] border cursor-pointer transition-colors ${
+                                                  mine
+                                                    ? 'bg-[#7C9BFF]/20 border-[#7C9BFF]/50 text-[#E2E8F0]'
+                                                    : 'bg-[#171E2E] border-white/[0.10] text-[#94A3B8] hover:border-[#7C9BFF]/40'
+                                                }`}
+                                              >
+                                                <span>{emoji}</span>
+                                                <span className="text-[10px] font-semibold">{users.length}</span>
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
                                     </div>
                                   </motion.div>
                                 </div>
@@ -3374,7 +4395,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    {/* Pending Image Staging Bar + Fixed Bottom Composer */}
+                    {/* Pending Attachments + Reply/Edit Bars + Fixed Bottom Composer */}
                     <div className="relative border-t border-white/[0.08] bg-[#131A27] shrink-0">
                       <input
                         ref={chatImageInputRef}
@@ -3383,6 +4404,109 @@ export default function DashboardPage() {
                         onChange={handlePickChatImage}
                         className="hidden"
                       />
+                      <input
+                        ref={chatFileInputRef}
+                        type="file"
+                        accept=".pdf,.txt,.doc,.docx,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        onChange={handlePickChatFile}
+                        className="hidden"
+                      />
+
+                      {(replyingToMsg || editingMsg) && (
+                        <div className="px-4 sm:px-6 pt-2.5 pb-1 max-w-4xl mx-auto w-full flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 border-l-2 border-[#7C9BFF] pl-2.5">
+                            {editingMsg ? (
+                              <Pencil className="w-3.5 h-3.5 text-[#7C9BFF] shrink-0" />
+                            ) : (
+                              <Reply className="w-3.5 h-3.5 text-[#7C9BFF] shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold text-[#7C9BFF]">
+                                {editingMsg
+                                  ? 'Editing message'
+                                  : `Replying to ${
+                                      replyingToMsg?.senderId === currentUserId
+                                        ? 'yourself'
+                                        : formatDisplayName(activeFriend?.displayName || 'friend')
+                                    }`}
+                              </p>
+                              <p className="text-xs text-[#94A3B8] truncate">
+                                {(editingMsg || replyingToMsg)?.text}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyingToMsg(null);
+                              if (editingMsg) {
+                                setEditingMsg(null);
+                                setMessageText('');
+                              }
+                            }}
+                            className="p-1 text-[#94A3B8] hover:text-[#E2E8F0] cursor-pointer"
+                            aria-label="Cancel reply or edit"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+
+                      {pendingFile && (
+                        <div className="px-4 sm:px-6 pt-2.5 pb-1 max-w-4xl mx-auto w-full flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0 px-3 py-1.5 rounded-xl bg-[#0F141E] border border-white/[0.10]">
+                            <FileText className="w-4 h-4 text-[#A8D8E8] shrink-0" />
+                            <span className="text-xs text-[#E2E8F0] truncate">{pendingFile.name}</span>
+                            <span className="text-[10px] text-[#94A3B8] shrink-0">
+                              {formatFileSize(pendingFile.size)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPendingFile(null)}
+                            className="p-1 text-[#94A3B8] hover:text-[#F29B9B] cursor-pointer"
+                            aria-label="Remove document"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {pendingAudio && (
+                        <div className="px-4 sm:px-6 pt-2.5 pb-1 max-w-4xl mx-auto w-full flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#0F141E] border border-white/[0.10]">
+                            <Mic className="w-4 h-4 text-[#6EE7B7] shrink-0" />
+                            <audio controls src={pendingAudio.dataUrl} className="h-7 flex-1 max-w-[260px]" />
+                            <span className="text-[10px] font-mono text-[#94A3B8] shrink-0">
+                              {formatStudyDuration(pendingAudio.durationSec)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPendingAudio(null)}
+                            className="p-1 text-[#94A3B8] hover:text-[#F29B9B] cursor-pointer"
+                            aria-label="Discard voice message"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {isRecordingAudio && (
+                        <div className="px-4 sm:px-6 pt-2.5 pb-1 max-w-4xl mx-auto w-full flex items-center justify-between gap-2 text-xs text-[#F29B9B]">
+                          <span className="inline-flex items-center gap-2 font-semibold">
+                            <span className="w-2 h-2 rounded-full bg-[#F29B9B] animate-pulse" />
+                            Recording voice note... {formatStudyDuration(recordingSeconds)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={stopAudioRecording}
+                            className="px-3 py-1 rounded-lg bg-[#F29B9B]/20 border border-[#F29B9B]/40 text-[#F29B9B] font-semibold cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <Square className="w-3 h-3 fill-current" /> Stop
+                          </button>
+                        </div>
+                      )}
 
                       {emojiPickerOpen && activeRoom && (
                         <div className="absolute bottom-full left-4 sm:left-6 mb-2 z-30 w-72 sm:w-80 rounded-2xl bg-[#171E2E] border border-white/[0.12] shadow-2xl p-3 space-y-2.5">
@@ -3484,19 +4608,47 @@ export default function DashboardPage() {
                         onSubmit={handleSendChatMessage}
                         className="px-4 sm:px-6 py-3 pb-3.5 flex items-center gap-2"
                       >
-                        <div className="max-w-4xl mx-auto w-full flex items-center gap-2">
+                        <div className="max-w-4xl mx-auto w-full flex items-center gap-1.5 sm:gap-2">
                           <button
                             type="button"
-                            disabled={!activeRoom}
+                            disabled={!activeRoom || Boolean(editingMsg)}
                             onClick={() => {
                               unlockAudio();
                               chatImageInputRef.current?.click();
                             }}
                             title="Send image"
                             aria-label="Send image"
-                            className="h-11 w-10 rounded-xl bg-[#0F141E] border border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/40 flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
+                            className="h-11 w-9 sm:w-10 rounded-xl bg-[#0F141E] border border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/40 flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
                           >
                             <ImageIcon className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!activeRoom || Boolean(editingMsg)}
+                            onClick={() => chatFileInputRef.current?.click()}
+                            title="Attach document (PDF, TXT, DOC)"
+                            aria-label="Attach document"
+                            className="h-11 w-9 sm:w-10 rounded-xl bg-[#0F141E] border border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/40 flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
+                          >
+                            <Paperclip className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!activeRoom || Boolean(editingMsg)}
+                            onClick={() => void handleToggleVoiceRecording()}
+                            title={isRecordingAudio ? 'Stop recording' : 'Record voice message'}
+                            aria-label={isRecordingAudio ? 'Stop voice recording' : 'Record voice message'}
+                            className={`h-11 w-9 sm:w-10 rounded-xl border flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors ${
+                              isRecordingAudio
+                                ? 'bg-[#F29B9B]/20 border-[#F29B9B]/50 text-[#F29B9B]'
+                                : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/40'
+                            }`}
+                          >
+                            {isRecordingAudio ? (
+                              <Square className="w-3.5 h-3.5 fill-current" />
+                            ) : (
+                              <Mic className="w-4 h-4" />
+                            )}
                           </button>
                           <button
                             type="button"
@@ -3504,7 +4656,7 @@ export default function DashboardPage() {
                             onClick={() => setEmojiPickerOpen((o) => !o)}
                             title="Add emoji"
                             aria-label="Add emoji"
-                            className={`h-11 w-10 rounded-xl border flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors ${
+                            className={`hidden sm:flex h-11 w-10 rounded-xl border items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-colors ${
                               emojiPickerOpen
                                 ? 'bg-[#202A3D] border-[#7C9BFF]/50 text-[#7C9BFF]'
                                 : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/40'
@@ -3516,29 +4668,39 @@ export default function DashboardPage() {
                             type="text"
                             disabled={!activeRoom}
                             value={messageText}
-                            onChange={(e) => setMessageText(e.target.value)}
+                            onChange={(e) => {
+                              setMessageText(e.target.value);
+                              if (!editingMsg && activeRoom) {
+                                emitTypingThrottled(Boolean(e.target.value.trim()));
+                                if (typingIdleTimeoutRef.current) clearTimeout(typingIdleTimeoutRef.current);
+                                typingIdleTimeoutRef.current = setTimeout(() => emitTypingThrottled(false), 3000);
+                              }
+                            }}
                             onFocus={() => setEmojiPickerOpen(false)}
+                            onBlur={() => emitTypingThrottled(false)}
                             placeholder={
                               !activeRoom
                                 ? 'Select a friend to message...'
-                                : pendingChatImage
-                                  ? 'Add a caption (optional)...'
-                                  : `Message ${formatDisplayName(activeFriend?.displayName || 'friend')}...`
+                                : editingMsg
+                                  ? 'Edit message...'
+                                  : pendingChatImage || pendingFile
+                                    ? 'Add a caption (optional)...'
+                                    : `Message ${formatDisplayName(activeFriend?.displayName || 'friend')}...`
                             }
-                            className="flex-1 min-w-0 h-11 px-4 rounded-xl bg-[#0F141E] border border-white/[0.08] text-sm text-[#E2E8F0] placeholder-[#718096] focus:outline-none focus:border-[#7C9BFF] disabled:opacity-50 transition-colors"
+                            className="flex-1 min-w-0 h-11 px-3.5 sm:px-4 rounded-xl bg-[#0F141E] border border-white/[0.08] text-sm text-[#E2E8F0] placeholder-[#718096] focus:outline-none focus:border-[#7C9BFF] disabled:opacity-50 transition-colors"
                           />
                           <button
                             type="submit"
                             disabled={
                               !activeRoom ||
-                              (!messageText.trim() && !pendingChatImage) ||
+                              (!messageText.trim() && !pendingChatImage && !pendingFile && !pendingAudio) ||
                               isSendingChat
                             }
-                            className="h-11 px-4 sm:px-5 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 active:scale-95 cursor-pointer shrink-0 transition-all"
-                            aria-label="Send message"
+                            className="h-11 px-3.5 sm:px-5 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 active:scale-95 cursor-pointer shrink-0 transition-all"
+                            aria-label={editingMsg ? 'Save edit' : 'Send message'}
                           >
-                            <Send className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Send</span>
+                            {editingMsg ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+                            <span className="hidden sm:inline">{editingMsg ? 'Save' : 'Send'}</span>
                           </button>
                         </div>
                       </form>

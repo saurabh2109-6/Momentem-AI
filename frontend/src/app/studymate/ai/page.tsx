@@ -10,9 +10,11 @@ import {
   Brain,
   CalendarDays,
   Check,
+  ChevronDown,
   Copy,
   FileText,
   HelpCircle,
+  Image as ImageIcon,
   Lightbulb,
   Loader2,
   RefreshCw,
@@ -94,7 +96,14 @@ function StudyAiAssistantContent() {
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [retryState, setRetryState] = useState<RetryPayload | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [imageContext, setImageContext] = useState<{ summary: string; text: string } | null>(null);
+  const [imageContextExpanded, setImageContextExpanded] = useState(false);
+  const [extractingImage, setExtractingImage] = useState(false);
+  const [extractError, setExtractError] = useState<{ message: string; tempId?: string } | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const latestMsgRef = useRef<HTMLDivElement | null>(null);
@@ -155,6 +164,12 @@ function StudyAiAssistantContent() {
       .then((res) => {
         if (!active || !res.data) return;
         const dbMsgs = Array.isArray(res.data.messages) ? (res.data.messages as ChatTurn[]) : [];
+        if (res.data.sessionId) setSessionId(res.data.sessionId);
+        if (res.data.imageContext?.text) {
+          setImageContext(res.data.imageContext);
+        } else {
+          setImageContext(null);
+        }
         if (dbMsgs.length > 0) {
           setHistory(dbMsgs);
         } else if (!localLoaded) {
@@ -214,18 +229,112 @@ function StudyAiAssistantContent() {
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1600);
   };
 
-  const handleClearHistory = async () => {
-    const ok = window.confirm('Clear all saved AI Tutor notes & conversation history?');
-    if (!ok) return;
+  const handleClearHistoryConfirmed = async () => {
+    setConfirmClearOpen(false);
     setClearing(true);
     try {
-      await api.delete('/studymate/ai/history').catch(() => {});
+      const res = await api.delete('/studymate/ai/history').catch(() => null);
       localStorage.removeItem(getAiStorageKey());
       setRetryState(null);
+      setImageContext(null);
+      setImageContextExpanded(false);
+      setExtractError(null);
+      if (res?.data?.sessionId) setSessionId(res.data.sessionId);
       setHistory([WELCOME_TURN]);
     } finally {
       setClearing(false);
     }
+  };
+
+  const compressOcrImage = async (file: File): Promise<string> => {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Could not decode image.'));
+        el.src = objectUrl;
+      });
+      const maxDim = 1280;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable.');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.84);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  };
+
+  const handleUploadStudyImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setExtractError({ message: 'Please select a valid image file (JPEG, PNG, WebP, or GIF).' });
+      return;
+    }
+    setExtractingImage(true);
+    setExtractError(null);
+    try {
+      const dataUrl = await compressOcrImage(file);
+      const res = await api.post('/studymate/ai/extract-image', {
+        dataUrl,
+        language: normalizeQuestionLanguage(aiLanguage || globalLanguage),
+        promptHint: input.trim() || undefined,
+      });
+      if (res.data?.ok && res.data?.extractedText) {
+        setImageContext({
+          summary: res.data.summary || 'Uploaded study image extracted',
+          text: res.data.extractedText,
+        });
+        setImageContextExpanded(true);
+        if (res.data.sessionId) setSessionId(res.data.sessionId);
+      } else {
+        setExtractError({
+          message: res.data?.error || 'Could not extract text. Tap Retry.',
+          tempId: res.data?.tempId,
+        });
+      }
+    } catch (err: any) {
+      setExtractError({
+        message: err?.response?.data?.message || 'Image extraction failed. Please try again.',
+      });
+    } finally {
+      setExtractingImage(false);
+    }
+  };
+
+  const handleRetryImageExtract = async (tempId: string) => {
+    setExtractingImage(true);
+    setExtractError(null);
+    try {
+      const res = await api.post(`/studymate/ai/extract-image/retry/${tempId}`, {
+        language: normalizeQuestionLanguage(aiLanguage || globalLanguage),
+      });
+      if (res.data?.ok && res.data?.extractedText) {
+        setImageContext({
+          summary: res.data.summary || 'Uploaded study image extracted',
+          text: res.data.extractedText,
+        });
+        setImageContextExpanded(true);
+      } else {
+        setExtractError({ message: res.data?.error || 'Retry failed. Please re-upload image.' });
+      }
+    } catch {
+      setExtractError({ message: 'Retry failed. Please re-upload the image.' });
+    } finally {
+      setExtractingImage(false);
+    }
+  };
+
+  const handleRemoveImageContext = async () => {
+    setImageContext(null);
+    setImageContextExpanded(false);
+    await api.delete('/studymate/ai/context').catch(() => {});
   };
 
   const triggerMode = async (
@@ -336,11 +445,11 @@ function StudyAiAssistantContent() {
       subtitle="Saved automatically across refreshes — structured AI study notes"
       fullHeight
       headerAction={
-        hasSavedHistory ? (
+        hasSavedHistory || imageContext ? (
           <button
             type="button"
             disabled={clearing}
-            onClick={handleClearHistory}
+            onClick={() => setConfirmClearOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#171E2E] hover:bg-[#F29B9B]/15 border border-white/[0.10] hover:border-[#F29B9B]/35 text-xs font-semibold text-[#94A3B8] hover:text-[#F29B9B] transition-colors cursor-pointer disabled:opacity-50"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -430,6 +539,71 @@ function StudyAiAssistantContent() {
         className="relative flex-1 min-h-0 overflow-y-auto scrollbar-thin px-4 sm:px-7 py-5 bg-[#0F141E]"
       >
         <div className="max-w-6xl mx-auto space-y-5 pb-4">
+          {/* Active Extracted Study Image Context Card (Original temp image deleted!) */}
+          {imageContext && (
+            <div className="rounded-2xl surface-3d-elevated border-[#6EE7B7]/25 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setImageContextExpanded((v) => !v)}
+                  className="flex items-center gap-2 text-left min-w-0 flex-1 cursor-pointer"
+                >
+                  <span className="px-2 py-0.5 rounded-full bg-[#6EE7B7]/14 border border-[#6EE7B7]/30 text-[10px] font-bold text-[#6EE7B7] shrink-0">
+                    Active Context · Image Deleted
+                  </span>
+                  <span className="text-xs font-semibold text-[#E2E8F0] truncate">
+                    {imageContext.summary}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[#94A3B8] shrink-0 transition-transform ${
+                      imageContextExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRemoveImageContext()}
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#94A3B8] hover:text-[#F29B9B] hover:bg-[#F29B9B]/10 cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+              {imageContextExpanded && (
+                <div className="pt-2 border-t border-white/[0.08] max-h-60 overflow-y-auto scrollbar-thin">
+                  <AiMarkdown content={imageContext.text} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {extractError && (
+            <div className="p-3.5 rounded-2xl bg-[#F29B9B]/10 border border-[#F29B9B]/30 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-[#F29B9B] flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {extractError.message}
+              </span>
+              <div className="flex items-center gap-2">
+                {extractError.tempId && (
+                  <button
+                    type="button"
+                    disabled={extractingImage}
+                    onClick={() => void handleRetryImageExtract(extractError.tempId!)}
+                    className="btn-3d-primary px-3 h-7 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Retry Extraction
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setExtractError(null)}
+                  className="text-[#94A3B8] hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {retryState && (
             <div className="p-3.5 rounded-2xl bg-[#F29B9B]/10 border border-[#F29B9B]/30 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs text-[#F29B9B] min-w-0">
@@ -529,31 +703,102 @@ function StudyAiAssistantContent() {
 
       {/* FIXED Bottom Prompt Bar */}
       <div className="flex-none z-20 px-4 sm:px-7 py-3 bg-[#131A27] border-t border-white/[0.08]">
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          onChange={handleUploadStudyImage}
+          className="hidden"
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (!input.trim() || loading) return;
             triggerMode('chat', { message: input.trim() });
           }}
-          className="max-w-6xl mx-auto p-1.5 rounded-2xl border border-white/[0.08] bg-[#171E2E] flex gap-2.5"
+          className="max-w-6xl mx-auto p-1.5 rounded-2xl surface-3d flex gap-2"
         >
+          <button
+            type="button"
+            disabled={extractingImage || loading}
+            onClick={() => imageInputRef.current?.click()}
+            title="Upload textbook page, handwritten notes, or question screenshot"
+            aria-label="Upload study image"
+            className="h-10 w-10 rounded-xl surface-3d-well text-[#94A3B8] hover:text-[#A8D8E8] hover:border-[#7C9BFF]/40 flex items-center justify-center disabled:opacity-45 cursor-pointer shrink-0 transition-colors"
+          >
+            {extractingImage ? (
+              <Loader2 className="w-4 h-4 animate-spin text-[#7C9BFF]" />
+            ) : (
+              <ImageIcon className="w-4 h-4" />
+            )}
+          </button>
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask a doubt, paste a wrong answer, or request revision notes..."
-            className="flex-1 h-10 px-4 rounded-xl bg-[#0F141E] border border-white/[0.08] text-sm text-[#E2E8F0] placeholder-[#718096] focus:border-[#7C9BFF] focus:outline-none"
+            placeholder={
+              imageContext
+                ? 'Ask anything about the extracted image (e.g. Solve Q2 step by step)...'
+                : 'Ask a doubt, upload a question photo, or request revision notes...'
+            }
+            className="flex-1 min-w-0 h-10 px-4 rounded-xl bg-[#0F141E] border border-white/[0.08] text-sm text-[#E2E8F0] placeholder-[#718096] focus:border-[#7C9BFF] focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
-            className="btn-shimmer px-5 h-10 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
+            className="btn-3d-primary px-4 sm:px-5 h-10 rounded-xl text-xs font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer shrink-0"
           >
             <Send className="w-4 h-4" />
-            Ask AI
+            <span className="hidden sm:inline">Ask AI</span>
           </button>
         </form>
+        {sessionId && (
+          <p className="max-w-6xl mx-auto mt-1 text-[10px] text-[#718096] truncate">
+            {extractingImage
+              ? 'Extracting text & structure from image — temporary image will auto-delete right after verification...'
+              : 'Uploaded images are extracted to text and auto-deleted after verification.'}
+          </p>
+        )}
       </div>
+
+      {/* Clear Chat Confirmation Modal (Full Session + Image Context Reset) */}
+      {confirmClearOpen && (
+        <div
+          className="fixed inset-0 z-[80] bg-[#0F141E]/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setConfirmClearOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl surface-3d-elevated p-5 space-y-4"
+          >
+            <div className="space-y-1.5">
+              <h3 className="font-heading text-base font-bold text-[#E2E8F0]">
+                Start a fresh AI session?
+              </h3>
+              <p className="text-xs text-[#94A3B8] leading-relaxed">
+                This clears all conversation messages, resets your AI session ID, and deletes all extracted image context &amp; temporary uploads. The AI will not remember any previous image.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(false)}
+                className="btn-3d-secondary h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={clearing}
+                onClick={() => void handleClearHistoryConfirmed()}
+                className="h-9 px-4 rounded-xl bg-[#F29B9B] hover:bg-[#f0b0b0] text-[#0F141E] text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {clearing ? 'Clearing...' : 'Clear & Reset'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </StudyMateShell>
   );
 }

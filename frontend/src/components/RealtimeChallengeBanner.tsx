@@ -56,6 +56,16 @@ function getMyUserId(): string | null {
   }
 }
 
+function isRoomMuted(roomId: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = JSON.parse(localStorage.getItem('momentum_chat_muted_rooms') || '[]');
+    return Array.isArray(raw) && raw.includes(roomId);
+  } catch {
+    return false;
+  }
+}
+
 export function RealtimeChallengeBanner() {
   const pathname = usePathname();
   const router = useRouter();
@@ -72,9 +82,10 @@ export function RealtimeChallengeBanner() {
   const isAuthPage = PUBLIC_PATHS.has(pathname);
 
   const pushMessageToast = (toast: IncomingMessageToast) => {
-    // Skip messages sent by me or for the chat room currently open in the foreground
+    // Skip messages sent by me, muted rooms, or for the chat room currently open in the foreground
     const myId = myUserIdRef.current || getMyUserId();
     if (myId && toast.senderId === myId) return;
+    if (isRoomMuted(toast.roomId)) return;
     if (typeof window !== 'undefined' && window.__momentumActiveRoomId === toast.roomId) return;
     if (seenMessageKeysRef.current.has(toast.id)) return;
     seenMessageKeysRef.current.add(toast.id);
@@ -143,9 +154,21 @@ export function RealtimeChallengeBanner() {
         return;
       }
       if (seenMessageKeysRef.current.has(msg.id)) return;
+      if (isRoomMuted(msg.roomId)) {
+        seenMessageKeysRef.current.add(msg.id);
+        return;
+      }
 
-      let preview = 'Sent you a message';
-      if (msg.encryptedBody && msg.nonce && Array.isArray(msg.participants)) {
+      let preview = msg.isMedia
+        ? msg.mediaType === 'audio'
+          ? '🎤 Voice message'
+          : msg.mediaType === 'file'
+            ? `📎 ${msg.fileName || 'Document'}`
+            : msg.isViewOnce
+              ? '📷 View-once photo'
+              : '📷 Photo'
+        : 'Sent you a message';
+      if (!msg.isMedia && msg.encryptedBody && msg.nonce && Array.isArray(msg.participants)) {
         const res = await decryptRoomText(msg.encryptedBody, msg.nonce, msg.roomId, msg.participants);
         if (res.text) preview = res.text;
       }
@@ -221,6 +244,10 @@ export function RealtimeChallengeBanner() {
             continue;
           }
           if (seenMessageKeysRef.current.has(dedupeKey)) continue;
+          if (isRoomMuted(room.id)) {
+            seenMessageKeysRef.current.add(dedupeKey);
+            continue;
+          }
 
           const recipient = Array.isArray(room.recipients)
             ? room.recipients.find((r: any) => r.userId === last.senderId) || room.recipients[0]
@@ -229,9 +256,13 @@ export function RealtimeChallengeBanner() {
             last.senderName || recipient?.displayName || recipient?.username || 'A friend';
 
           let preview = last.isMedia
-            ? last.isViewOnce
-              ? '📷 View-once photo'
-              : '📷 Photo'
+            ? last.mediaType === 'audio'
+              ? '🎤 Voice message'
+              : last.mediaType === 'file'
+                ? '📎 Document'
+                : last.isViewOnce
+                  ? '📷 View-once photo'
+                  : '📷 Photo'
             : 'Sent you a message';
           if (!last.isMedia && last.encryptedBody && last.nonce && Array.isArray(room.participants)) {
             const decrypted = await decryptRoomText(

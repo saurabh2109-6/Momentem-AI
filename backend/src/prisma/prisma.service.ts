@@ -54,12 +54,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       this.logger.log('Successfully connected to Neon PostgreSQL database.');
       this.isFallbackMode = false;
       try {
-        // Fast path: skip repeated DDL round-trips once schema_v3 is confirmed initialized
+        // Fast path: skip repeated DDL round-trips once schema_v4 is confirmed initialized
         let schemaReady = false;
         try {
           const rows = await this.$queryRawUnsafe<Array<{ value: string }>>(
             'SELECT "value" FROM "AppCache" WHERE "key" = $1 LIMIT 1',
-            'schema_v3_ready',
+            'schema_v4_ready',
           );
           schemaReady = rows?.[0]?.value === '1';
         } catch {
@@ -89,16 +89,34 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             'CREATE TABLE IF NOT EXISTS "ChatMessage" ("id" TEXT PRIMARY KEY, "roomId" TEXT NOT NULL, "senderId" TEXT NOT NULL, "encryptedBody" TEXT NOT NULL, "nonce" TEXT NOT NULL, "isMedia" BOOLEAN NOT NULL DEFAULT FALSE, "mediaUrl" TEXT, "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, "viewedBy" TEXT NOT NULL DEFAULT \'[]\', "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
           );
           await this.$executeRawUnsafe(
-            'ALTER TABLE "ChatMessage" ADD COLUMN IF NOT EXISTS "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "viewedBy" TEXT NOT NULL DEFAULT \'[]\';',
+            'ALTER TABLE "ChatMessage" ADD COLUMN IF NOT EXISTS "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "viewedBy" TEXT NOT NULL DEFAULT \'[]\', ADD COLUMN IF NOT EXISTS "replyToId" TEXT, ADD COLUMN IF NOT EXISTS "reactions" TEXT NOT NULL DEFAULT \'{}\', ADD COLUMN IF NOT EXISTS "editedAt" TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS "isPinned" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "mediaType" TEXT, ADD COLUMN IF NOT EXISTS "fileName" TEXT, ADD COLUMN IF NOT EXISTS "fileSize" INTEGER, ADD COLUMN IF NOT EXISTS "audioDurationSec" INTEGER, ADD COLUMN IF NOT EXISTS "readBy" TEXT NOT NULL DEFAULT \'[]\';',
           );
           await this.$executeRawUnsafe(
             'CREATE INDEX IF NOT EXISTS "idx_chatmessage_room_sent" ON "ChatMessage" ("roomId", "sentAt");',
           );
           await this.$executeRawUnsafe(
-            'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+            'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "sessionId" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'ALTER TABLE "AiTutorMessage" ADD COLUMN IF NOT EXISTS "sessionId" TEXT;',
           );
           await this.$executeRawUnsafe(
             'CREATE INDEX IF NOT EXISTS "idx_aitutor_user_created" ON "AiTutorMessage" ("userId", "createdAt");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "AiTutorSession" ("userId" TEXT PRIMARY KEY, "sessionId" TEXT NOT NULL, "extractedContext" TEXT, "extractedSummary" TEXT, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "AiTutorTempImage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "sessionId" TEXT NOT NULL, "mimeType" TEXT NOT NULL, "dataUrl" TEXT, "storageKey" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_aitutortemp_user" ON "AiTutorTempImage" ("userId", "createdAt");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "StudySession" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "title" TEXT NOT NULL DEFAULT \'Study Session\', "subject" TEXT NOT NULL DEFAULT \'General\', "topic" TEXT, "sessionType" TEXT NOT NULL DEFAULT \'POMODORO\', "targetDurationSec" INTEGER NOT NULL DEFAULT 1500, "breakDurationSec" INTEGER NOT NULL DEFAULT 300, "focusedDurationSec" INTEGER NOT NULL DEFAULT 0, "pausedTotalSec" INTEGER NOT NULL DEFAULT 0, "status" TEXT NOT NULL DEFAULT \'RUNNING\', "startedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(), "lastResumedAt" TIMESTAMPTZ, "endedAt" TIMESTAMPTZ, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_studysession_user_start" ON "StudySession" ("userId", "startedAt" DESC);',
           );
           await this.$executeRawUnsafe(
             'CREATE TABLE IF NOT EXISTS "UserPresence" ("userId" TEXT PRIMARY KEY, "lastSeenAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
@@ -142,7 +160,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           );
           await this.$executeRawUnsafe(
             'INSERT INTO "AppCache" ("key", "value", "expiresAt") VALUES ($1, $2, NULL) ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value";',
-            'schema_v3_ready',
+            'schema_v4_ready',
             '1',
           );
         }

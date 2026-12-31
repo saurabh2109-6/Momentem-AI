@@ -164,6 +164,39 @@ export class BattlesGateway implements OnGatewayConnection, OnGatewayDisconnect 
     }
   }
 
+  emitChatMessageUpdated(participantIds: string[], payload: any) {
+    if (!this.server || !Array.isArray(participantIds)) return;
+    for (const userId of participantIds) {
+      if (userId) {
+        this.server.to(`user:${userId}`).emit('chat:message:updated', payload);
+      }
+    }
+  }
+
+  emitChatRoomRead(
+    participantIds: string[],
+    payload: { roomId: string; userId: string; readAt: string },
+  ) {
+    if (!this.server || !Array.isArray(participantIds)) return;
+    for (const uid of participantIds) {
+      if (uid) {
+        this.server.to(`user:${uid}`).emit('chat:room:read', payload);
+      }
+    }
+  }
+
+  emitChatTyping(
+    participantIds: string[],
+    payload: { roomId: string; userId: string; isTyping: boolean },
+  ) {
+    if (!this.server || !Array.isArray(participantIds)) return;
+    for (const uid of participantIds) {
+      if (uid && uid !== payload.userId) {
+        this.server.to(`user:${uid}`).emit('chat:typing', payload);
+      }
+    }
+  }
+
   emitCallSignal(toUserId: string, signal: any) {
     if (!this.server || !toUserId) return;
     this.server.to(`user:${toUserId}`).emit('call:signal', signal);

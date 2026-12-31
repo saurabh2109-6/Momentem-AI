@@ -485,6 +485,7 @@ export class StudyAiService {
     userAnswer?: string;
     correctAnswer?: string;
     weakTopics?: string[];
+    extractedImageContext?: string | null;
     history?: Array<{ role: 'user' | 'model'; text: string }>;
   }): Promise<{ reply: string; model: string }> {
     const { ai, models } = this.getClient();
@@ -503,6 +504,10 @@ export class StudyAiService {
       .filter(Boolean)
       .join(' | ');
 
+    const imageCtxBlock = params.extractedImageContext?.trim()
+      ? `\n\n[ACTIVE UPLOADED STUDY IMAGE CONTEXT — rely strictly on what is visible here and never invent missing text]\n${params.extractedImageContext.trim().slice(0, 6000)}\n[/ACTIVE UPLOADED STUDY IMAGE CONTEXT]`
+      : '';
+
     const userPrompt = this.buildAssistantPrompt(params);
     // Keep only the last 4 compact turns so Gemini responds rapidly
     const contents = [
@@ -519,12 +524,12 @@ export class StudyAiService {
         models,
         contents,
         {
-          systemInstruction: `You are Momentum AI, a sharp exam tutor. Context: ${contextSummary || 'General Study'}. Reply in ${languageLabel} (keep technical terms accurate). Be direct, concise, structured with clean bullet points, skip filler intros, and never invent official past exam claims.`,
+          systemInstruction: `You are Momentum AI, a sharp exam tutor. Context: ${contextSummary || 'General Study'}. Reply in ${languageLabel} (keep technical terms accurate). Be direct, concise, structured with clean bullet points, skip filler intros, and never invent official past exam claims. If an image context is attached, solve/explain using strictly what is present and flag unclear details.${imageCtxBlock}`,
           temperature: 0.45,
-          maxOutputTokens: params.mode === 'revision_plan' ? 1400 : 1000,
+          maxOutputTokens: params.mode === 'revision_plan' ? 1400 : 1100,
         },
         'Gemini study assistant',
-        11000,
+        12000,
       );
 
       return { reply, model: modelUsed };
@@ -534,6 +539,62 @@ export class StudyAiService {
         'AI Tutor is experiencing heavy demand right now. Please tap Retry in a few seconds.',
       );
     }
+  }
+
+  /**
+   * Multimodal OCR & structured extraction for textbook pages, handwritten notes,
+   * math equations, diagrams, and question screenshots via Gemini vision.
+   */
+  async extractImageContent(params: {
+    dataUrl: string;
+    language?: string;
+    promptHint?: string;
+  }): Promise<{ extractedText: string; summary: string; model: string }> {
+    const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/i.exec(
+      (params.dataUrl || '').trim(),
+    );
+    if (!match) {
+      throw new ServiceUnavailableException('Invalid image format for AI extraction.');
+    }
+    const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+    const base64Data = match[2];
+    const { ai, models } = this.getClient();
+    const languageLabel = resolveLanguageLabel(params.language);
+
+    const prompt = `Carefully inspect this study image (printed textbook page, handwritten notes, math equation, diagram, flowchart, table, or exam question screenshot).
+Extract ALL visible content faithfully into clean structured markdown:
+1. **Summary** (1 concise line describing what the image shows).
+2. **Extracted Text & Questions** (transcribe verbatim; preserve numbering, options A/B/C/D, math formulas in clean notation, and tables).
+3. **Diagrams / Visual Elements** (briefly describe labeled parts, arrows, axes, or relationships visible — ONLY what is visibly drawn).
+4. **Unclear Regions** (explicitly note any blurry/cropped/illegible word or symbol; NEVER invent missing information).
+Respond primarily in ${languageLabel} while preserving original question text/equations verbatim.${params.promptHint ? `\nStudent focus note: ${params.promptHint}` : ''}`;
+
+    const { text, modelUsed } = await this.generateWithFallback(
+      ai,
+      models,
+      [
+        {
+          role: 'user',
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType, data: base64Data } },
+          ],
+        },
+      ],
+      {
+        temperature: 0.15,
+        maxOutputTokens: 1600,
+      },
+      'Gemini image extraction',
+      18000,
+    );
+
+    const firstLine = text.split('\n').find((l) => l.trim().length > 10) || 'Image content extracted';
+    return {
+      extractedText: text,
+      summary: firstLine.replace(/^#+\s*|\*\*|Summary:\s*/gi, '').trim().slice(0, 140),
+      model: modelUsed,
+    };
   }
 
   /**

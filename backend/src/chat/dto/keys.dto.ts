@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsArray, IsBoolean } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsArray, IsBoolean, IsIn, IsInt, MaxLength, Min, Max } from 'class-validator';
 
 export class RegisterKeysDto {
   @IsString()
@@ -55,7 +55,49 @@ export class SendMessageDto {
   @IsOptional()
   mediaUrl?: string;
 
+  @IsOptional()
+  @IsIn(['image', 'file', 'audio'])
+  mediaType?: 'image' | 'file' | 'audio';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  fileName?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(5_000_000)
+  fileSize?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(600)
+  audioDurationSec?: number;
+
   @IsBoolean()
   @IsOptional()
   isViewOnce?: boolean;
+
+  @IsOptional()
+  @IsString()
+  replyToId?: string;
+}
+
+export class EditMessageDto {
+  @IsString()
+  @IsNotEmpty()
+  encryptedBody!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  nonce!: string;
+}
+
+export class ReactMessageDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(16)
+  emoji!: string;
 }

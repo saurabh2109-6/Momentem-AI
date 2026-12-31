@@ -11,9 +11,12 @@ import {
   Minus,
   Phone,
   PhoneOff,
+  PictureInPicture2,
+  Signal,
   SwitchCamera,
   Video,
   VideoOff,
+  Volume2,
   X,
 } from 'lucide-react';
 import { api } from '@/utils/api';
@@ -42,6 +45,7 @@ interface SignalMessage {
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
   candidates?: RTCIceCandidateInit[];
+  renegotiate?: boolean;
 }
 
 const FALLBACK_RTC_CONFIG: RTCConfiguration = {
@@ -97,6 +101,13 @@ export function ChatCallOverlay() {
   const [isMinimized, setIsMinimized] = useState(false);
   const [durationSec, setDurationSec] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [networkQuality, setNetworkQuality] = useState<'good' | 'fair' | 'poor' | 'unknown'>('unknown');
+  const [isSwitchingMode, setIsSwitchingMode] = useState(false);
+  const [isPipActive, setIsPipActive] = useState(false);
+  const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
+  const [selectedAudioOutputId, setSelectedAudioOutputId] = useState<string>('default');
+  const [speakerMenuOpen, setSpeakerMenuOpen] = useState(false);
+  const prevStatsRef = useRef<{ lost: number; received: number } | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -241,6 +252,11 @@ export function ChatCallOverlay() {
     setIsFullscreen(false);
     setIsMinimized(false);
     setDurationSec(0);
+    setNetworkQuality('unknown');
+    setIsSwitchingMode(false);
+    setIsPipActive(false);
+    setSpeakerMenuOpen(false);
+    prevStatsRef.current = null;
   }, [clearTimers]);
 
   const postSignal = useCallback(
@@ -252,6 +268,7 @@ export function ChatCallOverlay() {
       sdp?: RTCSessionDescriptionInit;
       candidate?: RTCIceCandidateInit;
       candidates?: RTCIceCandidateInit[];
+      renegotiate?: boolean;
     }) => {
       try {
         await api.post('/chat/call/signal', payload);
@@ -374,17 +391,17 @@ export function ChatCallOverlay() {
           outgoingIceQueueRef.current.push(evt.candidate.toJSON());
           if (!iceBatchTimerRef.current) {
             iceBatchTimerRef.current = setTimeout(() => {
-              flushOutgoingIce(targetUserId, activeCallId, activeMode);
+              flushOutgoingIce(targetUserId, activeCallId, modeRef.current);
             }, ICE_BATCH_MS);
           }
         } else {
-          flushOutgoingIce(targetUserId, activeCallId, activeMode);
+          flushOutgoingIce(targetUserId, activeCallId, modeRef.current);
         }
       };
 
       pc.onicegatheringstatechange = () => {
         if (pc.iceGatheringState === 'complete') {
-          flushOutgoingIce(targetUserId, activeCallId, activeMode);
+          flushOutgoingIce(targetUserId, activeCallId, modeRef.current);
         }
       };
 
@@ -732,6 +749,229 @@ export function ChatCallOverlay() {
     }
   }, [attachStreams, camOff, facingMode, switchingCam]);
 
+  // Live Audio -> Video upgrade during the same active call (no disconnect)
+  const switchToVideo = useCallback(async () => {
+    const pc = pcRef.current;
+    const targetId = peerIdRef.current;
+    const activeCallId = callIdRef.current;
+    if (!pc || !targetId || !activeCallId || isSwitchingMode || modeRef.current === 'video') return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErrorMsg('Camera is not supported in this browser.');
+      return;
+    }
+
+    setIsSwitchingMode(true);
+    setErrorMsg(null);
+    try {
+      const videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      const videoTrack = videoStream.getVideoTracks()[0];
+      if (!videoTrack) throw new Error('No video track acquired');
+
+      let currentStream = localStreamRef.current;
+      if (!currentStream) {
+        currentStream = new MediaStream();
+        localStreamRef.current = currentStream;
+      }
+      currentStream.getVideoTracks().forEach((t) => {
+        currentStream!.removeTrack(t);
+        t.stop();
+      });
+      currentStream.addTrack(videoTrack);
+
+      const existingVideoSender = pc.getSenders().find((s) => s.track?.kind === 'video');
+      if (existingVideoSender) {
+        await existingVideoSender.replaceTrack(videoTrack);
+      } else {
+        pc.addTrack(videoTrack, currentStream);
+      }
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      setMode('video');
+      setCamOff(false);
+      setFacingMode('user');
+      attachStreams();
+
+      await postSignal({
+        toUserId: targetId,
+        callId: activeCallId,
+        type: 'offer',
+        mode: 'video',
+        renegotiate: true,
+        sdp: { type: offer.type, sdp: offer.sdp },
+      });
+    } catch (err: any) {
+      const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+      setErrorMsg(
+        denied
+          ? 'Camera permission denied — continuing in audio mode.'
+          : 'Could not enable camera — continuing in audio mode.',
+      );
+    } finally {
+      setIsSwitchingMode(false);
+    }
+  }, [attachStreams, isSwitchingMode, postSignal]);
+
+  // Live Video -> Audio-only downgrade keeping the same active audio session
+  const switchToAudioOnly = useCallback(async () => {
+    const pc = pcRef.current;
+    const targetId = peerIdRef.current;
+    const activeCallId = callIdRef.current;
+    if (!pc || !targetId || !activeCallId || isSwitchingMode || modeRef.current === 'audio') return;
+
+    setIsSwitchingMode(true);
+    setErrorMsg(null);
+    try {
+      const videoSenders = pc.getSenders().filter((s) => s.track?.kind === 'video');
+      for (const sender of videoSenders) {
+        try {
+          pc.removeTrack(sender);
+        } catch {
+          await sender.replaceTrack(null).catch(() => {});
+        }
+      }
+      localStreamRef.current?.getVideoTracks().forEach((t) => {
+        localStreamRef.current?.removeTrack(t);
+        t.stop();
+      });
+
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture().catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      setMode('audio');
+      setCamOff(false);
+
+      await postSignal({
+        toUserId: targetId,
+        callId: activeCallId,
+        type: 'offer',
+        mode: 'audio',
+        renegotiate: true,
+        sdp: { type: offer.type, sdp: offer.sdp },
+      });
+    } catch {
+      setErrorMsg('Could not switch back to audio mode.');
+    } finally {
+      setIsSwitchingMode(false);
+    }
+  }, [isSwitchingMode, postSignal]);
+
+  const togglePictureInPicture = useCallback(async () => {
+    const videoEl = remoteVideoRef.current;
+    if (!videoEl || typeof document === 'undefined' || !document.pictureInPictureEnabled) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else {
+        await videoEl.requestPictureInPicture();
+      }
+    } catch {
+      // fallback to in-app minimize
+      setIsMinimized(true);
+    }
+  }, []);
+
+  const handleSelectAudioOutput = useCallback(async (deviceId: string) => {
+    setSelectedAudioOutputId(deviceId);
+    setSpeakerMenuOpen(false);
+    try {
+      const audioEl = remoteAudioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+      const videoEl = remoteVideoRef.current as (HTMLVideoElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+      if (audioEl?.setSinkId) await audioEl.setSinkId(deviceId);
+      if (videoEl?.setSinkId) await videoEl.setSinkId(deviceId);
+    } catch {
+      setErrorMsg('Could not switch audio output device.');
+    }
+  }, []);
+
+  // Enumerate speaker/audio output devices when supported during active calls
+  useEffect(() => {
+    if (phase !== 'connected' && phase !== 'connecting') return;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    const canSetSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
+    if (!canSetSink) return;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((devices) => {
+        setAudioOutputs(devices.filter((d) => d.kind === 'audiooutput'));
+      })
+      .catch(() => {});
+  }, [phase]);
+
+  // Network quality monitor via WebRTC getStats() every 3 seconds
+  useEffect(() => {
+    if (phase !== 'connected') {
+      setNetworkQuality('unknown');
+      prevStatsRef.current = null;
+      return;
+    }
+    const timer = setInterval(async () => {
+      const pc = pcRef.current;
+      if (!pc) return;
+      try {
+        const stats = await pc.getStats();
+        let rttMs: number | null = null;
+        let packetsLost = 0;
+        let packetsReceived = 0;
+        stats.forEach((report) => {
+          if (report.type === 'candidate-pair' && (report.state === 'succeeded' || report.nominated)) {
+            if (typeof report.currentRoundTripTime === 'number') {
+              rttMs = report.currentRoundTripTime * 1000;
+            }
+          }
+          if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.kind === 'video')) {
+            packetsLost += Number(report.packetsLost || 0);
+            packetsReceived += Number(report.packetsReceived || 0);
+          }
+        });
+        let lossPct = 0;
+        if (prevStatsRef.current) {
+          const dLost = Math.max(0, packetsLost - prevStatsRef.current.lost);
+          const dRecv = Math.max(0, packetsReceived - prevStatsRef.current.received);
+          const total = dLost + dRecv;
+          if (total > 0) lossPct = (dLost / total) * 100;
+        }
+        prevStatsRef.current = { lost: packetsLost, received: packetsReceived };
+        if (rttMs === null && packetsReceived === 0) {
+          setNetworkQuality('unknown');
+        } else if ((rttMs ?? 0) < 180 && lossPct < 2) {
+          setNetworkQuality('good');
+        } else if ((rttMs ?? 0) < 400 && lossPct < 6) {
+          setNetworkQuality('fair');
+        } else {
+          setNetworkQuality('poor');
+        }
+      } catch {
+        // ignore transient stats error
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [phase]);
+
+  // Sync native Picture-in-Picture events
+  useEffect(() => {
+    const videoEl = remoteVideoRef.current;
+    if (!videoEl) return;
+    const onEnter = () => setIsPipActive(true);
+    const onLeave = () => setIsPipActive(false);
+    videoEl.addEventListener('enterpictureinpicture', onEnter);
+    videoEl.addEventListener('leavepictureinpicture', onLeave);
+    return () => {
+      videoEl.removeEventListener('enterpictureinpicture', onEnter);
+      videoEl.removeEventListener('leavepictureinpicture', onLeave);
+    };
+  }, [mode, phase]);
+
   const toggleFullscreen = useCallback(async () => {
     const next = !isFullscreen;
     setIsMinimized(false);
@@ -757,6 +997,57 @@ export function ChatCallOverlay() {
       }
 
       if (sig.type === 'offer') {
+        // In-call renegotiation offer (seamless live audio <-> video switching without reconnect)
+        if (sig.renegotiate && sig.callId === callIdRef.current && pcRef.current && sig.sdp) {
+          try {
+            const pc = pcRef.current;
+            if (pc.signalingState !== 'stable') {
+              const myId = getMyUserId();
+              if (myId > sig.fromUserId) {
+                await pc.setLocalDescription({ type: 'rollback' });
+              } else {
+                return;
+              }
+            }
+            if (sig.mode === 'audio') {
+              // Peer switched back to audio-only: stop local video tracks cleanly too
+              pc.getSenders()
+                .filter((s) => s.track?.kind === 'video')
+                .forEach((s) => {
+                  try {
+                    pc.removeTrack(s);
+                  } catch {
+                    // ignore
+                  }
+                });
+              localStreamRef.current?.getVideoTracks().forEach((t) => {
+                localStreamRef.current?.removeTrack(t);
+                t.stop();
+              });
+              setMode('audio');
+              setCamOff(false);
+            } else if (sig.mode === 'video') {
+              setMode('video');
+            }
+            await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+            await flushPendingIce();
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await postSignal({
+              toUserId: sig.fromUserId,
+              callId: sig.callId,
+              type: 'answer',
+              mode: sig.mode || modeRef.current,
+              renegotiate: true,
+              sdp: { type: answer.type, sdp: answer.sdp },
+            });
+            attachStreams();
+          } catch {
+            setErrorMsg('Video switch renegotiation failed — audio remains active.');
+          }
+          return;
+        }
+
         // Polite-peer glare resolution when both friends call each other simultaneously
         if (phaseRef.current === 'outgoing' && peerIdRef.current === sig.fromUserId) {
           const myId = getMyUserId();
@@ -807,12 +1098,16 @@ export function ChatCallOverlay() {
             await pcRef.current.setRemoteDescription(new RTCSessionDescription(sig.sdp));
             await flushPendingIce();
             logPerf('answer_applied', callPerfStartRef.current);
-            setPhase('connecting');
+            if (!sig.renegotiate && phaseRef.current !== 'connected') {
+              setPhase('connecting');
+            }
             attachStreams();
           }
         } catch {
-          setErrorMsg('Failed to connect call.');
-          cleanupCall();
+          if (!sig.renegotiate) {
+            setErrorMsg('Failed to connect call.');
+            cleanupCall();
+          }
         }
         return;
       }
@@ -1146,13 +1441,45 @@ export function ChatCallOverlay() {
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[#E2E8F0] truncate">{peerName}</p>
-                    <p className={`text-xs font-mono ${phase === 'reconnecting' ? 'text-[#E6CFA8]' : 'text-[#A8D8E8]'}`}>
-                      {callStatusLabel}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className={`text-xs font-mono ${phase === 'reconnecting' ? 'text-[#E6CFA8]' : 'text-[#A8D8E8]'}`}>
+                        {callStatusLabel}
+                      </p>
+                      {phase === 'connected' && networkQuality !== 'unknown' && (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${
+                            networkQuality === 'good'
+                              ? 'text-[#6EE7B7] border-[#6EE7B7]/30 bg-[#6EE7B7]/10'
+                              : networkQuality === 'fair'
+                                ? 'text-[#E6CFA8] border-[#E6CFA8]/30 bg-[#E6CFA8]/10'
+                                : 'text-[#F29B9B] border-[#F29B9B]/30 bg-[#F29B9B]/10'
+                          }`}
+                          title={`Connection quality: ${networkQuality}`}
+                        >
+                          <Signal className="w-3 h-3" />
+                          <span className="capitalize">{networkQuality}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {mode === 'video' && typeof document !== 'undefined' && document.pictureInPictureEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => void togglePictureInPicture()}
+                      className={`p-2 rounded-lg transition-colors cursor-pointer ${
+                        isPipActive
+                          ? 'text-[#7C9BFF] bg-[#7C9BFF]/15'
+                          : 'text-[#94A3B8] hover:text-[#E2E8F0] hover:bg-[#202A3D]'
+                      }`}
+                      title="Picture-in-Picture"
+                      aria-label="Toggle Picture-in-Picture"
+                    >
+                      <PictureInPicture2 className="w-4 h-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setIsMinimized(true)}
@@ -1251,7 +1578,7 @@ export function ChatCallOverlay() {
                   {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
 
-                {mode === 'video' && (
+                {mode === 'video' ? (
                   <>
                     <button
                       type="button"
@@ -1276,7 +1603,65 @@ export function ChatCallOverlay() {
                     >
                       <SwitchCamera className="w-4 h-4" />
                     </button>
+
+                    <button
+                      type="button"
+                      disabled={isSwitchingMode}
+                      onClick={() => void switchToAudioOnly()}
+                      className="px-3 h-11 rounded-full flex items-center justify-center gap-1.5 border bg-[#202A3D] border-white/[0.10] text-[11px] font-semibold text-[#A8D8E8] hover:bg-[#2B3750] disabled:opacity-40 transition-colors cursor-pointer"
+                      title="Switch to audio only without disconnecting"
+                      aria-label="Switch to audio only"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Audio</span>
+                    </button>
                   </>
+                ) : (
+                  phase === 'connected' && (
+                    <button
+                      type="button"
+                      disabled={isSwitchingMode}
+                      onClick={() => void switchToVideo()}
+                      className="px-3.5 h-11 rounded-full flex items-center justify-center gap-1.5 border bg-[#7C9BFF]/15 border-[#7C9BFF]/35 text-[11px] font-semibold text-[#7C9BFF] hover:bg-[#7C9BFF]/25 disabled:opacity-40 transition-colors cursor-pointer"
+                      title="Switch to video call without disconnecting"
+                      aria-label="Switch to video call"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      <span>{isSwitchingMode ? 'Switching...' : 'Video'}</span>
+                    </button>
+                  )
+                )}
+
+                {audioOutputs.length > 1 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setSpeakerMenuOpen((v) => !v)}
+                      className="w-11 h-11 rounded-full flex items-center justify-center border bg-[#202A3D] border-white/[0.10] text-[#E2E8F0] hover:bg-[#2B3750] transition-colors cursor-pointer"
+                      title="Audio output device"
+                      aria-label="Select audio output"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                    {speakerMenuOpen && (
+                      <div className="absolute bottom-full mb-2 right-0 w-56 rounded-xl border border-white/[0.12] bg-[#171E2E] p-1.5 shadow-2xl z-20 space-y-0.5">
+                        {audioOutputs.map((dev, i) => (
+                          <button
+                            key={dev.deviceId || i}
+                            type="button"
+                            onClick={() => void handleSelectAudioOutput(dev.deviceId)}
+                            className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] truncate transition-colors cursor-pointer ${
+                              selectedAudioOutputId === dev.deviceId
+                                ? 'bg-[#7C9BFF]/20 text-[#7C9BFF] font-semibold'
+                                : 'text-[#E2E8F0] hover:bg-[#202A3D]'
+                            }`}
+                          >
+                            {dev.label || `Speaker ${i + 1}`}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <button

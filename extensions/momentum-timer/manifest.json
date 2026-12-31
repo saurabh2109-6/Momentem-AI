@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Momentum Study Timer",
+  "version": "1.0.0",
+  "description": "User-controlled floating study timer synced with your Momentum workspace. Displays across websites only after you enable it.",
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Momentum Timer"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://momentem-ai-frontend.vercel.app/*",
+        "http://localhost:3000/*"
+      ],
+      "js": ["content-momentum.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content-overlay.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

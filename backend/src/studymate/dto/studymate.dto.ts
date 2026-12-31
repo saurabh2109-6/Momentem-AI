@@ -329,3 +329,18 @@ export class StudyAssistantDto {
   @IsArray()
   history?: Array<{ role: 'user' | 'model'; text: string }>;
 }
+
+export class ExtractAiImageDto {
+  @IsString()
+  @IsNotEmpty()
+  dataUrl!: string;
+
+  @IsOptional()
+  @IsIn(SUPPORTED_LANGUAGE_CODES)
+  language?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  promptHint?: string;
+}

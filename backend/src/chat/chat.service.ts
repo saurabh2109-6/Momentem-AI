@@ -17,6 +17,7 @@ export interface CallSignalPayload {
   sdp?: any;
   candidate?: any;
   candidates?: any[];
+  renegotiate?: boolean;
   createdAt: string;
 }
 
@@ -331,20 +332,31 @@ export class ChatService {
    */
   async sendMessage(userId: string, roomId: string, dto: SendMessageDto) {
     const isMedia = Boolean(dto.isMedia && dto.mediaUrl);
-    const isViewOnce = Boolean(isMedia && dto.isViewOnce);
+    const mediaType: 'image' | 'file' | 'audio' | null = isMedia
+      ? dto.mediaType || (dto.mediaUrl?.startsWith('data:audio/') ? 'audio' : dto.mediaUrl?.startsWith('data:image/') ? 'image' : 'file')
+      : null;
+    const isViewOnce = Boolean(isMedia && mediaType === 'image' && dto.isViewOnce);
     if (isMedia && dto.mediaUrl) {
-      if (dto.mediaUrl.length > 2_500_000) {
-        throw new BadRequestException('Image is too large. Please choose a smaller photo.');
+      if (dto.mediaUrl.length > 3_500_000) {
+        throw new BadRequestException('Attachment is too large (max ~2.5 MB).');
       }
-      if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(dto.mediaUrl) && !/^https:\/\//i.test(dto.mediaUrl)) {
-        throw new BadRequestException('Unsupported image format.');
+      const allowedDataUrl =
+        /^data:(image\/(jpeg|jpg|png|webp|gif)|audio\/(webm|ogg|mp4|mpeg|wav)|application\/pdf|text\/plain|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword);/i.test(
+          dto.mediaUrl,
+        );
+      if (!allowedDataUrl && !/^https:\/\//i.test(dto.mediaUrl)) {
+        throw new BadRequestException('Unsupported file format.');
       }
     }
     const lastTextLabel = isViewOnce
       ? '📷 View-once photo'
-      : isMedia
-        ? '📷 Photo'
-        : '🔒 Encrypted Message';
+      : mediaType === 'audio'
+        ? '🎤 Voice message'
+        : mediaType === 'file'
+          ? `📎 ${dto.fileName || 'Document'}`
+          : isMedia
+            ? '📷 Photo'
+            : '🔒 Encrypted Message';
 
     if (this.prisma.isFallbackMode) {
       const rooms = this.prisma.getMockChatRooms();
@@ -370,8 +382,17 @@ export class ChatService {
         nonce: dto.nonce,
         isMedia,
         mediaUrl: isMedia ? dto.mediaUrl || null : null,
+        mediaType,
+        fileName: dto.fileName || null,
+        fileSize: dto.fileSize ?? null,
+        audioDurationSec: dto.audioDurationSec ?? null,
         isViewOnce,
         viewedBy: [] as string[],
+        replyToId: dto.replyToId || null,
+        reactions: {} as Record<string, string[]>,
+        editedAt: null as string | null,
+        isPinned: false,
+        readBy: [userId] as string[],
         sentAt,
       };
       messages.push(newMessage);
@@ -383,6 +404,7 @@ export class ChatService {
         encryptedBody: dto.encryptedBody,
         nonce: dto.nonce,
         isMedia,
+        mediaType,
         isViewOnce,
         senderId: userId,
         senderName,
@@ -424,6 +446,7 @@ export class ChatService {
     const id = crypto.randomUUID();
     const now = new Date();
     const sentAt = now.toISOString();
+    const readByInit = [userId];
 
     const lastMessage = {
       messageId: id,
@@ -431,6 +454,7 @@ export class ChatService {
       encryptedBody: dto.encryptedBody,
       nonce: dto.nonce,
       isMedia,
+      mediaType,
       isViewOnce,
       senderId: userId,
       senderName,
@@ -439,8 +463,9 @@ export class ChatService {
 
     await Promise.all([
       this.prisma.$executeRawUnsafe(
-        `INSERT INTO "ChatMessage" ("id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "isViewOnce", "viewedBy", "sentAt")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '[]', $9)`,
+        `INSERT INTO "ChatMessage"
+          ("id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "mediaType", "fileName", "fileSize", "audioDurationSec", "isViewOnce", "viewedBy", "replyToId", "reactions", "isPinned", "readBy", "sentAt")
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'[]',$13,'{}',FALSE,$14,$15)`,
         id,
         roomId,
         userId,
@@ -448,7 +473,13 @@ export class ChatService {
         dto.nonce,
         isMedia,
         isMedia ? dto.mediaUrl || null : null,
+        mediaType,
+        dto.fileName || null,
+        dto.fileSize ?? null,
+        dto.audioDurationSec ?? null,
         isViewOnce,
+        dto.replyToId || null,
+        JSON.stringify(readByInit),
         now,
       ),
       this.prisma.$executeRawUnsafe(
@@ -467,8 +498,17 @@ export class ChatService {
       nonce: dto.nonce,
       isMedia,
       mediaUrl: isMedia ? dto.mediaUrl || null : null,
+      mediaType,
+      fileName: dto.fileName || null,
+      fileSize: dto.fileSize ?? null,
+      audioDurationSec: dto.audioDurationSec ?? null,
       isViewOnce,
       viewedBy: [] as string[],
+      replyToId: dto.replyToId || null,
+      reactions: {} as Record<string, string[]>,
+      editedAt: null as string | null,
+      isPinned: false,
+      readBy: readByInit,
       sentAt,
     };
 
@@ -675,12 +715,186 @@ export class ChatService {
     return { deleted: true, roomId, messageId, lastMessage };
   }
 
+  private normalizeMsgRow(m: any, userId: string) {
+    let viewedBy: string[] = [];
+    let readBy: string[] = [];
+    let reactions: Record<string, string[]> = {};
+    try {
+      const p = JSON.parse(m.viewedBy || '[]');
+      if (Array.isArray(p)) viewedBy = p;
+    } catch { /* ignore */ }
+    try {
+      const p = JSON.parse(m.readBy || '[]');
+      if (Array.isArray(p)) readBy = p;
+    } catch { /* ignore */ }
+    try {
+      const p = JSON.parse(m.reactions || '{}');
+      if (p && typeof p === 'object' && !Array.isArray(p)) reactions = p;
+    } catch { /* ignore */ }
+    const isViewOnce = Boolean(m.isViewOnce);
+    return {
+      ...m,
+      isViewOnce,
+      isPinned: Boolean(m.isPinned),
+      mediaUrl: isViewOnce && m.senderId === userId ? null : m.mediaUrl,
+      mediaType: m.mediaType || (m.isMedia ? 'image' : null),
+      viewedBy,
+      readBy,
+      reactions,
+      editedAt: m.editedAt instanceof Date ? m.editedAt.toISOString() : m.editedAt || null,
+      sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
+    };
+  }
+
+  async editMessage(userId: string, roomId: string, messageId: string, dto: { encryptedBody: string; nonce: string }) {
+    if (this.prisma.isFallbackMode) throw new NotFoundException('Message not found');
+    const [roomRows, msgRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<Array<any>>('SELECT "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1', roomId),
+      this.prisma.$queryRawUnsafe<Array<any>>('SELECT "id", "senderId", "isMedia" FROM "ChatMessage" WHERE "id" = $1 AND "roomId" = $2 LIMIT 1', messageId, roomId),
+    ]);
+    if (!roomRows?.[0]) throw new NotFoundException('Chat room not found');
+    const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
+    if (!participants.includes(userId)) throw new ForbiddenException('Not authorized');
+    if (!msgRows?.[0]) throw new NotFoundException('Message not found');
+    if (msgRows[0].senderId !== userId) throw new ForbiddenException('You can only edit your own messages');
+
+    const now = new Date();
+    const updatedRows = await this.prisma.$queryRawUnsafe<Array<any>>(
+      'UPDATE "ChatMessage" SET "encryptedBody" = $1, "nonce" = $2, "editedAt" = $3 WHERE "id" = $4 AND "roomId" = $5 RETURNING *',
+      dto.encryptedBody,
+      dto.nonce,
+      now,
+      messageId,
+      roomId,
+    );
+    const payload = this.normalizeMsgRow(updatedRows[0], userId);
+    this.battlesGateway?.emitChatMessageUpdated(participants, payload);
+    return payload;
+  }
+
+  async toggleReaction(userId: string, roomId: string, messageId: string, emoji: string) {
+    if (this.prisma.isFallbackMode) throw new NotFoundException('Message not found');
+    const [roomRows, msgRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<Array<any>>('SELECT "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1', roomId),
+      this.prisma.$queryRawUnsafe<Array<any>>('SELECT "id", "reactions" FROM "ChatMessage" WHERE "id" = $1 AND "roomId" = $2 LIMIT 1', messageId, roomId),
+    ]);
+    if (!roomRows?.[0]) throw new NotFoundException('Chat room not found');
+    const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
+    if (!participants.includes(userId)) throw new ForbiddenException('Not authorized');
+    if (!msgRows?.[0]) throw new NotFoundException('Message not found');
+
+    let reactions: Record<string, string[]> = {};
+    try {
+      reactions = JSON.parse(msgRows[0].reactions || '{}') || {};
+    } catch {
+      reactions = {};
+    }
+    const cleanEmoji = emoji.trim().slice(0, 12);
+    const currentList = Array.isArray(reactions[cleanEmoji]) ? reactions[cleanEmoji] : [];
+    const nextList = currentList.includes(userId)
+      ? currentList.filter((id) => id !== userId)
+      : [...currentList, userId];
+    if (nextList.length === 0) delete reactions[cleanEmoji];
+    else reactions[cleanEmoji] = nextList;
+
+    await this.prisma.$executeRawUnsafe(
+      'UPDATE "ChatMessage" SET "reactions" = $1 WHERE "id" = $2 AND "roomId" = $3',
+      JSON.stringify(reactions),
+      messageId,
+      roomId,
+    );
+    const payload = { roomId, messageId, reactions };
+    this.battlesGateway?.emitChatMessageUpdated(participants, payload);
+    return payload;
+  }
+
+  async togglePin(userId: string, roomId: string, messageId: string) {
+    if (this.prisma.isFallbackMode) throw new NotFoundException('Message not found');
+    const [roomRows, msgRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<Array<any>>('SELECT "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1', roomId),
+      this.prisma.$queryRawUnsafe<Array<any>>('SELECT "id", "isPinned" FROM "ChatMessage" WHERE "id" = $1 AND "roomId" = $2 LIMIT 1', messageId, roomId),
+    ]);
+    if (!roomRows?.[0]) throw new NotFoundException('Chat room not found');
+    const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
+    if (!participants.includes(userId)) throw new ForbiddenException('Not authorized');
+    if (!msgRows?.[0]) throw new NotFoundException('Message not found');
+
+    const nextPinned = !Boolean(msgRows[0].isPinned);
+    await this.prisma.$executeRawUnsafe(
+      'UPDATE "ChatMessage" SET "isPinned" = $1 WHERE "id" = $2 AND "roomId" = $3',
+      nextPinned,
+      messageId,
+      roomId,
+    );
+    const payload = { roomId, messageId, isPinned: nextPinned };
+    this.battlesGateway?.emitChatMessageUpdated(participants, payload);
+    return payload;
+  }
+
+  async markRoomRead(userId: string, roomId: string) {
+    if (this.prisma.isFallbackMode) return { ok: true };
+    const roomRows = await this.prisma.$queryRawUnsafe<Array<any>>(
+      'SELECT "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1',
+      roomId,
+    );
+    if (!roomRows?.[0]) return { ok: false };
+    const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
+    if (!participants.includes(userId)) throw new ForbiddenException('Not authorized');
+
+    const unreadRows = await this.prisma.$queryRawUnsafe<Array<{ id: string; readBy: string }>>(
+      'SELECT "id", "readBy" FROM "ChatMessage" WHERE "roomId" = $1 AND "senderId" <> $2 ORDER BY "sentAt" DESC LIMIT 60',
+      roomId,
+      userId,
+    );
+    const toUpdate: Array<{ id: string; readBy: string }> = [];
+    for (const r of unreadRows) {
+      let arr: string[] = [];
+      try {
+        arr = JSON.parse(r.readBy || '[]');
+        if (!Array.isArray(arr)) arr = [];
+      } catch {
+        arr = [];
+      }
+      if (!arr.includes(userId)) {
+        arr.push(userId);
+        toUpdate.push({ id: r.id, readBy: JSON.stringify(arr) });
+      }
+    }
+    if (toUpdate.length > 0) {
+      await Promise.all(
+        toUpdate.map((u) =>
+          this.prisma.$executeRawUnsafe(
+            'UPDATE "ChatMessage" SET "readBy" = $1 WHERE "id" = $2',
+            u.readBy,
+            u.id,
+          ),
+        ),
+      );
+    }
+    const readAt = new Date().toISOString();
+    this.battlesGateway?.emitChatRoomRead(participants, { roomId, userId, readAt });
+    return { ok: true, updated: toUpdate.length, readAt };
+  }
+
+  async emitTyping(userId: string, roomId: string, isTyping: boolean) {
+    if (this.prisma.isFallbackMode) return { ok: true };
+    const roomRows = await this.prisma.$queryRawUnsafe<Array<any>>(
+      'SELECT "participants" FROM "ChatRoom" WHERE "id" = $1 LIMIT 1',
+      roomId,
+    );
+    if (!roomRows?.[0]) return { ok: false };
+    const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
+    if (!participants.includes(userId)) throw new ForbiddenException('Not authorized');
+    this.battlesGateway?.emitChatTyping(participants, { roomId, userId, isTyping });
+    return { ok: true };
+  }
+
   /**
-   * Lists historical messages in a room (supports `since` ISO incremental sync and
-   * `syncMeta=true` lightweight metadata reconciliation without re-sending media blobs).
+   * Lists historical messages in a room (supports `since`, `before` pagination, and `syncMeta=true`).
    */
-  async listMessages(userId: string, roomId: string, since?: string, syncMeta = false) {
+  async listMessages(userId: string, roomId: string, since?: string, syncMeta = false, before?: string) {
     const parsedSince = since && !Number.isNaN(new Date(since).getTime()) ? new Date(since) : null;
+    const parsedBefore = before && !Number.isNaN(new Date(before).getTime()) ? new Date(before) : null;
 
     if (this.prisma.isFallbackMode) {
       const rooms = this.prisma.getMockChatRooms();
@@ -693,15 +907,21 @@ export class ChatService {
       let messages = this.prisma.getMockChatMessages().filter((m) => m.roomId === roomId);
       if (parsedSince) {
         messages = messages.filter((m: any) => new Date(m.sentAt).getTime() > parsedSince.getTime());
+      } else if (parsedBefore) {
+        messages = messages.filter((m: any) => new Date(m.sentAt).getTime() < parsedBefore.getTime());
       }
       messages.sort((a: any, b: any) => String(a.sentAt).localeCompare(String(b.sentAt)));
-      const sliced = parsedSince ? messages : messages.slice(-150);
+      const sliced = parsedSince ? messages : messages.slice(-60);
       if (syncMeta) {
         return sliced.map((m: any) => ({
           id: m.id,
           senderId: m.senderId,
           isMedia: Boolean(m.isMedia),
           isViewOnce: Boolean(m.isViewOnce),
+          isPinned: Boolean(m.isPinned),
+          reactions: m.reactions || {},
+          readBy: Array.isArray(m.readBy) ? m.readBy : [],
+          editedAt: m.editedAt || null,
           viewedBy: Array.isArray(m.viewedBy) ? m.viewedBy : [],
           sentAt: m.sentAt,
         }));
@@ -724,74 +944,56 @@ export class ChatService {
 
     if (syncMeta) {
       const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-        'SELECT "id", "senderId", "isMedia", "isViewOnce", "viewedBy", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 150',
+        'SELECT "id", "senderId", "isMedia", "isViewOnce", "isPinned", "reactions", "readBy", "editedAt", "viewedBy", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 120',
         roomId,
       );
       return rows.reverse().map((m) => {
         let viewedBy: string[] = [];
-        try {
-          viewedBy = JSON.parse(m.viewedBy || '[]');
-        } catch {
-          viewedBy = [];
-        }
+        let readBy: string[] = [];
+        let reactions: Record<string, string[]> = {};
+        try { viewedBy = JSON.parse(m.viewedBy || '[]'); } catch { /* ignore */ }
+        try { readBy = JSON.parse(m.readBy || '[]'); } catch { /* ignore */ }
+        try { reactions = JSON.parse(m.reactions || '{}') || {}; } catch { /* ignore */ }
         return {
           id: m.id,
           senderId: m.senderId,
           isMedia: Boolean(m.isMedia),
           isViewOnce: Boolean(m.isViewOnce),
+          isPinned: Boolean(m.isPinned),
+          reactions,
+          readBy: Array.isArray(readBy) ? readBy : [],
+          editedAt: m.editedAt instanceof Date ? m.editedAt.toISOString() : m.editedAt || null,
           viewedBy: Array.isArray(viewedBy) ? viewedBy : [],
           sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
         };
       });
     }
+
+    const MSG_COLS = '"id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "mediaType", "fileName", "fileSize", "audioDurationSec", "isViewOnce", "viewedBy", "replyToId", "reactions", "editedAt", "isPinned", "readBy", "sentAt"';
 
     if (parsedSince) {
       const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-        'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "isViewOnce", "viewedBy", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 AND "sentAt" > $2 ORDER BY "sentAt" ASC LIMIT 100',
+        `SELECT ${MSG_COLS} FROM "ChatMessage" WHERE "roomId" = $1 AND "sentAt" > $2 ORDER BY "sentAt" ASC LIMIT 100`,
         roomId,
         parsedSince,
       );
-      return rows.map((m) => {
-        let viewedBy: string[] = [];
-        try {
-          viewedBy = JSON.parse(m.viewedBy || '[]');
-        } catch {
-          viewedBy = [];
-        }
-        const isViewOnce = Boolean(m.isViewOnce);
-        return {
-          ...m,
-          isViewOnce,
-          mediaUrl: isViewOnce && m.senderId === userId ? null : m.mediaUrl,
-          viewedBy: Array.isArray(viewedBy) ? viewedBy : [],
-          sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
-        };
-      });
+      return rows.map((m) => this.normalizeMsgRow(m, userId));
+    }
+
+    if (parsedBefore) {
+      const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
+        `SELECT ${MSG_COLS} FROM "ChatMessage" WHERE "roomId" = $1 AND "sentAt" < $2 ORDER BY "sentAt" DESC LIMIT 40`,
+        roomId,
+        parsedBefore,
+      );
+      return rows.reverse().map((m) => this.normalizeMsgRow(m, userId));
     }
 
     const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
-      'SELECT "id", "roomId", "senderId", "encryptedBody", "nonce", "isMedia", "mediaUrl", "isViewOnce", "viewedBy", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 150',
+      `SELECT ${MSG_COLS} FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 60`,
       roomId,
     );
-
-    return rows
-      .reverse()
-      .map((m) => {
-        let viewedBy: string[] = [];
-        try {
-          viewedBy = JSON.parse(m.viewedBy || '[]');
-        } catch {
-          viewedBy = [];
-        }
-        const isViewOnce = Boolean(m.isViewOnce);
-        return {
-          ...m,
-          isViewOnce,
-          mediaUrl: isViewOnce && m.senderId === userId ? null : m.mediaUrl,
-          viewedBy: Array.isArray(viewedBy) ? viewedBy : [],
-          sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
-        };
-      });
+    return rows.reverse().map((m) => this.normalizeMsgRow(m, userId));
   }
 
   /**
@@ -852,6 +1054,7 @@ export class ChatService {
       sdp?: any;
       candidate?: any;
       candidates?: any[];
+      renegotiate?: boolean;
     },
   ) {
     if (!body?.toUserId || !body?.callId || !body?.type) {
@@ -866,8 +1069,8 @@ export class ChatService {
     let fromAvatarUrl: string | null = null;
     const callCacheKey = `call_auth:${body.callId}`;
 
-    // Fast path for mid-call ICE / answer / hangup using short-lived call authorization cache
-    const canTryFastPath = body.type !== 'offer' && !this.prisma.isFallbackMode;
+    // Fast path for mid-call ICE / answer / hangup / renegotiate using short-lived call auth cache
+    const canTryFastPath = (body.type !== 'offer' || Boolean(body.renegotiate)) && !this.prisma.isFallbackMode;
     if (canTryFastPath) {
       try {
         const cached = await this.prisma.$queryRawUnsafe<Array<{ value: string }>>(
@@ -975,6 +1178,7 @@ export class ChatService {
       sdp: body.sdp ?? undefined,
       candidate: body.candidate ?? undefined,
       candidates: batchedCandidates,
+      renegotiate: Boolean(body.renegotiate),
       createdAt: new Date().toISOString(),
     };
 
@@ -987,6 +1191,7 @@ export class ChatService {
         candidate: signal.candidate ?? null,
         candidates: signal.candidates ?? null,
         fromAvatarUrl: signal.fromAvatarUrl ?? null,
+        renegotiate: Boolean(signal.renegotiate),
       });
       await this.prisma.$executeRawUnsafe(
         `INSERT INTO "CallSignal" ("id", "callId", "fromUserId", "fromName", "toUserId", "type", "mode", "payload", "createdAt")
@@ -1066,6 +1271,7 @@ export class ChatService {
             sdp: extra.sdp ?? undefined,
             candidate: extra.candidate ?? undefined,
             candidates: Array.isArray(extra.candidates) ? extra.candidates : undefined,
+            renegotiate: Boolean(extra.renegotiate),
             createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
           };
         });
