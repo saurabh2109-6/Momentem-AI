@@ -357,10 +357,10 @@ function ChallengesPageContent() {
       subtitle="Pick an opponent, configure your round, and compete live"
     >
       <div className="space-y-6 min-w-0">
-        {/* Compact Top Stats Strip */}
+        {/* Compact 3D Top Stats Strip */}
         <div className="grid grid-cols-3 gap-3 sm:gap-4">
-          <div className="rounded-2xl border border-white/[0.08] bg-[#171E2E] px-4 py-3.5 flex items-center gap-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#7C9BFF]/30">
-            <div className="w-9 h-9 rounded-xl bg-[#6EE7B7]/12 border border-[#6EE7B7]/25 flex items-center justify-center text-[#6EE7B7] shrink-0 hidden sm:flex">
+          <div className="rounded-2xl surface-3d px-4 py-3.5 flex items-center gap-3 transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#7C9BFF]/32">
+            <div className="w-9 h-9 rounded-xl surface-3d-well flex items-center justify-center text-[#6EE7B7] shrink-0 hidden sm:flex">
               <Users className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -377,13 +377,13 @@ function ChallengesPageContent() {
           <button
             type="button"
             onClick={() => setInviteTab('incoming')}
-            className={`text-left rounded-2xl border px-4 py-3.5 flex items-center gap-3 transition-all duration-300 hover:-translate-y-0.5 cursor-pointer ${
+            className={`text-left rounded-2xl px-4 py-3.5 flex items-center gap-3 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
               inviteTab === 'incoming'
-                ? 'bg-[#202A3D] border-[#7C9BFF]/35'
-                : 'bg-[#171E2E] border-white/[0.08] hover:border-[#7C9BFF]/30'
+                ? 'surface-3d-active'
+                : 'surface-3d hover:border-[#7C9BFF]/32'
             }`}
           >
-            <div className="w-9 h-9 rounded-xl bg-[#7C9BFF]/14 border border-[#7C9BFF]/25 flex items-center justify-center text-[#7C9BFF] shrink-0 hidden sm:flex">
+            <div className="w-9 h-9 rounded-xl surface-3d-well flex items-center justify-center text-[#7C9BFF] shrink-0 hidden sm:flex">
               <Inbox className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -393,7 +393,7 @@ function ChallengesPageContent() {
               <p className="font-display text-lg sm:text-xl font-bold text-[#E2E8F0] leading-tight tabular-nums flex items-center gap-2">
                 <AnimatedCounter value={pendingIncomingCount} />
                 {pendingIncomingCount > 0 && (
-                  <span className="w-2 h-2 rounded-full bg-[#F6C87E] shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-[#E6CFA8] shrink-0" />
                 )}
               </p>
             </div>
@@ -402,13 +402,13 @@ function ChallengesPageContent() {
           <button
             type="button"
             onClick={() => setInviteTab('sent')}
-            className={`text-left rounded-2xl border px-4 py-3.5 flex items-center gap-3 transition-all duration-300 hover:-translate-y-0.5 cursor-pointer ${
+            className={`text-left rounded-2xl px-4 py-3.5 flex items-center gap-3 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${
               inviteTab === 'sent'
-                ? 'bg-[#202A3D] border-[#7C9BFF]/35'
-                : 'bg-[#171E2E] border-white/[0.08] hover:border-[#7C9BFF]/30'
+                ? 'surface-3d-active'
+                : 'surface-3d hover:border-[#7C9BFF]/32'
             }`}
           >
-            <div className="w-9 h-9 rounded-xl bg-[#A8D8E8]/12 border border-[#A8D8E8]/25 flex items-center justify-center text-[#A8D8E8] shrink-0 hidden sm:flex">
+            <div className="w-9 h-9 rounded-xl surface-3d-well flex items-center justify-center text-[#A8D8E8] shrink-0 hidden sm:flex">
               <Swords className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -756,12 +756,10 @@ function ChallengesPageContent() {
 
                 {/* Bottom CTA */}
                 <div className="pt-4 border-t border-white/[0.08]">
-                  <motion.button
+                  <button
                     type="submit"
-                    whileHover={{ y: submitting ? 0 : -1 }}
-                    whileTap={{ scale: submitting ? 1 : 0.98 }}
                     disabled={submitting}
-                    className="btn-shimmer w-full h-12 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-sm font-extrabold tracking-[0.08em] uppercase flex items-center justify-center gap-2 disabled:opacity-55 cursor-pointer"
+                    className="btn-3d-primary w-full h-12 rounded-xl text-sm font-extrabold tracking-[0.08em] uppercase flex items-center justify-center gap-2 disabled:opacity-55 cursor-pointer"
                   >
                     {submitting ? (
                       <>
@@ -774,7 +772,7 @@ function ChallengesPageContent() {
                         Challenge Friend
                       </>
                     )}
-                  </motion.button>
+                  </button>
                 </div>
               </>
             )}

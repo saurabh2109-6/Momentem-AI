@@ -7,6 +7,7 @@ import { Loader2, Play, Sparkles } from 'lucide-react';
 import { api } from '@/utils/api';
 import { StudyMateShell } from '@/components/StudyMateShell';
 import { LanguageSelector } from '@/components/LanguageSelector';
+import { MomentumLoader3D } from '@/components/ui/Depth3D';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { normalizeQuestionLanguage, type SupportedLanguageCode } from '@/utils/i18n';
 import {
@@ -439,12 +440,10 @@ function SoloQuizSetupInner() {
             </label>
           </div>
 
-          <motion.button
+          <button
             type="submit"
             disabled={generating}
-            whileHover={{ y: generating ? 0 : -1 }}
-            whileTap={{ scale: generating ? 1 : 0.95 }}
-            className="btn-shimmer w-full sm:w-auto px-7 h-11 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+            className="btn-3d-primary w-full sm:w-auto px-7 h-11 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
           >
             {generating ? (
               <>
@@ -457,7 +456,7 @@ function SoloQuizSetupInner() {
                 Generate &amp; Start Quiz ({effectiveLanguage === 'hi' ? 'हिन्दी' : 'English'})
               </>
             )}
-          </motion.button>
+          </button>
         </form>
       </div>
     </StudyMateShell>
@@ -469,7 +468,7 @@ export default function SoloQuizSetupPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-[#0F141E]">
-          <Loader2 className="w-6 h-6 animate-spin text-[#7C9BFF]" />
+          <MomentumLoader3D label="Loading Solo Practice..." />
         </div>
       }
     >

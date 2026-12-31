@@ -371,12 +371,12 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
           />
         </div>
 
-        {/* Right Task Card */}
+        {/* Right 3D Layered Task Card */}
         <div
-          className={`relative rounded-2xl border p-4 transition-all ${
+          className={`relative rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 ${
             isCompleted
-              ? 'bg-[#131A27]/80 border-[#6EE7B7]/25'
-              : 'bg-[#171E2E] border-[#FFFFFF]/10 hover:border-[#7C9BFF]/35 hover:bg-[#1C2538]'
+              ? 'surface-3d-well border-[#6EE7B7]/25'
+              : 'surface-3d hover:border-[#7C9BFF]/38'
           }`}
         >
           <span
@@ -710,12 +710,10 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
         </div>
       </div>
 
-      <motion.button
+      <button
         type="submit"
-        whileHover={{ y: -1 }}
-        whileTap={{ scale: 0.985 }}
         disabled={isSavingGoal}
-        className="w-full h-11 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(124,155,255,0.22)] transition-colors disabled:opacity-50 cursor-pointer"
+        className="btn-3d-primary w-full h-11 rounded-xl text-xs font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
       >
         {isSavingGoal ? (
           <>
@@ -728,7 +726,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
             ADD TO MY DAY
           </>
         )}
-      </motion.button>
+      </button>
     </form>
   );
 
@@ -1098,7 +1096,7 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                   transition={{ duration: 0.2 }}
                   className="space-y-5"
                 >
-                  <div className="p-5 rounded-2xl bg-[#0F141E]/70 border border-[#FFFFFF]/10 space-y-4">
+                  <div className="p-5 rounded-2xl surface-3d space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <span className="text-[10px] font-display uppercase tracking-[0.18em] text-[#7C9BFF]">
@@ -1113,15 +1111,15 @@ export function CalendarWorkspace<T extends CalendarGoal>(props: CalendarWorkspa
                       </span>
                     </div>
 
-                    <div className="h-2 rounded-full bg-[#171E2E] overflow-hidden">
+                    <div className="h-2.5 rounded-full surface-3d-well overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#7C9BFF] to-[#6EE7B7] transition-all duration-500"
+                        className="h-full rounded-full bg-gradient-to-r from-[#7C9BFF] via-[#A8D8E8] to-[#6EE7B7] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-500"
                         style={{ width: `${pastPct}%` }}
                       />
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-                      <div className="p-2.5 rounded-xl bg-[#131A27] border border-[#FFFFFF]/08">
+                      <div className="p-2.5 rounded-xl surface-3d-well">
                         <p className="font-display text-lg font-bold text-[#E2E8F0] tabular-nums">
                           {allPastGoals.length}
                         </p>

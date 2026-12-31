@@ -51,6 +51,7 @@ import { unlockAudio, requestNotificationPermission } from '@/utils/sounds';
 import { UnifiedSidebar, type DashboardViewId } from '@/components/UnifiedSidebar';
 import { CalendarWorkspace } from '@/components/CalendarWorkspace';
 import { AuroraBackground, AnimatedCounter, AnimatedProgressBar } from '@/components/ui/MotionPrimitives';
+import { DepthRingChart, MomentumLoader3D } from '@/components/ui/Depth3D';
 import {
   SlidingDateStrip,
   StatCard,
@@ -1967,9 +1968,8 @@ export default function DashboardPage() {
           )}
 
           {isInitialLoading ? (
-            <div className="glass-panel p-12 rounded-3xl border border-white/10 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-6 h-6 text-primary" />
-              <p className="text-xs text-muted-foreground">Loading your planner workspace...</p>
+            <div className="surface-3d rounded-3xl p-6">
+              <MomentumLoader3D label="Loading your Momentum workspace..." />
             </div>
           ) : (
             <AnimatePresence mode="wait">
@@ -1983,40 +1983,50 @@ export default function DashboardPage() {
                   transition={{ duration: 0.25 }}
                   className="space-y-6"
                 >
-                  {/* Momentum Architectural Workspace Header (NO exam/topic selector on dashboard) */}
-                  <div className="border-b border-white/[0.1] pb-7 space-y-6">
-                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-                      <div className="space-y-2 min-w-0">
-                        <p className="text-[11px] font-display uppercase tracking-[0.26em] text-[#7C9BFF]">
-                          Momentum Workspace
-                        </p>
-                        <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#E2E8F0] tracking-tight truncate">
-                          Welcome back, {formatFirstName(profileDisplayName || profileName, 'Student')}.
-                        </h3>
-                        <p className="text-xs sm:text-sm text-[#94A3B8]">
-                          Track daily momentum, keep streaks alive, and step into your next quiz or battle.
-                        </p>
+                  {/* Momentum 3D Architectural Workspace Header (NO exam/topic selector on dashboard) */}
+                  <div className="rounded-3xl surface-3d p-5 sm:p-7 space-y-6">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+                      <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+                        <DepthRingChart
+                          value={todayPct}
+                          max={100}
+                          size={86}
+                          strokeWidth={8}
+                          tone={todayPct >= 80 ? 'mint' : 'blue'}
+                          className="hidden sm:inline-flex"
+                        />
+                        <div className="space-y-1.5 min-w-0">
+                          <p className="text-[11px] font-display uppercase tracking-[0.24em] text-[#A8D8E8]">
+                            Momentum Workspace
+                          </p>
+                          <h3 className="font-heading text-2xl sm:text-3xl font-bold text-[#E2E8F0] tracking-tight truncate">
+                            Welcome back, {formatFirstName(profileDisplayName || profileName, 'Student')}.
+                          </h3>
+                          <p className="text-xs sm:text-sm text-[#94A3B8]">
+                            Track daily momentum, keep streaks alive, and step into your next quiz or battle.
+                          </p>
+                        </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                         <Link
                           href="/studymate/solo"
-                          className="btn-shimmer inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#E2E8F0] text-[#0F141E] hover:bg-[#7C9BFF] text-xs font-bold transition-colors"
+                          className="btn-3d-light inline-flex items-center gap-1.5 px-4 h-9 rounded-xl text-xs font-bold"
                         >
                           <GraduationCap className="w-3.5 h-3.5" />
                           Solo Practice
                         </Link>
                         <Link
                           href="/studymate/challenges"
-                          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-white/[0.14] bg-[#131A27] hover:border-[#7C9BFF]/50 text-[#E2E8F0] text-xs font-semibold transition-colors"
+                          className="btn-3d-secondary inline-flex items-center gap-1.5 px-4 h-9 rounded-xl text-xs font-semibold"
                         >
                           <Swords className="w-3.5 h-3.5 text-[#7C9BFF]" />
                           Quiz Battle
                         </Link>
                         <Link
                           href="/studymate/ai"
-                          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-[#FFFFFF]/12 bg-[#131A27] hover:border-[#7C9BFF]/45 text-[#E2E8F0] text-xs font-semibold transition-colors"
+                          className="btn-3d-secondary inline-flex items-center gap-1.5 px-4 h-9 rounded-xl text-xs font-semibold"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-[#93AEFF]" />
+                          <Sparkles className="w-3.5 h-3.5 text-[#A8D8E8]" />
                           AI Assistant
                         </Link>
                       </div>
@@ -2025,8 +2035,8 @@ export default function DashboardPage() {
                     <AnimatedProgressBar
                       value={todayPct}
                       max={100}
-                      tone="primary"
-                      heightClass="h-[3px]"
+                      tone="arctic"
+                      heightClass="h-2"
                       label="Daily Focus Progress"
                       sublabel={`${todayDoneCount} / ${todayGoalsAll.length} completed · ${todayPct}%`}
                       delay={0.05}

@@ -104,7 +104,7 @@ export function StudyMateShell({
             <div className="flex items-center gap-2.5 flex-wrap">
               {headerAction}
               {xp !== null && (
-                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-[#E6CFA8]/25 bg-[#171E2E] text-xs font-semibold text-[#E6CFA8] tabular-nums">
+                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-xl surface-3d-elevated border-[#E6CFA8]/25 text-xs font-semibold text-[#E6CFA8] tabular-nums transition-transform duration-200 hover:-translate-y-0.5">
                   <Zap className="w-3.5 h-3.5 text-[#E6CFA8]" />
                   {xp.toLocaleString()} XP
                 </div>

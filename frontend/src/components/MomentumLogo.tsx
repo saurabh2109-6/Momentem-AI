@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 
 interface MomentumLogoProps {
   showWordmark?: boolean;
@@ -37,6 +37,10 @@ export function MomentumLogo({
   const prefersReducedMotion = useReducedMotion();
   const px = MARK_PX[size];
   const uid = `mm-${size}-${animated ? 'a' : 's'}`;
+  const rx = useMotionValue(0);
+  const ry = useMotionValue(0);
+  const srx = useSpring(rx, { stiffness: 320, damping: 22 });
+  const sry = useSpring(ry, { stiffness: 320, damping: 22 });
 
   const mark = (
     <svg
@@ -92,10 +96,22 @@ export function MomentumLogo({
   const wrappedMark =
     animated && !prefersReducedMotion ? (
       <motion.span
-        className="inline-flex items-center justify-center"
-        whileHover={{ scale: 1.05, rotateY: 10 }}
+        className="inline-flex items-center justify-center drop-shadow-[0_8px_16px_rgba(2,6,14,0.65)]"
+        style={{ rotateX: srx, rotateY: sry, transformPerspective: 420, transformStyle: 'preserve-3d' }}
+        whileHover={{ scale: 1.07 }}
+        whileTap={{ scale: 0.94 }}
+        onPointerMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+          const y = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+          ry.set(x * 26);
+          rx.set(-y * 26);
+        }}
+        onPointerLeave={() => {
+          rx.set(0);
+          ry.set(0);
+        }}
         transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-        style={{ transformPerspective: 400 }}
       >
         {mark}
       </motion.span>

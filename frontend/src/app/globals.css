@@ -122,22 +122,161 @@ h1, h2, h3, h4 {
   letter-spacing: -0.02em;
 }
 
-/* Soft Midnight Indigo architectural surfaces */
+/* Soft Midnight Indigo + Arctic Blue architectural 3D surfaces */
 .glass-panel {
-  background: linear-gradient(170deg, rgba(23, 30, 46, 0.96) 0%, rgba(19, 26, 39, 0.98) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), var(--mm-shadow-card);
+  background: linear-gradient(168deg, rgba(27, 35, 53, 0.94) 0%, rgba(19, 26, 39, 0.98) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.085);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.10),
+    inset 0 -1px 0 rgba(3, 6, 14, 0.52),
+    0 18px 38px -16px rgba(2, 6, 14, 0.72),
+    0 4px 12px -2px rgba(2, 6, 14, 0.42);
 }
 
 .glass-card {
-  background: #171E2E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(170deg, #1b2436 0%, #151c2b 100%);
+  border: 1px solid rgba(226, 232, 240, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.08),
+    inset 0 -1px 0 rgba(3, 6, 14, 0.45),
+    0 12px 26px -12px rgba(2, 6, 14, 0.62);
 }
 
 .glass-surface-elevated {
-  background: linear-gradient(165deg, rgba(32, 42, 61, 0.96) 0%, rgba(23, 30, 46, 0.98) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), var(--mm-shadow-elevated);
+  background: linear-gradient(165deg, rgba(38, 49, 71, 0.95) 0%, rgba(23, 30, 46, 0.98) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.14),
+    inset 0 -1px 0 rgba(3, 6, 14, 0.58),
+    0 22px 46px -16px rgba(2, 6, 14, 0.78),
+    0 6px 14px -2px rgba(2, 6, 14, 0.48);
+}
+
+/* Tactile 3D Layer System — Soft Midnight Indigo + Arctic Blue */
+.surface-3d {
+  background: linear-gradient(165deg, rgba(28, 37, 56, 0.95) 0%, rgba(20, 26, 40, 0.98) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.11),
+    inset 0 -1px 0 rgba(3, 6, 14, 0.55),
+    0 16px 32px -14px rgba(2, 6, 14, 0.72),
+    0 3px 8px -2px rgba(2, 6, 14, 0.42);
+}
+
+.surface-3d-elevated {
+  background: linear-gradient(162deg, rgba(38, 50, 74, 0.94) 0%, rgba(23, 31, 47, 0.98) 100%);
+  border: 1px solid rgba(168, 216, 232, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.16),
+    inset 0 -1px 0 rgba(3, 6, 14, 0.6),
+    0 20px 38px -16px rgba(2, 6, 14, 0.78),
+    0 4px 12px -2px rgba(2, 6, 14, 0.46);
+}
+
+.surface-3d-well {
+  background: linear-gradient(180deg, rgba(10, 14, 22, 0.92) 0%, rgba(16, 22, 34, 0.88) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.06);
+  box-shadow:
+    inset 0 2px 6px rgba(2, 6, 14, 0.72),
+    inset 0 -1px 0 rgba(226, 232, 240, 0.06);
+}
+
+.surface-3d-active {
+  background: linear-gradient(165deg, rgba(39, 53, 80, 0.98) 0%, rgba(28, 38, 58, 0.98) 100%);
+  border: 1px solid rgba(124, 155, 255, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(168, 216, 232, 0.28),
+    inset 0 -1px 0 rgba(4, 8, 16, 0.5),
+    0 10px 22px -10px rgba(124, 155, 255, 0.32),
+    0 2px 6px rgba(2, 6, 14, 0.45);
+}
+
+/* Tactile 3D Beveled Keycap Buttons */
+.btn-3d-primary {
+  background: linear-gradient(180deg, #8DA8FF 0%, #6E8EF2 100%);
+  color: #0F141E;
+  border: 1px solid rgba(226, 232, 240, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 3px 0 #3C56B0,
+    0 10px 22px -6px rgba(124, 155, 255, 0.38);
+  transition: transform 0.14s var(--mm-ease), box-shadow 0.14s var(--mm-ease), filter 0.18s ease;
+}
+.btn-3d-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 4px 0 #3C56B0,
+    0 14px 26px -6px rgba(124, 155, 255, 0.44);
+}
+.btn-3d-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 1px 0 #3C56B0,
+    0 4px 10px -4px rgba(124, 155, 255, 0.28);
+}
+
+.btn-3d-secondary {
+  background: linear-gradient(180deg, #212C41 0%, #171F30 100%);
+  color: #E2E8F0;
+  border: 1px solid rgba(226, 232, 240, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.10),
+    0 3px 0 #0B101A,
+    0 8px 18px -6px rgba(2, 6, 14, 0.62);
+  transition: transform 0.14s var(--mm-ease), box-shadow 0.14s var(--mm-ease), border-color 0.2s ease;
+}
+.btn-3d-secondary:hover:not(:disabled) {
+  border-color: rgba(124, 155, 255, 0.36);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.14),
+    0 4px 0 #0B101A,
+    0 12px 22px -6px rgba(2, 6, 14, 0.68);
+}
+.btn-3d-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 232, 240, 0.06),
+    0 1px 0 #0B101A,
+    0 3px 8px -2px rgba(2, 6, 14, 0.52);
+}
+
+.btn-3d-light {
+  background: linear-gradient(180deg, #F1F5F9 0%, #D9E2EC 100%);
+  color: #0F141E;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 3px 0 #8A9BB0,
+    0 10px 22px -6px rgba(124, 155, 255, 0.22);
+  transition: transform 0.14s var(--mm-ease), box-shadow 0.14s var(--mm-ease), background 0.2s ease;
+}
+.btn-3d-light:hover:not(:disabled) {
+  background: linear-gradient(180deg, #98B2FF 0%, #7C9BFF 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 4px 0 #3C56B0,
+    0 14px 26px -6px rgba(124, 155, 255, 0.36);
+}
+.btn-3d-light:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #3C56B0,
+    0 4px 10px -4px rgba(124, 155, 255, 0.25);
+}
+
+@keyframes mmIsoFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateX(58deg) rotateZ(-36deg); }
+  50% { transform: translate3d(0, -6px, 0) rotateX(58deg) rotateZ(-36deg); }
+}
+
+.animate-iso-float {
+  animation: mmIsoFloat 5.2s ease-in-out infinite;
+  will-change: transform;
 }
 
 .glass-input {
@@ -278,6 +417,7 @@ h1, h2, h3, h4 {
     scroll-behavior: auto;
   }
   .animate-float,
+  .animate-iso-float,
   .animate-orbit-slow {
     animation: none !important;
   }

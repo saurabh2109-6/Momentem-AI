@@ -265,7 +265,7 @@ export function SpotlightCard({
       {...props}
       whileHover={hoverLift && !prefersReducedMotion ? { y: -4 } : undefined}
       transition={{ duration: 0.28, ease: MA_EASE }}
-      className={`group relative rounded-2xl border border-white/[0.08] bg-[#171E2E] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_12px_32px_rgba(4,8,16,0.38)] transition-colors hover:border-[#7C9BFF]/30 ${className}`}
+      className={`group relative rounded-2xl surface-3d transition-colors hover:border-[#7C9BFF]/32 ${className}`}
     >
       {children}
     </motion.div>
@@ -352,7 +352,7 @@ export function AnimatedProgressBar({
         aria-valuenow={Math.round(pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className={`relative w-full ${heightClass} rounded-full bg-[#0F141E]/85 border border-white/[0.06] overflow-hidden`}
+        className={`relative w-full ${heightClass} rounded-full surface-3d-well overflow-hidden`}
       >
         <motion.div
           initial={prefersReducedMotion ? { width: `${pct}%` } : { width: 0 }}
@@ -360,7 +360,7 @@ export function AnimatedProgressBar({
           transition={
             prefersReducedMotion ? { duration: 0 } : { duration: 0.65, delay, ease: MA_EASE }
           }
-          className={`h-full rounded-full ${palette.bar}`}
+          className={`h-full rounded-full ${palette.bar} shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_8px_rgba(124,155,255,0.28)]`}
         />
       </div>
     </div>

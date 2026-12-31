@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Loader2, X, type LucideIcon } from 'lucide-react';
 import { MA_EASE } from './MotionPrimitives';
+import { DepthCard, StudyPrism3D } from './Depth3D';
 
 /* -------------------------------------------------------------------------- */
 /*  Formatting helper — consistent capitalization for greetings & names       */
@@ -40,7 +41,7 @@ export function GradientButton({
     <button
       {...props}
       disabled={disabled || loading}
-      className={`btn-shimmer inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] px-5 h-10 text-sm font-bold text-[#0F141E] transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
+      className={`btn-3d-primary inline-flex items-center justify-center gap-2 rounded-xl px-5 h-10 text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
     >
       {loading && <Loader2 className="w-4 h-4 animate-spin" />}
       {children}
@@ -59,7 +60,7 @@ export function AnimatedButton({
     <button
       {...props}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.10] bg-[#171E2E] hover:border-[#7C9BFF]/35 hover:bg-[#202A3D] px-4 h-10 text-sm font-medium text-[#E2E8F0] transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
+      className={`btn-3d-secondary inline-flex items-center justify-center gap-2 rounded-xl px-4 h-10 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${className}`}
     >
       {loading && <Loader2 className="w-4 h-4 animate-spin" />}
       {children}
@@ -102,10 +103,10 @@ export function OptionPillGroup<T extends string | number>({
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(opt.value)}
-            className={`inline-flex items-center justify-center h-9 min-w-[52px] px-3.5 rounded-xl border text-xs font-semibold tabular-nums transition-all duration-200 active:scale-95 cursor-pointer ${
+            className={`inline-flex items-center justify-center h-9 min-w-[52px] px-3.5 rounded-xl border text-xs font-semibold tabular-nums transition-all duration-150 cursor-pointer ${
               selected
-                ? 'bg-[#7C9BFF] border-[#7C9BFF] text-[#0F141E] shadow-[0_6px_18px_rgba(124,155,255,0.22)]'
-                : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/35 hover:bg-[#202A3D]'
+                ? 'bg-gradient-to-b from-[#8DA8FF] to-[#6E8EF2] border-[#E2E8F0]/30 text-[#0F141E] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_3px_0_#3C56B0,0_8px_18px_rgba(124,155,255,0.28)] -translate-y-0.5 active:translate-y-0.5'
+                : 'surface-3d-well text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#7C9BFF]/35 hover:-translate-y-0.5 active:translate-y-0.5'
             }`}
           >
             {opt.label}
@@ -165,21 +166,21 @@ export function StatCard({
 }: StatCardProps) {
   const [textTone, lineTone] = STAT_LINES[accent].split(' ');
   return (
-    <div
-      className={`relative border-t border-white/[0.10] bg-transparent pt-4 pb-2 px-1 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#7C9BFF]/35 ${className}`}
-    >
-      <span className={`absolute top-0 left-0 w-7 h-[2px] ${lineTone}`} />
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-[11px] font-display uppercase tracking-[0.14em] text-[#94A3B8]">
+    <DepthCard maxTilt={4} className={`p-4 sm:p-5 h-full ${className}`}>
+      <span className={`absolute top-0 left-4 right-4 h-[2px] rounded-b-full opacity-75 ${lineTone}`} />
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <span className="text-[10.5px] font-display font-semibold uppercase tracking-[0.14em] text-[#94A3B8] pt-1">
           {label}
         </span>
-        <Icon className={`w-3.5 h-3.5 shrink-0 ${textTone}`} />
+        <div className={`w-8 h-8 rounded-xl surface-3d-well flex items-center justify-center shrink-0 ${textTone}`}>
+          <Icon className="w-4 h-4" />
+        </div>
       </div>
-      <div className="font-display text-2xl sm:text-3xl font-bold text-[#E2E8F0] tabular-nums tracking-tight">
+      <div className="font-display text-2xl sm:text-3xl font-bold text-[#E2E8F0] tabular-nums tracking-tight drop-shadow-[0_2px_6px_rgba(2,6,14,0.45)]">
         {value}
       </div>
-      {helper && <p className="mt-1 text-xs text-[#718096]">{helper}</p>}
-    </div>
+      {helper && <p className="mt-1.5 text-xs text-[#94A3B8]">{helper}</p>}
+    </DepthCard>
   );
 }
 
@@ -296,7 +297,7 @@ export function SlidingDateStrip({
 }) {
   return (
     <div
-      className={`rounded-2xl border border-white/[0.08] bg-[#171E2E] p-4 sm:p-5 space-y-4 shadow-[0_12px_32px_rgba(4,8,16,0.34)] ${className}`}
+      className={`rounded-2xl surface-3d p-4 sm:p-5 space-y-4 ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">{headerLeft}</div>
@@ -369,14 +370,14 @@ export function SlidingDateStrip({
                   key={d.dateStr}
                   type="button"
                   onClick={() => onSelectDate(d.dateStr)}
-                  className={`relative min-w-0 h-[90px] sm:h-[96px] rounded-xl sm:rounded-2xl border px-1 sm:px-2 pt-3 pb-2 flex flex-col items-center justify-between transition-all duration-200 active:scale-95 cursor-pointer ${
+                  className={`relative min-w-0 h-[90px] sm:h-[96px] rounded-xl sm:rounded-2xl border px-1 sm:px-2 pt-3 pb-2 flex flex-col items-center justify-between transition-all duration-150 cursor-pointer ${
                     isSelected
-                      ? 'bg-[#7C9BFF] border-[#7C9BFF] text-[#0F141E] shadow-[0_10px_24px_rgba(124,155,255,0.28)]'
+                      ? 'bg-gradient-to-b from-[#8DA8FF] to-[#6E8EF2] border-[#E2E8F0]/35 text-[#0F141E] -translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_4px_0_#3C56B0,0_14px_26px_rgba(124,155,255,0.32)] active:translate-y-0.5'
                       : d.isToday
-                      ? 'bg-[#202A3D] border-[#7C9BFF]/45 text-[#E2E8F0] hover:border-[#7C9BFF]/70'
+                      ? 'surface-3d-elevated border-[#7C9BFF]/45 text-[#E2E8F0] hover:-translate-y-0.5 hover:border-[#7C9BFF]/75 active:translate-y-0.5'
                       : isPast
-                      ? 'bg-[#131A27] border-white/[0.06] text-[#94A3B8] hover:bg-[#202A3D]/70 hover:text-[#E2E8F0]'
-                      : 'bg-[#131A27] border-white/[0.08] text-[#E2E8F0] hover:border-[#7C9BFF]/30 hover:bg-[#202A3D]'
+                      ? 'surface-3d-well border-white/[0.05] text-[#94A3B8] hover:text-[#E2E8F0] hover:-translate-y-0.5'
+                      : 'surface-3d text-[#E2E8F0] hover:border-[#7C9BFF]/35 hover:-translate-y-0.5 active:translate-y-0.5'
                   }`}
                 >
                   {/* Floating Today Pill */}
@@ -458,10 +459,10 @@ export function AchievementBadge({
 }) {
   return (
     <div
-      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium ${
+      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 ${
         unlocked
-          ? 'bg-[#202A3D] border-[#E6CFA8]/30 text-[#E2E8F0]'
-          : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] opacity-60'
+          ? 'surface-3d-elevated border-[#E6CFA8]/35 text-[#E2E8F0]'
+          : 'surface-3d-well text-[#94A3B8] opacity-65'
       }`}
     >
       <Icon className={`w-3.5 h-3.5 ${unlocked ? 'text-[#E6CFA8]' : 'text-[#718096]'}`} />
@@ -482,9 +483,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-white/[0.12] bg-[#131A27]/70 p-8 text-center space-y-3">
-      <div className="w-11 h-11 rounded-xl bg-[#202A3D] border border-white/[0.08] flex items-center justify-center text-[#7C9BFF] mx-auto">
-        <Icon className="w-5 h-5" />
+    <div className="rounded-2xl surface-3d-well p-8 text-center space-y-3">
+      <div className="flex justify-center">
+        <StudyPrism3D icon={<Icon className="w-5 h-5" />} />
       </div>
       <div className="space-y-1">
         <p className="font-heading text-sm font-semibold text-[#E2E8F0]">{title}</p>

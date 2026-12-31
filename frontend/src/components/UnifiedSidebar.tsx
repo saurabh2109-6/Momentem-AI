@@ -191,9 +191,9 @@ export function UnifiedSidebar({
             <motion.span
               layoutId={`mm-nav-pill-${scope}`}
               transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-              className="absolute inset-0 -z-10 rounded-xl bg-[#202A3D] border border-[#7C9BFF]/20"
+              className="absolute inset-0 -z-10 rounded-xl surface-3d-active"
             />
-            <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] bg-[#7C9BFF] rounded-full" />
+            <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] bg-gradient-to-b from-[#A8D8E8] to-[#7C9BFF] rounded-full shadow-[0_0_8px_rgba(124,155,255,0.55)]" />
           </>
         );
 
@@ -244,7 +244,7 @@ export function UnifiedSidebar({
   const renderFooter = (isCompact: boolean) => (
     <div className="mt-4 pt-3 border-t border-white/[0.08] space-y-2.5">
       {!isCompact ? (
-        <div className="p-3 rounded-xl border border-white/[0.08] bg-[#0F141E]/75 space-y-2">
+        <div className="p-3 rounded-xl surface-3d-elevated space-y-2">
           <div className="flex items-center gap-2.5">
             <UserAvatar
               name={effectiveDisplayName}
