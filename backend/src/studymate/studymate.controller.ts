@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Optional,
   UseGuards,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
@@ -16,6 +17,7 @@ import { GetUser } from '../auth/decorators/get-user.decorator';
 import { FriendsService } from '../friends/friends.service';
 import { ProfileService } from '../profile/profile.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CACHE_KEYS, CACHE_TTL, CacheService } from '../cache/cache.service';
 import { StudyCatalogService } from './study-catalog.service';
 import { StudyAiService } from './study-ai.service';
 import { StudyStatsService } from './study-stats.service';
@@ -48,6 +50,7 @@ export class StudyMateController {
     private readonly friendsService: FriendsService,
     private readonly profileService: ProfileService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: CacheService,
   ) {}
 
   @Get('languages')
@@ -57,6 +60,18 @@ export class StudyMateController {
 
   @Get('dashboard')
   async getDashboard(@GetUser('id') userId: string) {
+    const loadDashboard = async () => this.buildDashboardPayload(userId);
+    if (this.cache && !this.prisma.isFallbackMode) {
+      return this.cache.getOrSetCache(
+        CACHE_KEYS.dashboardStats(userId),
+        CACHE_TTL.dashboardSec,
+        loadDashboard,
+      );
+    }
+    return loadDashboard();
+  }
+
+  private async buildDashboardPayload(userId: string) {
     const [
       profile,
       recentQuizzes,

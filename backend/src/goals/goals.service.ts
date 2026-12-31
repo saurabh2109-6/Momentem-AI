@@ -1,11 +1,21 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CACHE_KEYS, CacheService } from '../cache/cache.service';
 import { CreateGoalDto, UpdateGoalDto } from './dto/create-goal.dto';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class GoalsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private cache?: CacheService,
+  ) {}
+
+  private invalidateAnalytics(userId: string) {
+    if (this.cache) {
+      void this.cache.deleteCache(CACHE_KEYS.dashboardAnalytics(userId));
+    }
+  }
 
   /**
    * Creates a new goal. Only present (today) and future dates are allowed.
@@ -49,7 +59,7 @@ export class GoalsService {
       return newGoal;
     }
 
-    return this.prisma.goal.create({
+    const created = await this.prisma.goal.create({
       data: {
         userId,
         title: dto.title,
@@ -63,6 +73,8 @@ export class GoalsService {
         endAt: new Date(dto.endAt),
       },
     });
+    this.invalidateAnalytics(userId);
+    return created;
   }
 
   /**
@@ -163,10 +175,12 @@ export class GoalsService {
 
     const dataUpdate = this.buildGoalUpdatePatch(dto, true);
 
-    return this.prisma.goal.update({
+    const updated = await this.prisma.goal.update({
       where: { id: goalId },
       data: dataUpdate,
     });
+    this.invalidateAnalytics(userId);
+    return updated;
   }
 
   /**
@@ -197,6 +211,7 @@ export class GoalsService {
     }
 
     await this.prisma.goal.delete({ where: { id: goalId } });
+    this.invalidateAnalytics(userId);
     return { message: 'Goal deleted successfully' };
   }
 

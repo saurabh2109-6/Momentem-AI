@@ -1,10 +1,14 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CACHE_KEYS, CACHE_TTL, CacheService } from '../cache/cache.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class ProfileService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private cache?: CacheService,
+  ) {}
 
   private formatStats(user: any, stats: any) {
     return {
@@ -32,6 +36,14 @@ export class ProfileService {
    * Retrieves a user profile by their user ID.
    */
   async getProfile(userId: string) {
+    const loader = async () => this.loadProfileUncached(userId);
+    if (this.cache && !this.prisma.isFallbackMode) {
+      return this.cache.getOrSetCache(CACHE_KEYS.userProfile(userId), CACHE_TTL.profileSec, loader);
+    }
+    return loader();
+  }
+
+  private async loadProfileUncached(userId: string) {
     if (this.prisma.isFallbackMode) {
       const profiles = this.prisma.getMockProfiles();
       const profile = profiles.find((p) => p.userId === userId);
@@ -162,6 +174,18 @@ export class ProfileService {
       where: { userId },
       data: profilePatch,
     });
+
+    if (this.cache) {
+      await this.cache.invalidateCache([
+        CACHE_KEYS.userProfile(userId),
+        CACHE_KEYS.dashboardStats(userId),
+      ]);
+      // Ensure updated avatar/displayName reflects promptly in friends lists & leaderboards
+      await Promise.all([
+        this.cache.invalidatePrefix('friends:list:'),
+        this.cache.invalidatePrefix('leaderboard:'),
+      ]);
+    }
 
     return this.getProfile(userId);
   }

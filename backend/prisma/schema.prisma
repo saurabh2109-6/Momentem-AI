@@ -110,6 +110,7 @@ model User {
 
   @@index([email])
   @@index([username])
+  @@index([deletedAt, xp])
 }
 
 model Profile {
@@ -147,6 +148,8 @@ model Friendship {
   @@unique([senderId, receiverId])
   @@index([senderId])
   @@index([receiverId])
+  @@index([senderId, status])
+  @@index([receiverId, status])
 }
 
 model Goal {
@@ -170,6 +173,8 @@ model Goal {
   reactions     Reaction[]
 
   @@index([userId])
+  @@index([userId, startAt])
+  @@index([userId, status])
 }
 
 model Habit {
@@ -385,6 +390,7 @@ model QuizAttempt {
 
   @@index([userId])
   @@index([quizId])
+  @@index([userId, status, completedAt])
 }
 
 model UserAnswer {
@@ -433,6 +439,8 @@ model Challenge {
   @@index([senderId])
   @@index([receiverId])
   @@index([status])
+  @@index([receiverId, status])
+  @@index([senderId, createdAt])
 }
 
 model Battle {
@@ -552,4 +560,7 @@ model UserStatistics {
   updatedAt             DateTime  @updatedAt
 
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([weeklyPeriodKey, weeklyXp])
+  @@index([monthlyPeriodKey, monthlyXp])
 }

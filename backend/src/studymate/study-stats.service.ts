@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { CACHE_KEYS, CACHE_TTL, CacheService } from '../cache/cache.service';
 import { computeLevelFromXp, getPeriodKeys } from './studymate.types';
 
 export interface PerformanceDelta {
@@ -19,7 +20,10 @@ export interface PerformanceDelta {
 export class StudyStatsService {
   private readonly logger = new Logger(StudyStatsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: CacheService,
+  ) {}
 
   /**
    * Atomically updates user XP, level, study streak, statistics, and evaluates achievements.
@@ -252,6 +256,18 @@ export class StudyStatsService {
       });
 
       return { newXp, newLevel, unlockedAchievements: unlocked };
+    }).then(async (result) => {
+      if (this.cache) {
+        await this.cache.invalidateCache([
+          CACHE_KEYS.userProfile(delta.userId),
+          CACHE_KEYS.dashboardStats(delta.userId),
+          CACHE_KEYS.leaderboard('global'),
+          CACHE_KEYS.leaderboard('weekly'),
+          CACHE_KEYS.leaderboard('monthly'),
+          CACHE_KEYS.leaderboard('friends', delta.userId),
+        ]);
+      }
+      return result;
     });
   }
 
@@ -417,63 +433,98 @@ export class StudyStatsService {
       return { scope, entries };
     }
 
-    let filterIds: string[] | undefined;
-    if (scope === 'friends') {
-      const links = await this.prisma.friendship.findMany({
+    const cacheKey = CACHE_KEYS.leaderboard(scope, userId);
+    const cacheTtl =
+      scope === 'friends' ? CACHE_TTL.leaderboardFriendsSec : CACHE_TTL.leaderboardGlobalSec;
+
+    const loadBoard = async () => {
+      let filterIds: string[] | undefined;
+      if (scope === 'friends') {
+        const links = await this.prisma.friendship.findMany({
+          where: {
+            status: 'ACCEPTED',
+            OR: [{ senderId: userId }, { receiverId: userId }],
+          },
+          select: { senderId: true, receiverId: true },
+        });
+        filterIds = Array.from(
+          new Set([userId, ...links.map((l) => (l.senderId === userId ? l.receiverId : l.senderId))]),
+        );
+      }
+
+      const users = await this.prisma.user.findMany({
         where: {
-          status: 'ACCEPTED',
-          OR: [{ senderId: userId }, { receiverId: userId }],
+          deletedAt: null,
+          ...(filterIds ? { id: { in: filterIds } } : {}),
         },
+        orderBy: scope === 'global' ? { xp: 'desc' } : undefined,
+        select: {
+          id: true,
+          username: true,
+          xp: true,
+          level: true,
+          currentStreak: true,
+          profile: { select: { displayName: true, avatarUrl: true } },
+          statistics: {
+            select: {
+              weeklyPeriodKey: true,
+              weeklyXp: true,
+              monthlyPeriodKey: true,
+              monthlyXp: true,
+              totalWins: true,
+              totalQuizzesCompleted: true,
+              averageAccuracy: true,
+            },
+          },
+        },
+        take: scope === 'global' ? 50 : 100,
       });
-      filterIds = Array.from(
-        new Set([userId, ...links.map((l) => (l.senderId === userId ? l.receiverId : l.senderId))]),
-      );
-    }
 
-    const users = await this.prisma.user.findMany({
-      where: {
-        deletedAt: null,
-        ...(filterIds ? { id: { in: filterIds } } : {}),
-      },
-      include: {
-        profile: true,
-        statistics: true,
-      },
-      take: 100,
-    });
-
-    const entries = users
-      .map((u) => {
-        const periodScore =
-          scope === 'weekly'
-            ? u.statistics?.weeklyPeriodKey === weeklyKey
-              ? u.statistics.weeklyXp
-              : 0
-            : scope === 'monthly'
-              ? u.statistics?.monthlyPeriodKey === monthlyKey
-                ? u.statistics.monthlyXp
+      const entries = users
+        .map((u) => {
+          const periodScore =
+            scope === 'weekly'
+              ? u.statistics?.weeklyPeriodKey === weeklyKey
+                ? u.statistics.weeklyXp
                 : 0
-              : u.xp;
-        return {
-          userId: u.id,
-          username: u.username,
-          displayName: u.profile?.displayName || u.username,
-          avatarUrl: u.profile?.avatarUrl || null,
-          level: u.level,
-          xp: periodScore,
-          totalXp: u.xp,
-          currentStreak: u.currentStreak,
-          totalWins: u.statistics?.totalWins ?? 0,
-          totalQuizzesCompleted: u.statistics?.totalQuizzesCompleted ?? 0,
-          averageAccuracy: u.statistics?.averageAccuracy ?? 0,
-          isCurrentUser: u.id === userId,
-        };
-      })
-      .sort((a, b) => b.xp - a.xp || b.totalWins - a.totalWins || b.averageAccuracy - a.averageAccuracy)
-      .slice(0, 50)
-      .map((entry, idx) => ({ rank: idx + 1, ...entry }));
+              : scope === 'monthly'
+                ? u.statistics?.monthlyPeriodKey === monthlyKey
+                  ? u.statistics.monthlyXp
+                  : 0
+                : u.xp;
+          return {
+            userId: u.id,
+            username: u.username,
+            displayName: u.profile?.displayName || u.username,
+            avatarUrl: u.profile?.avatarUrl || null,
+            level: u.level,
+            xp: periodScore,
+            totalXp: u.xp,
+            currentStreak: u.currentStreak,
+            totalWins: u.statistics?.totalWins ?? 0,
+            totalQuizzesCompleted: u.statistics?.totalQuizzesCompleted ?? 0,
+            averageAccuracy: u.statistics?.averageAccuracy ?? 0,
+          };
+        })
+        .sort((a, b) => b.xp - a.xp || b.totalWins - a.totalWins || b.averageAccuracy - a.averageAccuracy)
+        .slice(0, 50)
+        .map((entry, idx) => ({ rank: idx + 1, ...entry }));
 
-    return { scope, entries };
+      return { scope, entries };
+    };
+
+    // Never store user-specific isCurrentUser flag inside shared leaderboard cache
+    const base = this.cache
+      ? await this.cache.getOrSetCache(cacheKey, cacheTtl, loadBoard)
+      : await loadBoard();
+
+    return {
+      scope: base.scope,
+      entries: base.entries.map((entry) => ({
+        ...entry,
+        isCurrentUser: entry.userId === userId,
+      })),
+    };
   }
 
   async getAchievementsForUser(userId: string) {

@@ -1,11 +1,21 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CACHE_KEYS, CacheService } from '../cache/cache.service';
 import { CreateHabitDto, UpdateHabitDto, LogHabitDto } from './dto/create-habit.dto';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class HabitsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private cache?: CacheService,
+  ) {}
+
+  private invalidateAnalytics(userId: string) {
+    if (this.cache) {
+      void this.cache.deleteCache(CACHE_KEYS.dashboardAnalytics(userId));
+    }
+  }
 
   /**
    * Creates a new habit.
@@ -31,7 +41,7 @@ export class HabitsService {
       return newHabit;
     }
 
-    return this.prisma.habit.create({
+    const created = await this.prisma.habit.create({
       data: {
         userId,
         name: dto.name,
@@ -41,6 +51,8 @@ export class HabitsService {
         logs: {},
       },
     });
+    this.invalidateAnalytics(userId);
+    return created;
   }
 
   /**
@@ -113,10 +125,12 @@ export class HabitsService {
       throw new ForbiddenException('You are not authorized to update this habit');
     }
 
-    return this.prisma.habit.update({
+    const updated = await this.prisma.habit.update({
       where: { id: habitId },
       data: patch,
     });
+    this.invalidateAnalytics(userId);
+    return updated;
   }
 
   /**
@@ -147,6 +161,7 @@ export class HabitsService {
     }
 
     await this.prisma.habit.delete({ where: { id: habitId } });
+    this.invalidateAnalytics(userId);
     return { message: 'Habit deleted successfully' };
   }
 
@@ -195,6 +210,7 @@ export class HabitsService {
       });
     }
 
+    this.invalidateAnalytics(userId);
     return {
       habitId,
       date: dto.date,

@@ -54,12 +54,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       this.logger.log('Successfully connected to Neon PostgreSQL database.');
       this.isFallbackMode = false;
       try {
-        // Fast path: skip repeated DDL round-trips once schema_v2 is confirmed initialized
+        // Fast path: skip repeated DDL round-trips once schema_v3 is confirmed initialized
         let schemaReady = false;
         try {
           const rows = await this.$queryRawUnsafe<Array<{ value: string }>>(
             'SELECT "value" FROM "AppCache" WHERE "key" = $1 LIMIT 1',
-            'schema_v2_ready',
+            'schema_v3_ready',
           );
           schemaReady = rows?.[0]?.value === '1';
         } catch {
@@ -98,6 +98,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
           );
           await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_aitutor_user_created" ON "AiTutorMessage" ("userId", "createdAt");',
+          );
+          await this.$executeRawUnsafe(
             'CREATE TABLE IF NOT EXISTS "UserPresence" ("userId" TEXT PRIMARY KEY, "lastSeenAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
           );
           await this.$executeRawUnsafe(
@@ -106,9 +109,40 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           await this.$executeRawUnsafe(
             'CREATE INDEX IF NOT EXISTS "idx_callsignal_to_created" ON "CallSignal" ("toUserId", "createdAt");',
           );
+          // Verified composite indexes matching hot query WHERE + ORDER BY clauses
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_user_active_xp" ON "User" ("deletedAt", "xp" DESC);',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_friendship_sender_status" ON "Friendship" ("senderId", "status");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_friendship_receiver_status" ON "Friendship" ("receiverId", "status");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_goal_user_start" ON "Goal" ("userId", "startAt");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_goal_user_status" ON "Goal" ("userId", "status");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_quizattempt_user_status_done" ON "QuizAttempt" ("userId", "status", "completedAt" DESC);',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_challenge_receiver_status" ON "Challenge" ("receiverId", "status");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_challenge_sender_created" ON "Challenge" ("senderId", "createdAt" DESC);',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_userstats_weekly" ON "UserStatistics" ("weeklyPeriodKey", "weeklyXp" DESC);',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_userstats_monthly" ON "UserStatistics" ("monthlyPeriodKey", "monthlyXp" DESC);',
+          );
           await this.$executeRawUnsafe(
             'INSERT INTO "AppCache" ("key", "value", "expiresAt") VALUES ($1, $2, NULL) ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value";',
-            'schema_v2_ready',
+            'schema_v3_ready',
             '1',
           );
         }

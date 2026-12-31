@@ -1,10 +1,26 @@
-import { Injectable, NotFoundException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, ForbiddenException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CACHE_KEYS, CACHE_TTL, CacheService } from '../cache/cache.service';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class FriendsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private cache?: CacheService,
+  ) {}
+
+  private async invalidateFriendsCache(userA: string, userB: string) {
+    if (!this.cache) return;
+    await this.cache.invalidateCache([
+      CACHE_KEYS.friendsList(userA),
+      CACHE_KEYS.friendsList(userB),
+      CACHE_KEYS.leaderboard('friends', userA),
+      CACHE_KEYS.leaderboard('friends', userB),
+      CACHE_KEYS.dashboardStats(userA),
+      CACHE_KEYS.dashboardStats(userB),
+    ]);
+  }
 
   /**
    * Sends a friend request to a user via their unique Friend Code.
@@ -100,6 +116,7 @@ export class FriendsService {
             where: { id: existing.id },
             data: { status: 'ACCEPTED' },
           });
+          await this.invalidateFriendsCache(senderId, receiverId);
           return { message: 'Friend request accepted automatically', status: 'ACCEPTED' };
         }
       }
@@ -151,6 +168,7 @@ export class FriendsService {
       data: { status: 'ACCEPTED' },
     });
 
+    await this.invalidateFriendsCache(userId, senderId);
     return { message: 'Friend request accepted successfully' };
   }
 
@@ -253,6 +271,7 @@ export class FriendsService {
       });
     }
 
+    await this.invalidateFriendsCache(userId, friendId);
     return { message: 'User blocked successfully' };
   }
 
@@ -294,6 +313,7 @@ export class FriendsService {
       where: { id: friendship.id },
     });
 
+    await this.invalidateFriendsCache(userId, friendId);
     return { message: 'User unblocked successfully' };
   }
 
@@ -323,59 +343,92 @@ export class FriendsService {
         .filter((f) => f.userId);
     }
 
-    const friendships = await this.prisma.friendship.findMany({
-      where: {
-        OR: [{ senderId: userId }, { receiverId: userId }],
-        status: 'ACCEPTED',
-      },
-      include: {
-        sender: { include: { profile: true } },
-        receiver: { include: { profile: true } },
-      },
-    });
+    const loadFriends = async () => {
+      const friendSelect = {
+        id: true,
+        username: true,
+        profile: {
+          select: {
+            id: true,
+            displayName: true,
+            bio: true,
+            avatarUrl: true,
+            timezone: true,
+            country: true,
+            friendCode: true,
+          },
+        },
+      } as const;
 
-    const friendIds = friendships.map((f) => (f.senderId === userId ? f.receiverId : f.senderId));
-    const presenceMap = new Map<string, string>();
-    if (friendIds.length > 0) {
-      try {
-        const placeholders = friendIds.map((_, i) => `$${i + 1}`).join(',');
-        const pRows = await this.prisma.$queryRawUnsafe<Array<{ userId: string; lastSeenAt: Date }>>(
-          `SELECT "userId", "lastSeenAt" FROM "UserPresence" WHERE "userId" IN (${placeholders})`,
-          ...friendIds,
-        );
-        for (const row of pRows) {
-          presenceMap.set(
-            row.userId,
-            row.lastSeenAt instanceof Date ? row.lastSeenAt.toISOString() : String(row.lastSeenAt),
-          );
+      const friendships = await this.prisma.friendship.findMany({
+        where: {
+          OR: [{ senderId: userId }, { receiverId: userId }],
+          status: 'ACCEPTED',
+        },
+        select: {
+          senderId: true,
+          receiverId: true,
+          sender: { select: friendSelect },
+          receiver: { select: friendSelect },
+        },
+      });
+
+      const friendIds = friendships.map((f) => (f.senderId === userId ? f.receiverId : f.senderId));
+      const presenceMap = new Map<string, string>();
+      if (friendIds.length > 0) {
+        if (this.cache?.isExternalRedisActive()) {
+          const vals = await this.cache.mget(friendIds.map((id) => CACHE_KEYS.userPresence(id)));
+          friendIds.forEach((id, idx) => {
+            if (vals[idx]) presenceMap.set(id, vals[idx] as string);
+          });
+        } else {
+          try {
+            const placeholders = friendIds.map((_, i) => `$${i + 1}`).join(',');
+            const pRows = await this.prisma.$queryRawUnsafe<Array<{ userId: string; lastSeenAt: Date }>>(
+              `SELECT "userId", "lastSeenAt" FROM "UserPresence" WHERE "userId" IN (${placeholders})`,
+              ...friendIds,
+            );
+            for (const row of pRows) {
+              presenceMap.set(
+                row.userId,
+                row.lastSeenAt instanceof Date ? row.lastSeenAt.toISOString() : String(row.lastSeenAt),
+              );
+            }
+          } catch {
+            // Presence table may still be warming up
+          }
         }
-      } catch {
-        // Presence table may still be warming up
       }
+
+      const ONLINE_WINDOW_MS = 65_000;
+      const nowMs = Date.now();
+
+      return friendships.map((f) => {
+        const isSender = f.senderId === userId;
+        const friendUser = isSender ? f.receiver : f.sender;
+        const lastSeenAt = presenceMap.get(friendUser.id) || null;
+        const isOnline = lastSeenAt ? nowMs - new Date(lastSeenAt).getTime() <= ONLINE_WINDOW_MS : false;
+        return {
+          id: friendUser.profile?.id,
+          userId: friendUser.id,
+          displayName: friendUser.profile?.displayName || friendUser.username,
+          bio: friendUser.profile?.bio || null,
+          avatarUrl: friendUser.profile?.avatarUrl || null,
+          timezone: friendUser.profile?.timezone || 'UTC',
+          country: friendUser.profile?.country || null,
+          friendCode: friendUser.profile?.friendCode || '',
+          username: friendUser.username,
+          isOnline,
+          lastSeenAt,
+        };
+      });
+    };
+
+    if (this.cache && !this.prisma.isFallbackMode) {
+      // Short 15s TTL keeps friend lists snappy while keeping presence accurate
+      return this.cache.getOrSetCache(CACHE_KEYS.friendsList(userId), 15, loadFriends);
     }
-
-    const ONLINE_WINDOW_MS = 50_000;
-    const nowMs = Date.now();
-
-    return friendships.map((f) => {
-      const isSender = f.senderId === userId;
-      const friendUser = isSender ? f.receiver : f.sender;
-      const lastSeenAt = presenceMap.get(friendUser.id) || null;
-      const isOnline = lastSeenAt ? nowMs - new Date(lastSeenAt).getTime() <= ONLINE_WINDOW_MS : false;
-      return {
-        id: friendUser.profile?.id,
-        userId: friendUser.id,
-        displayName: friendUser.profile?.displayName || friendUser.username,
-        bio: friendUser.profile?.bio || null,
-        avatarUrl: friendUser.profile?.avatarUrl || null,
-        timezone: friendUser.profile?.timezone || 'UTC',
-        country: friendUser.profile?.country || null,
-        friendCode: friendUser.profile?.friendCode || '',
-        username: friendUser.username,
-        isOnline,
-        lastSeenAt,
-      };
-    });
+    return loadFriends();
   }
 
   /**
@@ -407,9 +460,20 @@ export class FriendsService {
         receiverId: userId,
         status: 'PENDING',
       },
-      include: {
+      select: {
+        senderId: true,
+        createdAt: true,
         sender: {
-          include: { profile: true },
+          select: {
+            username: true,
+            profile: {
+              select: {
+                displayName: true,
+                friendCode: true,
+                avatarUrl: true,
+              },
+            },
+          },
         },
       },
     });
@@ -459,6 +523,7 @@ export class FriendsService {
     }
 
     await this.prisma.friendship.delete({ where: { id: friendship.id } });
+    await this.invalidateFriendsCache(userId, friendId);
     return { message: 'Friend removed successfully' };
   }
 }

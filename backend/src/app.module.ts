@@ -17,6 +17,7 @@ import { ChatModule } from './chat/chat.module';
 import { AiModule } from './ai/ai.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
+import { StorageModule } from './storage/storage.module';
 import { StudyMateModule } from './studymate/studymate.module';
 
 @Module({
@@ -32,6 +33,7 @@ import { StudyMateModule } from './studymate/studymate.module';
     CacheModule,
     PrismaModule,
     RedisModule,
+    StorageModule,
     AuthModule,
     ProfileModule,
     FriendsModule,

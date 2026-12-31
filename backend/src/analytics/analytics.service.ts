@@ -1,9 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CACHE_KEYS, CACHE_TTL, CacheService } from '../cache/cache.service';
 
 @Injectable()
 export class AnalyticsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private cache?: CacheService,
+  ) {}
 
   private toIsoStringSafe(value: unknown): string | null {
     if (!value) return null;
@@ -20,6 +24,18 @@ export class AnalyticsService {
    * burnout risks, and success heatmaps.
    */
   async getUserAnalytics(userId: string) {
+    const compute = async () => this.computeUserAnalyticsUncached(userId);
+    if (this.cache && !this.prisma.isFallbackMode) {
+      return this.cache.getOrSetCache(
+        CACHE_KEYS.dashboardAnalytics(userId),
+        CACHE_TTL.analyticsSec,
+        compute,
+      );
+    }
+    return compute();
+  }
+
+  private async computeUserAnalyticsUncached(userId: string) {
     let goals: any[] = [];
     let habits: any[] = [];
 
@@ -28,8 +44,25 @@ export class AnalyticsService {
       habits = this.prisma.getMockHabits().filter((h) => h.userId === userId);
     } else {
       [goals, habits] = await Promise.all([
-        this.prisma.goal.findMany({ where: { userId } }),
-        this.prisma.habit.findMany({ where: { userId } }),
+        this.prisma.goal.findMany({
+          where: { userId },
+          select: {
+            status: true,
+            priority: true,
+            estimatedTime: true,
+            startAt: true,
+            endAt: true,
+            updatedAt: true,
+          },
+        }),
+        this.prisma.habit.findMany({
+          where: { userId },
+          select: {
+            logs: true,
+            currentStreak: true,
+            longestStreak: true,
+          },
+        }),
       ]);
     }
 
