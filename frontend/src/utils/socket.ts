@@ -12,8 +12,20 @@ export function getSocketBaseUrl(): string {
   );
 }
 
+/**
+ * Returns false on stateless Vercel serverless hosts unless an explicit
+ * NEXT_PUBLIC_SOCKET_URL is configured, avoiding wasted failing WS handshakes.
+ */
+export function isRealtimeSocketSupported(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (process.env.NEXT_PUBLIC_SOCKET_URL) return true;
+  const base = getSocketBaseUrl();
+  return !/\.vercel\.app(\/|$)/i.test(base);
+}
+
 export function getBattleSocket(): Socket | null {
   if (typeof window === 'undefined') return null;
+  if (!isRealtimeSocketSupported()) return null;
   const token = localStorage.getItem('momentum_token');
   const refreshToken = localStorage.getItem('momentum_refresh_token');
   if (!token && !refreshToken) return null;
@@ -30,11 +42,11 @@ export function getBattleSocket(): Socket | null {
       cb({ token: localStorage.getItem('momentum_token') || '' });
     },
     withCredentials: true,
-    // Prefer direct WebSocket transport (HTTP long-polling fails across stateless serverless instances)
     transports: ['websocket'],
     reconnection: true,
     reconnectionAttempts: 10,
-    reconnectionDelay: 1200,
+    reconnectionDelay: 800,
+    reconnectionDelayMax: 6000,
   });
 
   battleSocket.on('connect_error', async (err) => {

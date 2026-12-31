@@ -211,9 +211,9 @@ export default function ProfilePage() {
           <div className="rounded-2xl p-5 bg-[#171E2E] border border-white/[0.08] grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-[#0F141E] border border-white/[0.06]">
               <p className="text-[#94A3B8] flex items-center gap-1">
-                <Zap className="w-3.5 h-3.5 text-[#A78BFA]" /> Level &amp; XP
+                <Zap className="w-3.5 h-3.5 text-[#E6CFA8]" /> Level &amp; XP
               </p>
-              <p className="text-base font-extrabold text-[#A78BFA] mt-1">
+              <p className="text-base font-extrabold text-[#E6CFA8] mt-1">
                 Lv.{s.level} &middot; {s.xp}
               </p>
             </div>

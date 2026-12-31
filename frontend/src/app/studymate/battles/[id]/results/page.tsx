@@ -85,7 +85,7 @@ function difficultyBadge(level: string): string {
     case 'EASY':
       return 'bg-emerald-500/12 border-[#6EE7B7]/28 text-[#6EE7B7]';
     case 'HARD':
-      return 'bg-rose-500/12 border-rose-400/30 text-[#F29B9B]';
+      return 'bg-[#F29B9B]/12 border-[#F29B9B]/30 text-[#F29B9B]';
     default:
       return 'bg-amber-500/12 border-amber-400/30 text-[#F6C87E]';
   }
@@ -185,7 +185,7 @@ export default function BattleResultsPage() {
     >
       <div className="space-y-6 min-w-0">
         {error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]">
+          <div className="p-3 rounded-xl bg-[#F29B9B]/10 border border-[#F29B9B]/30 text-xs text-[#F29B9B]">
             {error}
           </div>
         )}
@@ -206,7 +206,7 @@ export default function BattleResultsPage() {
               className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,rgba(245,158,11,0.16),transparent_70%)]"
             />
             <div className="relative flex flex-col items-center text-center space-y-3">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 flex items-center justify-center  animate-float">
+              <div className="w-16 h-16 rounded-2xl bg-[#202A3D] border border-[#E6CFA8]/40 text-[#E6CFA8] flex items-center justify-center shadow-[0_12px_28px_rgba(4,8,16,0.45)] animate-float">
                 {data.battle.isDraw ? (
                   <Trophy className="w-8 h-8 text-white" />
                 ) : (
@@ -327,7 +327,7 @@ export default function BattleResultsPage() {
                         {p.correctCount}
                       </p>
                     </div>
-                    <div className="p-2 rounded-xl bg-rose-500/[0.07] border border-rose-400/15">
+                    <div className="p-2 rounded-xl bg-[#F29B9B]/[0.07] border border-[#F29B9B]/18">
                       <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
                         Missed
                       </p>
@@ -445,7 +445,7 @@ export default function BattleResultsPage() {
                             className={`p-3.5 rounded-xl border min-w-0 ${
                               ans?.isCorrect
                                 ? 'bg-emerald-500/[0.09] border-[#6EE7B7]/28'
-                                : 'bg-rose-500/[0.08] border-rose-500/25'
+                                : 'bg-[#F29B9B]/[0.08] border-[#F29B9B]/25'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -461,7 +461,7 @@ export default function BattleResultsPage() {
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
                                   ans?.isCorrect
                                     ? 'bg-[#6EE7B7]/16 text-[#6EE7B7]'
-                                    : 'bg-rose-500/20 text-[#F29B9B]'
+                                    : 'bg-[#F29B9B]/20 text-[#F29B9B]'
                                 }`}
                               >
                                 {ans?.isCorrect ? (

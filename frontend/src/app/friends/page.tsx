@@ -384,7 +384,7 @@ export default function FriendsPage() {
               <div className="grid grid-cols-4 gap-2 text-center p-2.5 rounded-xl bg-[#0F141E] border border-white/[0.06]">
                 <div>
                   <p className="text-[10px] text-[#718096]">Level</p>
-                  <p className="text-xs font-bold text-[#A78BFA]">{f.publicStats.level}</p>
+                  <p className="text-xs font-bold text-[#E6CFA8]">{f.publicStats.level}</p>
                 </div>
                 <div>
                   <p className="text-[10px] text-[#718096] flex items-center justify-center gap-0.5">

@@ -10,13 +10,22 @@ export interface CallSignalPayload {
   callId: string;
   fromUserId: string;
   fromName: string;
+  fromAvatarUrl?: string | null;
   toUserId: string;
   type: 'offer' | 'answer' | 'ice' | 'reject' | 'hangup';
   mode: 'audio' | 'video';
   sdp?: any;
   candidate?: any;
+  candidates?: any[];
   createdAt: string;
 }
+
+const DEFAULT_STUN_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:global.stun.twilio.com:3478' },
+];
 
 @Injectable()
 export class ChatService {
@@ -271,7 +280,18 @@ export class ChatService {
       if (recipientIds.length > 0) {
         const users = await this.prisma.user.findMany({
           where: { id: { in: recipientIds } },
-          include: { profile: true },
+          select: {
+            id: true,
+            username: true,
+            profile: {
+              select: {
+                id: true,
+                displayName: true,
+                avatarUrl: true,
+                friendCode: true,
+              },
+            },
+          },
         });
         users.forEach((u) => {
           profileByUserId.set(u.id, {
@@ -656,9 +676,10 @@ export class ChatService {
   }
 
   /**
-   * Lists historical messages in a room (supports optional `since` ISO timestamp for fast incremental sync).
+   * Lists historical messages in a room (supports `since` ISO incremental sync and
+   * `syncMeta=true` lightweight metadata reconciliation without re-sending media blobs).
    */
-  async listMessages(userId: string, roomId: string, since?: string) {
+  async listMessages(userId: string, roomId: string, since?: string, syncMeta = false) {
     const parsedSince = since && !Number.isNaN(new Date(since).getTime()) ? new Date(since) : null;
 
     if (this.prisma.isFallbackMode) {
@@ -674,7 +695,18 @@ export class ChatService {
         messages = messages.filter((m: any) => new Date(m.sentAt).getTime() > parsedSince.getTime());
       }
       messages.sort((a: any, b: any) => String(a.sentAt).localeCompare(String(b.sentAt)));
-      return parsedSince ? messages : messages.slice(-150);
+      const sliced = parsedSince ? messages : messages.slice(-150);
+      if (syncMeta) {
+        return sliced.map((m: any) => ({
+          id: m.id,
+          senderId: m.senderId,
+          isMedia: Boolean(m.isMedia),
+          isViewOnce: Boolean(m.isViewOnce),
+          viewedBy: Array.isArray(m.viewedBy) ? m.viewedBy : [],
+          sentAt: m.sentAt,
+        }));
+      }
+      return sliced;
     }
 
     const roomRows = await this.prisma.$queryRawUnsafe<Array<any>>(
@@ -688,6 +720,29 @@ export class ChatService {
     const participants: string[] = JSON.parse(roomRows[0].participants || '[]');
     if (!participants.includes(userId)) {
       throw new ForbiddenException('You are not authorized to view messages in this room');
+    }
+
+    if (syncMeta) {
+      const rows = await this.prisma.$queryRawUnsafe<Array<any>>(
+        'SELECT "id", "senderId", "isMedia", "isViewOnce", "viewedBy", "sentAt" FROM "ChatMessage" WHERE "roomId" = $1 ORDER BY "sentAt" DESC LIMIT 150',
+        roomId,
+      );
+      return rows.reverse().map((m) => {
+        let viewedBy: string[] = [];
+        try {
+          viewedBy = JSON.parse(m.viewedBy || '[]');
+        } catch {
+          viewedBy = [];
+        }
+        return {
+          id: m.id,
+          senderId: m.senderId,
+          isMedia: Boolean(m.isMedia),
+          isViewOnce: Boolean(m.isViewOnce),
+          viewedBy: Array.isArray(viewedBy) ? viewedBy : [],
+          sentAt: m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
+        };
+      });
     }
 
     if (parsedSince) {
@@ -740,8 +795,52 @@ export class ChatService {
   }
 
   /**
+   * Returns ICE server configuration from environment variables (never hardcoding
+   * private TURN credentials in frontend source code).
+   */
+  getIceServers() {
+    const iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+      ...DEFAULT_STUN_SERVERS,
+    ];
+    let turnConfigured = false;
+
+    const rawJson = process.env.ICE_SERVERS_JSON;
+    if (rawJson) {
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (Array.isArray(parsed)) {
+          for (const entry of parsed) {
+            if (entry?.urls) {
+              iceServers.push(entry);
+              const urlList = Array.isArray(entry.urls) ? entry.urls : [entry.urls];
+              if (urlList.some((u: string) => /^turns?:/i.test(String(u)))) {
+                turnConfigured = true;
+              }
+            }
+          }
+        }
+      } catch {
+        // ignore malformed env JSON
+      }
+    } else if (process.env.TURN_URL) {
+      const turnEntry: { urls: string[]; username?: string; credential?: string } = {
+        urls: process.env.TURN_URL.split(',').map((u) => u.trim()).filter(Boolean),
+      };
+      if (process.env.TURN_USERNAME) turnEntry.username = process.env.TURN_USERNAME;
+      if (process.env.TURN_CREDENTIAL) turnEntry.credential = process.env.TURN_CREDENTIAL;
+      if (turnEntry.urls.length > 0) {
+        iceServers.push(turnEntry);
+        turnConfigured = true;
+      }
+    }
+
+    return { iceServers, turnConfigured };
+  }
+
+  /**
    * Relays a WebRTC call signaling packet over Socket.IO AND queues it in
    * Postgres-backed cache so signaling succeeds even across separate serverless instances.
+   * Uses a short-lived call authorization cache so ICE batches skip redundant DB joins.
    */
   async sendCallSignal(
     fromUserId: string,
@@ -752,6 +851,7 @@ export class ChatService {
       mode?: 'audio' | 'video';
       sdp?: any;
       candidate?: any;
+      candidates?: any[];
     },
   ) {
     if (!body?.toUserId || !body?.callId || !body?.type) {
@@ -761,66 +861,132 @@ export class ChatService {
       throw new BadRequestException('Cannot call yourself');
     }
 
-    // Verify accepted friendship so non-friends cannot initiate calls
     let isFriend = false;
     let fromName = 'Someone';
+    let fromAvatarUrl: string | null = null;
+    const callCacheKey = `call_auth:${body.callId}`;
 
-    if (this.prisma.isFallbackMode) {
-      isFriend = this.prisma.getMockFriendships().some(
-        (f) =>
-          f.status === 'ACCEPTED' &&
-          ((f.senderId === fromUserId && f.receiverId === body.toUserId) ||
-            (f.senderId === body.toUserId && f.receiverId === fromUserId)),
-      );
-      const u = this.prisma.getMockUsers().find((x) => x.id === fromUserId);
-      const p = this.prisma.getMockProfiles().find((x) => x.userId === fromUserId);
-      fromName = p?.displayName || u?.username || fromName;
-    } else {
-      const [link, sender] = await Promise.all([
-        this.prisma.friendship.findFirst({
-          where: {
-            status: 'ACCEPTED',
-            OR: [
-              { senderId: fromUserId, receiverId: body.toUserId },
-              { senderId: body.toUserId, receiverId: fromUserId },
-            ],
-          },
-          select: { id: true },
-        }),
-        this.prisma.user.findUnique({
-          where: { id: fromUserId },
-          select: { username: true, profile: { select: { displayName: true } } },
-        }),
-      ]);
-      isFriend = Boolean(link);
-      fromName = sender?.profile?.displayName || sender?.username || fromName;
+    // Fast path for mid-call ICE / answer / hangup using short-lived call authorization cache
+    const canTryFastPath = body.type !== 'offer' && !this.prisma.isFallbackMode;
+    if (canTryFastPath) {
+      try {
+        const cached = await this.prisma.$queryRawUnsafe<Array<{ value: string }>>(
+          'SELECT "value" FROM "AppCache" WHERE "key" = $1 AND ("expiresAt" IS NULL OR "expiresAt" > NOW()) LIMIT 1',
+          callCacheKey,
+        );
+        if (cached?.[0]?.value) {
+          const parsed = JSON.parse(cached[0].value);
+          if (
+            Array.isArray(parsed.users) &&
+            parsed.users.includes(fromUserId) &&
+            parsed.users.includes(body.toUserId)
+          ) {
+            isFriend = true;
+            fromName = parsed.names?.[fromUserId] || fromName;
+            fromAvatarUrl = parsed.avatars?.[fromUserId] ?? null;
+          }
+        }
+      } catch {
+        // Fall through to full check
+      }
+    }
+
+    if (!isFriend) {
+      if (this.prisma.isFallbackMode) {
+        isFriend = this.prisma.getMockFriendships().some(
+          (f) =>
+            f.status === 'ACCEPTED' &&
+            ((f.senderId === fromUserId && f.receiverId === body.toUserId) ||
+              (f.senderId === body.toUserId && f.receiverId === fromUserId)),
+        );
+        const u = this.prisma.getMockUsers().find((x) => x.id === fromUserId);
+        const p = this.prisma.getMockProfiles().find((x) => x.userId === fromUserId);
+        fromName = p?.displayName || u?.username || fromName;
+        fromAvatarUrl = p?.avatarUrl || null;
+      } else {
+        const [link, sender, recipient] = await Promise.all([
+          this.prisma.friendship.findFirst({
+            where: {
+              status: 'ACCEPTED',
+              OR: [
+                { senderId: fromUserId, receiverId: body.toUserId },
+                { senderId: body.toUserId, receiverId: fromUserId },
+              ],
+            },
+            select: { id: true },
+          }),
+          this.prisma.user.findUnique({
+            where: { id: fromUserId },
+            select: { username: true, profile: { select: { displayName: true, avatarUrl: true } } },
+          }),
+          body.type === 'offer'
+            ? this.prisma.user.findUnique({
+                where: { id: body.toUserId },
+                select: { username: true, profile: { select: { displayName: true, avatarUrl: true } } },
+              })
+            : Promise.resolve(null),
+        ]);
+        isFriend = Boolean(link);
+        fromName = sender?.profile?.displayName || sender?.username || fromName;
+        fromAvatarUrl = sender?.profile?.avatarUrl || null;
+
+        if (isFriend && body.type === 'offer') {
+          const authMeta = JSON.stringify({
+            users: [fromUserId, body.toUserId],
+            names: {
+              [fromUserId]: fromName,
+              [body.toUserId]: recipient?.profile?.displayName || recipient?.username || 'Friend',
+            },
+            avatars: {
+              [fromUserId]: fromAvatarUrl,
+              [body.toUserId]: recipient?.profile?.avatarUrl || null,
+            },
+          });
+          this.prisma
+            .$executeRawUnsafe(
+              `INSERT INTO "AppCache" ("key", "value", "expiresAt")
+               VALUES ($1, $2, NOW() + INTERVAL '5 minutes')
+               ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value", "expiresAt" = EXCLUDED."expiresAt"`,
+              callCacheKey,
+              authMeta,
+            )
+            .catch(() => {});
+        }
+      }
     }
 
     if (!isFriend) {
       throw new ForbiddenException('You can only call accepted friends');
     }
 
+    const batchedCandidates = Array.isArray(body.candidates)
+      ? body.candidates.slice(0, 40)
+      : undefined;
+
     const signal: CallSignalPayload = {
       id: crypto.randomUUID(),
       callId: body.callId,
       fromUserId,
       fromName,
+      fromAvatarUrl,
       toUserId: body.toUserId,
       type: body.type,
       mode: body.mode === 'video' ? 'video' : 'audio',
       sdp: body.sdp ?? undefined,
       candidate: body.candidate ?? undefined,
+      candidates: batchedCandidates,
       createdAt: new Date().toISOString(),
     };
 
-    // Instant Socket.IO relay
+    // Instant Socket.IO relay when stateful WebSocket server is connected
     this.battlesGateway?.emitCallSignal(body.toUserId, signal);
 
-    // Atomic durable queue in Postgres (eliminates race conditions where ICE overwrites offer)
     if (!this.prisma.isFallbackMode) {
       const payloadJson = JSON.stringify({
         sdp: signal.sdp ?? null,
         candidate: signal.candidate ?? null,
+        candidates: signal.candidates ?? null,
+        fromAvatarUrl: signal.fromAvatarUrl ?? null,
       });
       await this.prisma.$executeRawUnsafe(
         `INSERT INTO "CallSignal" ("id", "callId", "fromUserId", "fromName", "toUserId", "type", "mode", "payload", "createdAt")
@@ -834,10 +1000,12 @@ export class ChatService {
         signal.mode,
         payloadJson,
       );
-      // Opportunistically prune signals older than 2 minutes
-      this.prisma
-        .$executeRawUnsafe(`DELETE FROM "CallSignal" WHERE "createdAt" < NOW() - INTERVAL '2 minutes'`)
-        .catch(() => {});
+      // Prune stale signals opportunistically on offers/hangups instead of every ICE batch
+      if (body.type === 'offer' || body.type === 'hangup' || Math.random() < 0.08) {
+        this.prisma
+          .$executeRawUnsafe(`DELETE FROM "CallSignal" WHERE "createdAt" < NOW() - INTERVAL '2 minutes'`)
+          .catch(() => {});
+      }
       return { ok: true, id: signal.id };
     }
 
@@ -891,11 +1059,13 @@ export class ChatService {
             callId: r.callId,
             fromUserId: r.fromUserId,
             fromName: r.fromName,
+            fromAvatarUrl: extra.fromAvatarUrl ?? null,
             toUserId: r.toUserId,
             type: r.type,
             mode: r.mode === 'video' ? 'video' : 'audio',
             sdp: extra.sdp ?? undefined,
             candidate: extra.candidate ?? undefined,
+            candidates: Array.isArray(extra.candidates) ? extra.candidates : undefined,
             createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
           };
         });

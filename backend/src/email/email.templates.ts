@@ -39,7 +39,7 @@ export class EmailTemplateService {
             font-size: 24px;
             font-weight: 800;
             letter-spacing: -0.05em;
-            background: linear-gradient(to right, #6366f1, #a855f7);
+            background: linear-gradient(to right, #7C9BFF, #A8D8E8);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
           }
@@ -58,11 +58,11 @@ export class EmailTemplateService {
             font-size: 36px;
             font-weight: 800;
             letter-spacing: 6px;
-            color: #6366f1;
+            color: #7C9BFF;
             padding: 12px 24px;
             border-radius: 16px;
-            background-color: rgba(99, 102, 241, 0.1);
-            border: 1px solid rgba(99, 102, 241, 0.2);
+            background-color: rgba(124, 155, 255, 0.12);
+            border: 1px solid rgba(124, 155, 255, 0.28);
             display: inline-block;
           }
           .alert {
@@ -90,7 +90,7 @@ export class EmailTemplateService {
             padding-top: 20px;
           }
           .footer a {
-            color: #6366f1;
+            color: #7C9BFF;
             text-decoration: none;
           }
         </style>

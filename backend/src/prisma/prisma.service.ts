@@ -54,42 +54,64 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       this.logger.log('Successfully connected to Neon PostgreSQL database.');
       this.isFallbackMode = false;
       try {
-        await this.$executeRawUnsafe(
-          'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "firstName" TEXT, ADD COLUMN IF NOT EXISTS "lastName" TEXT, ADD COLUMN IF NOT EXISTS "age" INTEGER;',
-        );
-        await this.$executeRawUnsafe(
-          'ALTER TABLE "Profile" ADD COLUMN IF NOT EXISTS "selectedExams" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN IF NOT EXISTS "selectedSubjects" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN IF NOT EXISTS "preferredDifficulty" TEXT NOT NULL DEFAULT \'MEDIUM\', ADD COLUMN IF NOT EXISTS "progressiveMode" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "negativeMarking" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "soundEnabled" BOOLEAN NOT NULL DEFAULT TRUE, ADD COLUMN IF NOT EXISTS "preferredLanguage" TEXT NOT NULL DEFAULT \'en\';',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "AppCache" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "expiresAt" TIMESTAMPTZ);',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "SecurityKey" ("userId" TEXT PRIMARY KEY, "identityPublicKey" TEXT NOT NULL, "signedPreKey" TEXT NOT NULL, "preKeySignature" TEXT NOT NULL, "oneTimePreKeys" TEXT NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "ChatRoom" ("id" TEXT PRIMARY KEY, "isGroup" BOOLEAN NOT NULL DEFAULT FALSE, "name" TEXT, "participants" TEXT NOT NULL, "lastMessage" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(), "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "ChatMessage" ("id" TEXT PRIMARY KEY, "roomId" TEXT NOT NULL, "senderId" TEXT NOT NULL, "encryptedBody" TEXT NOT NULL, "nonce" TEXT NOT NULL, "isMedia" BOOLEAN NOT NULL DEFAULT FALSE, "mediaUrl" TEXT, "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, "viewedBy" TEXT NOT NULL DEFAULT \'[]\', "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
-        );
-        await this.$executeRawUnsafe(
-          'ALTER TABLE "ChatMessage" ADD COLUMN IF NOT EXISTS "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "viewedBy" TEXT NOT NULL DEFAULT \'[]\';',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE INDEX IF NOT EXISTS "idx_chatmessage_room_sent" ON "ChatMessage" ("roomId", "sentAt");',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "UserPresence" ("userId" TEXT PRIMARY KEY, "lastSeenAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE TABLE IF NOT EXISTS "CallSignal" ("id" TEXT PRIMARY KEY, "callId" TEXT NOT NULL, "fromUserId" TEXT NOT NULL, "fromName" TEXT NOT NULL, "toUserId" TEXT NOT NULL, "type" TEXT NOT NULL, "mode" TEXT NOT NULL, "payload" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
-        );
-        await this.$executeRawUnsafe(
-          'CREATE INDEX IF NOT EXISTS "idx_callsignal_to_created" ON "CallSignal" ("toUserId", "createdAt");',
-        );
+        // Fast path: skip repeated DDL round-trips once schema_v2 is confirmed initialized
+        let schemaReady = false;
+        try {
+          const rows = await this.$queryRawUnsafe<Array<{ value: string }>>(
+            'SELECT "value" FROM "AppCache" WHERE "key" = $1 LIMIT 1',
+            'schema_v2_ready',
+          );
+          schemaReady = rows?.[0]?.value === '1';
+        } catch {
+          schemaReady = false;
+        }
+
+        if (!schemaReady) {
+          await this.$executeRawUnsafe(
+            'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "firstName" TEXT, ADD COLUMN IF NOT EXISTS "lastName" TEXT, ADD COLUMN IF NOT EXISTS "age" INTEGER;',
+          );
+          await this.$executeRawUnsafe(
+            'ALTER TABLE "Profile" ADD COLUMN IF NOT EXISTS "selectedExams" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN IF NOT EXISTS "selectedSubjects" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN IF NOT EXISTS "preferredDifficulty" TEXT NOT NULL DEFAULT \'MEDIUM\', ADD COLUMN IF NOT EXISTS "progressiveMode" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "negativeMarking" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "soundEnabled" BOOLEAN NOT NULL DEFAULT TRUE, ADD COLUMN IF NOT EXISTS "preferredLanguage" TEXT NOT NULL DEFAULT \'en\';',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "AppCache" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "expiresAt" TIMESTAMPTZ);',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "SecurityKey" ("userId" TEXT PRIMARY KEY, "identityPublicKey" TEXT NOT NULL, "signedPreKey" TEXT NOT NULL, "preKeySignature" TEXT NOT NULL, "oneTimePreKeys" TEXT NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "ChatRoom" ("id" TEXT PRIMARY KEY, "isGroup" BOOLEAN NOT NULL DEFAULT FALSE, "name" TEXT, "participants" TEXT NOT NULL, "lastMessage" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(), "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_chatroom_updated" ON "ChatRoom" ("updatedAt" DESC);',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "ChatMessage" ("id" TEXT PRIMARY KEY, "roomId" TEXT NOT NULL, "senderId" TEXT NOT NULL, "encryptedBody" TEXT NOT NULL, "nonce" TEXT NOT NULL, "isMedia" BOOLEAN NOT NULL DEFAULT FALSE, "mediaUrl" TEXT, "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, "viewedBy" TEXT NOT NULL DEFAULT \'[]\', "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'ALTER TABLE "ChatMessage" ADD COLUMN IF NOT EXISTS "isViewOnce" BOOLEAN NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS "viewedBy" TEXT NOT NULL DEFAULT \'[]\';',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_chatmessage_room_sent" ON "ChatMessage" ("roomId", "sentAt");',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "AiTutorMessage" ("id" TEXT PRIMARY KEY, "userId" TEXT NOT NULL, "role" TEXT NOT NULL, "text" TEXT NOT NULL, "examName" TEXT, "subjectName" TEXT, "topicName" TEXT, "difficulty" TEXT, "language" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "UserPresence" ("userId" TEXT PRIMARY KEY, "lastSeenAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE TABLE IF NOT EXISTS "CallSignal" ("id" TEXT PRIMARY KEY, "callId" TEXT NOT NULL, "fromUserId" TEXT NOT NULL, "fromName" TEXT NOT NULL, "toUserId" TEXT NOT NULL, "type" TEXT NOT NULL, "mode" TEXT NOT NULL, "payload" TEXT, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW());',
+          );
+          await this.$executeRawUnsafe(
+            'CREATE INDEX IF NOT EXISTS "idx_callsignal_to_created" ON "CallSignal" ("toUserId", "createdAt");',
+          );
+          await this.$executeRawUnsafe(
+            'INSERT INTO "AppCache" ("key", "value", "expiresAt") VALUES ($1, $2, NULL) ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value";',
+            'schema_v2_ready',
+            '1',
+          );
+        }
       } catch (migrationErr: any) {
         this.logger.warn(`Schema sync skipped: ${migrationErr.message}`);
       }

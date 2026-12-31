@@ -40,7 +40,7 @@ function buildStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   // Architectural studio reflection panels matching the Momentum palette
   addSoftbox('#E2E8F0', 2.4, [0, 8, 5], [14, 4]);
   addSoftbox('#7C9BFF', 2.8, [9, 3, 6], [6, 9]);
-  addSoftbox('#A78BFA', 2.2, [-9, 2, 5], [7, 10]);
+  addSoftbox('#A8D8E8', 2.2, [-9, 2, 5], [7, 10]);
   addSoftbox('#93AEFF', 2.0, [0, -7, 4], [12, 5]);
   addSoftbox('#171E2E', 1.4, [0, 0, -9], [16, 12]);
 
@@ -104,7 +104,7 @@ function Css3DMomentumFallback({ className = '' }: { className?: string }) {
       <div className="relative w-56 h-56 sm:w-72 sm:h-72 flex items-center justify-center preserve-3d">
         <div className="absolute inset-4 rounded-full border border-[#7C9BFF]/30 animate-orbit-slow" />
         <div
-          className="absolute inset-0 rounded-full border border-[#A78BFA]/24"
+          className="absolute inset-0 rounded-full border border-[#A8D8E8]/26"
           style={{ transform: 'rotateX(72deg) rotateY(22deg)' }}
         />
         <div className="relative animate-float drop-shadow-[0_24px_48px_rgba(124,155,255,0.28)]">
@@ -122,8 +122,8 @@ function Css3DMomentumFallback({ className = '' }: { className?: string }) {
               </linearGradient>
               <linearGradient id="fb-mr" x1="38" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#202A3D" />
-                <stop offset="55%" stopColor="#7A7CE8" />
-                <stop offset="100%" stopColor="#A78BFA" />
+                <stop offset="55%" stopColor="#6BA8E5" />
+                <stop offset="100%" stopColor="#A8D8E8" />
               </linearGradient>
             </defs>
             <path d="M10 50L18 14H28L20 50H10Z" fill="url(#fb-ml)" />
@@ -178,12 +178,11 @@ export function MomentumScene({
 
     const width = container.clientWidth || 480;
     const height = container.clientHeight || 480;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.shadowMap.enabled = variant === 'hero';
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
@@ -206,20 +205,15 @@ export function MomentumScene({
 
     const keyLight = new THREE.DirectionalLight('#E2E8F0', 2.2);
     keyLight.position.set(5, 6, 7);
-    if (variant === 'hero') {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(1024, 1024);
-      keyLight.shadow.radius = 4;
-    }
     scene.add(keyLight);
 
-    const cyanRim = new THREE.PointLight('#7C9BFF', 28, 22, 1.5);
-    cyanRim.position.set(5.2, 2.6, 3.2);
-    scene.add(cyanRim);
+    const blueRim = new THREE.PointLight('#7C9BFF', 28, 22, 1.5);
+    blueRim.position.set(5.2, 2.6, 3.2);
+    scene.add(blueRim);
 
-    const purpleRim = new THREE.PointLight('#A78BFA', 22, 22, 1.5);
-    purpleRim.position.set(-5.0, -1.8, 3.4);
-    scene.add(purpleRim);
+    const arcticRim = new THREE.PointLight('#A8D8E8', 22, 22, 1.5);
+    arcticRim.position.set(-5.0, -1.8, 3.4);
+    scene.add(arcticRim);
 
     const blueFill = new THREE.PointLight('#93AEFF', 16, 20, 1.6);
     blueFill.position.set(0, -4.5, 4.2);
@@ -256,18 +250,18 @@ export function MomentumScene({
     mEdges.scale.setScalar(1.003);
     rig.add(mEdges);
 
-    // Subtle glass-chevron energy core hovering inside the apex of M
+    // Subtle glass-chevron energy core hovering inside the apex of M (no extra transmission render pass)
     const coreGeo = new THREE.OctahedronGeometry(0.32, 0);
     const coreMat = new THREE.MeshPhysicalMaterial({
-      color: '#7C9BFF',
-      emissive: '#A78BFA',
-      emissiveIntensity: 0.72,
-      metalness: 0.1,
-      roughness: 0.08,
-      transmission: 0.6,
-      thickness: 0.5,
+      color: '#A8D8E8',
+      emissive: '#7C9BFF',
+      emissiveIntensity: 0.65,
+      metalness: 0.35,
+      roughness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.88,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     coreMesh.position.set(0, 0.92, 0.42);
@@ -282,8 +276,8 @@ export function MomentumScene({
         ? [{ radius: 2.85, tube: 0.022, color: '#7C9BFF', opacity: 0.5, rx: 1.15, ry: 0.35 }]
         : [
             { radius: 2.45, tube: 0.022, color: '#7C9BFF', opacity: 0.6, rx: 1.2, ry: 0.32 },
-            { radius: 2.82, tube: 0.016, color: '#A78BFA', opacity: 0.42, rx: 1.0, ry: -0.68 },
-            { radius: 3.16, tube: 0.012, color: '#93AEFF', opacity: 0.32, rx: 1.48, ry: 0.92 },
+            { radius: 2.82, tube: 0.016, color: '#A8D8E8', opacity: 0.44, rx: 1.0, ry: -0.68 },
+            { radius: 3.16, tube: 0.012, color: '#E6CFA8', opacity: 0.28, rx: 1.48, ry: 0.92 },
           ];
 
     const ringMeshes: THREE.Mesh[] = [];
@@ -291,7 +285,7 @@ export function MomentumScene({
     const ringMats: THREE.MeshStandardMaterial[] = [];
 
     ringSpecs.forEach((spec) => {
-      const geo = new THREE.TorusGeometry(spec.radius, spec.tube, 18, 128);
+      const geo = new THREE.TorusGeometry(spec.radius, spec.tube, 14, 72);
       const mat = new THREE.MeshStandardMaterial({
         color: spec.color,
         emissive: spec.color,
@@ -312,22 +306,22 @@ export function MomentumScene({
 
     // Subtle floating geometric study nodes orbiting the rings (intentionally sparse & architectural)
     const nodeGeo = new THREE.OctahedronGeometry(0.11, 0);
-    const nodeMatCyan = new THREE.MeshStandardMaterial({
+    const nodeMatBlue = new THREE.MeshStandardMaterial({
       color: '#7C9BFF',
       emissive: '#7C9BFF',
       emissiveIntensity: 0.55,
       metalness: 0.8,
       roughness: 0.18,
     });
-    const nodeMatPurple = new THREE.MeshStandardMaterial({
-      color: '#A78BFA',
-      emissive: '#A78BFA',
+    const nodeMatArctic = new THREE.MeshStandardMaterial({
+      color: '#A8D8E8',
+      emissive: '#A8D8E8',
       emissiveIntensity: 0.45,
       metalness: 0.8,
       roughness: 0.2,
     });
 
-    const nodeCount = variant === 'auth' ? 4 : 7;
+    const nodeCount = variant === 'auth' ? 4 : 6;
     const nodes: Array<{
       mesh: THREE.Mesh;
       radius: number;
@@ -338,7 +332,7 @@ export function MomentumScene({
     }> = [];
 
     for (let i = 0; i < nodeCount; i++) {
-      const mesh = new THREE.Mesh(nodeGeo, i % 2 === 0 ? nodeMatCyan : nodeMatPurple);
+      const mesh = new THREE.Mesh(nodeGeo, i % 2 === 0 ? nodeMatBlue : nodeMatArctic);
       const radius = 2.4 + (i % 3) * 0.34;
       const scale = 0.72 + ((i * 37) % 10) * 0.08;
       mesh.scale.setScalar(scale);
@@ -390,17 +384,23 @@ export function MomentumScene({
     resizeObserver.observe(container);
 
     const STEP_PALETTES = [
-      { cyan: '#7C9BFF', purple: '#A78BFA', rx: 0.08, ry: -0.25 },
-      { cyan: '#93AEFF', purple: '#7C9BFF', rx: -0.14, ry: 0.42 },
-      { cyan: '#6EE7B7', purple: '#7C9BFF', rx: 0.2, ry: 1.05 },
-      { cyan: '#7C9BFF', purple: '#A78BFA', rx: -0.06, ry: Math.PI * 0.65 },
+      { primary: '#7C9BFF', secondary: '#A8D8E8', rx: 0.08, ry: -0.25 },
+      { primary: '#A8D8E8', secondary: '#7C9BFF', rx: -0.14, ry: 0.42 },
+      { primary: '#6EE7B7', secondary: '#7C9BFF', rx: 0.2, ry: 1.05 },
+      { primary: '#E6CFA8', secondary: '#7C9BFF', rx: -0.06, ry: Math.PI * 0.65 },
     ];
 
     const tmpColor = new THREE.Color();
     const clock = new THREE.Clock();
     let rafId = 0;
+    let isVisible = true;
+    let isDisposed = false;
 
     const animate = () => {
+      if (isDisposed || !isVisible || document.hidden) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
@@ -414,8 +414,8 @@ export function MomentumScene({
         rig.rotation.y += (targetRy - rig.rotation.y) * 0.06;
         rig.rotation.x += (targetRx - rig.rotation.x) * 0.06;
         rig.position.y = Math.sin(t * 0.9) * 0.12;
-        cyanRim.color.lerp(tmpColor.set(st.cyan), 0.05);
-        purpleRim.color.lerp(tmpColor.set(st.purple), 0.05);
+        blueRim.color.lerp(tmpColor.set(st.primary), 0.05);
+        arcticRim.color.lerp(tmpColor.set(st.secondary), 0.05);
         ringMeshes.forEach((rm, idx) => {
           rm.rotation.z = t * (0.28 + idx * 0.12) * (idx % 2 === 0 ? 1 : -1);
           const m = ringMats[idx];
@@ -456,10 +456,33 @@ export function MomentumScene({
       renderer.render(scene, camera);
     };
 
+    const scheduleNext = () => {
+      if (!isDisposed && isVisible && !document.hidden && rafId === 0) {
+        rafId = requestAnimationFrame(animate);
+      }
+    };
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries.some((entry) => entry.isIntersecting);
+        scheduleNext();
+      },
+      { threshold: 0.01 },
+    );
+    intersectionObserver.observe(container);
+
+    const onVisibilityChange = () => {
+      scheduleNext();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     animate();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(rafId);
+      intersectionObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('scroll', onScroll);
@@ -473,8 +496,8 @@ export function MomentumScene({
       ringGeos.forEach((g) => g.dispose());
       ringMats.forEach((m) => m.dispose());
       nodeGeo.dispose();
-      nodeMatCyan.dispose();
-      nodeMatPurple.dispose();
+      nodeMatBlue.dispose();
+      nodeMatArctic.dispose();
       if (floorMesh) {
         (floorMesh as THREE.Mesh).geometry.dispose();
         ((floorMesh as THREE.Mesh).material as THREE.Material).dispose();

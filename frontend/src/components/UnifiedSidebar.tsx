@@ -19,7 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { api } from '@/utils/api';
+import { api, getProfileMeCached, invalidateProfileCache } from '@/utils/api';
 import { disconnectBattleSocket } from '@/utils/socket';
 import { MomentumLogo } from '@/components/MomentumLogo';
 import { AnimatedProgressBar, MA_EASE } from '@/components/ui/MotionPrimitives';
@@ -115,8 +115,7 @@ export function UnifiedSidebar({
     if (!token && !refreshToken) return;
 
     let cancelled = false;
-    api
-      .get('/profile/me')
+    getProfileMeCached()
       .then((res) => {
         if (cancelled || !res.data) return;
         setUserSummary({
@@ -135,7 +134,7 @@ export function UnifiedSidebar({
       }
     };
     sendHeartbeat();
-    const hbTimer = setInterval(sendHeartbeat, 25000);
+    const hbTimer = setInterval(sendHeartbeat, 45000);
     window.addEventListener('focus', sendHeartbeat);
 
     return () => {
@@ -143,7 +142,7 @@ export function UnifiedSidebar({
       clearInterval(hbTimer);
       window.removeEventListener('focus', sendHeartbeat);
     };
-  }, [pathname]);
+  }, []);
 
   const effectiveDisplayName = formatDisplayName(userDisplayName || userSummary.displayName);
   const effectiveUsername = userUsername || userSummary.username;
@@ -152,6 +151,7 @@ export function UnifiedSidebar({
   const levelXpCurrent = userSummary.xp % 250;
 
   const handleLogout = async () => {
+    invalidateProfileCache();
     try {
       const refreshToken = localStorage.getItem('momentum_refresh_token');
       await api.post('/auth/logout', refreshToken ? { refreshToken } : {});
@@ -257,7 +257,7 @@ export function UnifiedSidebar({
                 <span className="text-xs font-semibold text-[#E2E8F0] truncate">
                   {effectiveDisplayName}
                 </span>
-                <span className="text-[10px] font-bold text-[#A78BFA] shrink-0">
+                <span className="text-[10px] font-bold text-[#E6CFA8] shrink-0">
                   LV {userSummary.level}
                 </span>
               </div>
@@ -267,7 +267,7 @@ export function UnifiedSidebar({
           <AnimatedProgressBar
             value={levelXpCurrent}
             max={250}
-            tone="lavender"
+            tone="gold"
             heightClass="h-[3px]"
             label="XP Progress"
             sublabel={`${userSummary.xp} XP`}
@@ -294,7 +294,7 @@ export function UnifiedSidebar({
         title={isCompact ? 'Sign out' : undefined}
         className={`w-full flex items-center ${
           isCompact ? 'justify-center px-0' : 'gap-2.5 px-3'
-        } py-2 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F29B9B] hover:bg-rose-500/10 transition-colors cursor-pointer`}
+        } py-2 rounded-xl text-xs font-medium text-[#94A3B8] hover:text-[#F29B9B] hover:bg-[#F29B9B]/10 transition-colors cursor-pointer`}
       >
         <LogOut className="w-4 h-4 shrink-0" />
         {!isCompact && <span>Sign out</span>}

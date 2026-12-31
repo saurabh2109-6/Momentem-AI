@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
+import { UserAvatar, formatDisplayName } from '@/components/ui/UiKit';
 import {
   requestNotificationPermission,
   showBrowserNotification,
@@ -27,21 +28,23 @@ import {
 } from '@/utils/sounds';
 
 type CallMode = 'audio' | 'video';
-type CallPhase = 'idle' | 'outgoing' | 'incoming' | 'connecting' | 'connected';
+type CallPhase = 'idle' | 'outgoing' | 'incoming' | 'connecting' | 'reconnecting' | 'connected';
 
 interface SignalMessage {
   id: string;
   callId: string;
   fromUserId: string;
   fromName: string;
+  fromAvatarUrl?: string | null;
   toUserId: string;
   type: 'offer' | 'answer' | 'ice' | 'reject' | 'hangup';
   mode: CallMode;
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
+  candidates?: RTCIceCandidateInit[];
 }
 
-const RTC_CONFIG: RTCConfiguration = {
+const FALLBACK_RTC_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -51,11 +54,30 @@ const RTC_CONFIG: RTCConfiguration = {
 };
 
 const PUBLIC_PATHS = new Set(['/', '/auth', '/login', '/signup', '/forgot-password']);
+const RING_TIMEOUT_MS = 45_000;
+const ICE_BATCH_MS = 120;
+const IS_DEV = process.env.NODE_ENV === 'development';
 
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function getMyUserId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const raw = JSON.parse(localStorage.getItem('momentum_user') || '{}');
+    return String(raw?.id || raw?.userId || '');
+  } catch {
+    return '';
+  }
+}
+
+function logPerf(stage: string, startMs: number, extra?: string) {
+  if (!IS_DEV) return;
+  const elapsed = Math.round(performance.now() - startMs);
+  console.debug(`[CallPerf] ${stage} (+${elapsed}ms)${extra ? ` · ${extra}` : ''}`);
 }
 
 export function ChatCallOverlay() {
@@ -66,6 +88,7 @@ export function ChatCallOverlay() {
   const [mode, setMode] = useState<CallMode>('audio');
   const [peerId, setPeerId] = useState<string | null>(null);
   const [peerName, setPeerName] = useState<string>('Friend');
+  const [peerAvatarUrl, setPeerAvatarUrl] = useState<string | null>(null);
   const [micMuted, setMicMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
@@ -91,12 +114,43 @@ export function ChatCallOverlay() {
   const pendingOfferRef = useRef<SignalMessage | null>(null);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const seenSignalIdsRef = useRef<Set<string>>(new Set());
+  const rtcConfigRef = useRef<RTCConfiguration>(FALLBACK_RTC_CONFIG);
+  const turnConfiguredRef = useRef<boolean | null>(null);
+  const callPerfStartRef = useRef<number>(0);
+
+  // ICE batching & timer refs
+  const outgoingIceQueueRef = useRef<RTCIceCandidateInit[]>([]);
+  const iceBatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ringTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const failGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   phaseRef.current = phase;
   modeRef.current = mode;
   peerIdRef.current = peerId;
 
-  // Real-time outgoing ringback tone & incoming harmonic bell + browser notification
+  // Fetch ICE/TURN config securely from backend once per session (no private credentials in frontend)
+  const ensureIceConfig = useCallback(async (): Promise<RTCConfiguration> => {
+    if (turnConfiguredRef.current !== null) return rtcConfigRef.current;
+    try {
+      const res = await api.get('/chat/call/ice-servers');
+      if (Array.isArray(res.data?.iceServers) && res.data.iceServers.length > 0) {
+        rtcConfigRef.current = { iceServers: res.data.iceServers };
+        turnConfiguredRef.current = Boolean(res.data.turnConfigured);
+        if (IS_DEV) {
+          console.debug('[CallPerf] ICE servers loaded', {
+            count: res.data.iceServers.length,
+            turnConfigured: turnConfiguredRef.current,
+          });
+        }
+      }
+    } catch {
+      turnConfiguredRef.current = false;
+    }
+    return rtcConfigRef.current;
+  }, []);
+
+  // Outgoing ringback tone & incoming harmonic bell + browser notification
   useEffect(() => {
     if (phase === 'outgoing') {
       unlockAudio();
@@ -114,7 +168,29 @@ export function ChatCallOverlay() {
     return undefined;
   }, [phase, mode, peerName]);
 
+  const clearTimers = useCallback(() => {
+    if (iceBatchTimerRef.current) {
+      clearTimeout(iceBatchTimerRef.current);
+      iceBatchTimerRef.current = null;
+    }
+    if (ringTimeoutRef.current) {
+      clearTimeout(ringTimeoutRef.current);
+      ringTimeoutRef.current = null;
+    }
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (failGraceTimerRef.current) {
+      clearTimeout(failGraceTimerRef.current);
+      failGraceTimerRef.current = null;
+    }
+  }, []);
+
   const cleanupCall = useCallback(() => {
+    clearTimers();
+    outgoingIceQueueRef.current = [];
+
     try {
       if (document.fullscreenElement) {
         void document.exitFullscreen().catch(() => {});
@@ -123,12 +199,19 @@ export function ChatCallOverlay() {
       // ignore
     }
 
-    try {
-      pcRef.current?.close();
-    } catch {
-      // ignore
+    if (pcRef.current) {
+      try {
+        pcRef.current.onicecandidate = null;
+        pcRef.current.ontrack = null;
+        pcRef.current.onconnectionstatechange = null;
+        pcRef.current.oniceconnectionstatechange = null;
+        pcRef.current.onicegatheringstatechange = null;
+        pcRef.current.close();
+      } catch {
+        // ignore
+      }
+      pcRef.current = null;
     }
-    pcRef.current = null;
 
     localStreamRef.current?.getTracks().forEach((t) => {
       try {
@@ -150,6 +233,7 @@ export function ChatCallOverlay() {
 
     setPhase('idle');
     setPeerId(null);
+    setPeerAvatarUrl(null);
     setMicMuted(false);
     setCamOff(false);
     setFacingMode('user');
@@ -157,7 +241,7 @@ export function ChatCallOverlay() {
     setIsFullscreen(false);
     setIsMinimized(false);
     setDurationSec(0);
-  }, []);
+  }, [clearTimers]);
 
   const postSignal = useCallback(
     async (payload: {
@@ -167,6 +251,7 @@ export function ChatCallOverlay() {
       mode: CallMode;
       sdp?: RTCSessionDescriptionInit;
       candidate?: RTCIceCandidateInit;
+      candidates?: RTCIceCandidateInit[];
     }) => {
       try {
         await api.post('/chat/call/signal', payload);
@@ -181,22 +266,49 @@ export function ChatCallOverlay() {
     [cleanupCall],
   );
 
+  const flushOutgoingIce = useCallback(
+    (targetUserId: string, activeCallId: string, activeMode: CallMode) => {
+      if (iceBatchTimerRef.current) {
+        clearTimeout(iceBatchTimerRef.current);
+        iceBatchTimerRef.current = null;
+      }
+      if (outgoingIceQueueRef.current.length === 0) return;
+      const batch = outgoingIceQueueRef.current.splice(0, 40);
+      void postSignal({
+        toUserId: targetUserId,
+        callId: activeCallId,
+        type: 'ice',
+        mode: activeMode,
+        candidates: batch,
+      });
+    },
+    [postSignal],
+  );
+
   const attachStreams = useCallback(() => {
     if (localVideoRef.current && localStreamRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+      if (localVideoRef.current.srcObject !== localStreamRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
       localVideoRef.current.play().catch(() => {});
     }
     if (remoteStreamRef.current) {
       if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        if (remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
+          remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        }
         remoteVideoRef.current.play().catch(() => {});
       }
       if (miniRemoteVideoRef.current) {
-        miniRemoteVideoRef.current.srcObject = remoteStreamRef.current;
+        if (miniRemoteVideoRef.current.srcObject !== remoteStreamRef.current) {
+          miniRemoteVideoRef.current.srcObject = remoteStreamRef.current;
+        }
         miniRemoteVideoRef.current.play().catch(() => {});
       }
       if (remoteAudioRef.current) {
-        remoteAudioRef.current.srcObject = remoteStreamRef.current;
+        if (remoteAudioRef.current.srcObject !== remoteStreamRef.current) {
+          remoteAudioRef.current.srcObject = remoteStreamRef.current;
+        }
         remoteAudioRef.current.play().catch(() => {});
       }
     }
@@ -212,49 +324,130 @@ export function ChatCallOverlay() {
     return () => clearInterval(t);
   }, [phase]);
 
+  // Cleanly send hangup if user closes/refreshes tab during an active call
+  useEffect(() => {
+    const onUnload = () => {
+      if (peerIdRef.current && callIdRef.current && phaseRef.current !== 'idle') {
+        const token = localStorage.getItem('momentum_token');
+        const base = api.defaults.baseURL || '';
+        if (token && base) {
+          fetch(`${base}/chat/call/signal`, {
+            method: 'POST',
+            keepalive: true,
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              toUserId: peerIdRef.current,
+              callId: callIdRef.current,
+              type: 'hangup',
+              mode: modeRef.current,
+            }),
+          }).catch(() => {});
+        }
+      }
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, []);
+
   const createPeerConnection = useCallback(
-    (targetUserId: string, activeCallId: string, activeMode: CallMode) => {
-      const pc = new RTCPeerConnection(RTC_CONFIG);
+    (targetUserId: string, activeCallId: string, activeMode: CallMode, config: RTCConfiguration) => {
+      const pc = new RTCPeerConnection(config);
       const remoteStream = new MediaStream();
       remoteStreamRef.current = remoteStream;
 
       pc.ontrack = (evt) => {
-        evt.streams[0]?.getTracks().forEach((track) => {
-          remoteStream.addTrack(track);
+        const incomingTracks = evt.streams[0]?.getTracks() || [evt.track];
+        incomingTracks.forEach((track) => {
+          if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
+            remoteStream.addTrack(track);
+          }
         });
+        logPerf(`remote_${evt.track.kind}_ready`, callPerfStartRef.current);
         attachStreams();
       };
 
       pc.onicecandidate = (evt) => {
         if (evt.candidate) {
-          void postSignal({
-            toUserId: targetUserId,
-            callId: activeCallId,
-            type: 'ice',
-            mode: activeMode,
-            candidate: evt.candidate.toJSON(),
-          });
+          outgoingIceQueueRef.current.push(evt.candidate.toJSON());
+          if (!iceBatchTimerRef.current) {
+            iceBatchTimerRef.current = setTimeout(() => {
+              flushOutgoingIce(targetUserId, activeCallId, activeMode);
+            }, ICE_BATCH_MS);
+          }
+        } else {
+          flushOutgoingIce(targetUserId, activeCallId, activeMode);
         }
       };
 
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') {
-          setPhase('connected');
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === 'complete') {
+          flushOutgoingIce(targetUserId, activeCallId, activeMode);
+        }
+      };
+
+      const handleState = () => {
+        const conn = pc.connectionState;
+        const ice = pc.iceConnectionState;
+        if (conn === 'connected' || ice === 'connected' || ice === 'completed') {
+          if (reconnectTimerRef.current) {
+            clearTimeout(reconnectTimerRef.current);
+            reconnectTimerRef.current = null;
+          }
+          if (failGraceTimerRef.current) {
+            clearTimeout(failGraceTimerRef.current);
+            failGraceTimerRef.current = null;
+          }
+          if (ringTimeoutRef.current) {
+            clearTimeout(ringTimeoutRef.current);
+            ringTimeoutRef.current = null;
+          }
+          if (phaseRef.current !== 'connected') {
+            logPerf('ice_connected', callPerfStartRef.current);
+            setPhase('connected');
+          }
           attachStreams();
-        } else if (pc.connectionState === 'connecting') {
+        } else if (conn === 'connecting' || ice === 'checking') {
           if (phaseRef.current === 'outgoing') setPhase('connecting');
-        } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-          if (phaseRef.current !== 'idle') {
-            setErrorMsg('Call connection lost (network/firewall may block peer-to-peer).');
-            cleanupCall();
+        } else if (conn === 'disconnected' || ice === 'disconnected') {
+          if (phaseRef.current === 'connected' || phaseRef.current === 'connecting') {
+            setPhase('reconnecting');
+            if (!reconnectTimerRef.current) {
+              reconnectTimerRef.current = setTimeout(() => {
+                reconnectTimerRef.current = null;
+                try {
+                  pc.restartIce?.();
+                } catch {
+                  // ignore unsupported
+                }
+              }, 2000);
+            }
+          }
+        } else if (conn === 'failed' || ice === 'failed') {
+          if (phaseRef.current !== 'idle' && !failGraceTimerRef.current) {
+            failGraceTimerRef.current = setTimeout(() => {
+              if (phaseRef.current !== 'idle' && pc.connectionState !== 'connected') {
+                const hint =
+                  turnConfiguredRef.current === false
+                    ? ' Direct peer connection failed (restrictive network/firewall). A TURN relay server may be required across different networks.'
+                    : '';
+                setErrorMsg(`Call connection lost.${hint}`);
+                cleanupCall();
+              }
+            }, 3500);
           }
         }
       };
 
+      pc.onconnectionstatechange = handleState;
+      pc.oniceconnectionstatechange = handleState;
+
       pcRef.current = pc;
       return pc;
     },
-    [attachStreams, cleanupCall, postSignal],
+    [attachStreams, cleanupCall, flushOutgoingIce],
   );
 
   const flushPendingIce = useCallback(async () => {
@@ -271,18 +464,49 @@ export function ChatCallOverlay() {
     }
   }, []);
 
+  const acquireLocalMedia = useCallback(
+    async (requestedMode: CallMode): Promise<{ stream: MediaStream; actualMode: CallMode }> => {
+      const audioConstraints: MediaTrackConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      };
+      if (requestedMode === 'audio') {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+        return { stream, actualMode: 'audio' };
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints,
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        });
+        return { stream, actualMode: 'video' };
+      } catch (err: any) {
+        if (err?.name === 'NotFoundError' || err?.name === 'NotReadableError' || err?.name === 'OverconstrainedError') {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+          setErrorMsg('Camera unavailable — switched to audio call.');
+          return { stream, actualMode: 'audio' };
+        }
+        throw err;
+      }
+    },
+    [],
+  );
+
   const startOutgoingCall = useCallback(
-    async (friendId: string, friendName: string, callMode: CallMode) => {
+    async (friendId: string, friendName: string, callMode: CallMode, friendAvatar?: string | null) => {
       if (phaseRef.current !== 'idle') return;
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         setErrorMsg('Audio/video calling is not supported in this browser.');
         return;
       }
 
+      callPerfStartRef.current = performance.now();
       setErrorMsg(null);
       setMode(callMode);
       setPeerId(friendId);
-      setPeerName(friendName || 'Friend');
+      setPeerName(formatDisplayName(friendName, 'Friend'));
+      setPeerAvatarUrl(friendAvatar || null);
       setFacingMode('user');
       setIsMinimized(false);
       setIsFullscreen(false);
@@ -294,27 +518,52 @@ export function ChatCallOverlay() {
           : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       callIdRef.current = newCallId;
 
+      ringTimeoutRef.current = setTimeout(() => {
+        if (phaseRef.current === 'outgoing' && callIdRef.current === newCallId) {
+          void postSignal({
+            toUserId: friendId,
+            callId: newCallId,
+            type: 'hangup',
+            mode: modeRef.current,
+          });
+          setErrorMsg(`${formatDisplayName(friendName, 'Friend')} did not answer.`);
+          cleanupCall();
+        }
+      }, RING_TIMEOUT_MS);
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: callMode === 'video' ? { facingMode: 'user' } : false,
-        });
+        const [{ stream, actualMode }, iceConfig] = await Promise.all([
+          acquireLocalMedia(callMode),
+          ensureIceConfig(),
+        ]);
+
+        // Guard against user cancelling or glare takeover while getUserMedia was pending
+        if (callIdRef.current !== newCallId || phaseRef.current === 'idle') {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        if (actualMode !== callMode) {
+          setMode(actualMode);
+        }
         localStreamRef.current = stream;
 
-        const pc = createPeerConnection(friendId, newCallId, callMode);
+        const pc = createPeerConnection(friendId, newCallId, actualMode, iceConfig);
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
         attachStreams();
 
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
+        logPerf('offer_ready', callPerfStartRef.current);
 
         await postSignal({
           toUserId: friendId,
           callId: newCallId,
           type: 'offer',
-          mode: callMode,
+          mode: actualMode,
           sdp: { type: offer.type, sdp: offer.sdp },
         });
+        logPerf('offer_sent', callPerfStartRef.current);
       } catch (err: any) {
         const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
         setErrorMsg(
@@ -325,46 +574,58 @@ export function ChatCallOverlay() {
         cleanupCall();
       }
     },
-    [attachStreams, cleanupCall, createPeerConnection, postSignal],
+    [acquireLocalMedia, attachStreams, cleanupCall, createPeerConnection, ensureIceConfig, postSignal],
   );
 
-  const acceptIncomingCall = useCallback(async () => {
-    const offerSig = pendingOfferRef.current;
+  const acceptIncomingCall = useCallback(async (overrideOffer?: SignalMessage) => {
+    const offerSig = overrideOffer || pendingOfferRef.current;
     if (!offerSig?.sdp) return;
 
+    callPerfStartRef.current = performance.now();
     setErrorMsg(null);
     callIdRef.current = offerSig.callId;
     setMode(offerSig.mode);
     setPeerId(offerSig.fromUserId);
-    setPeerName(offerSig.fromName || 'Friend');
+    setPeerName(formatDisplayName(offerSig.fromName, 'Friend'));
+    setPeerAvatarUrl(offerSig.fromAvatarUrl || null);
     setFacingMode('user');
     setIsMinimized(false);
+    setPhase('connecting');
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: offerSig.mode === 'video' ? { facingMode: 'user' } : false,
-      });
+      const [{ stream, actualMode }, iceConfig] = await Promise.all([
+        acquireLocalMedia(offerSig.mode),
+        ensureIceConfig(),
+      ]);
+
+      // Cancellation race guard: caller may have hung up while permission dialog was open
+      if (callIdRef.current !== offerSig.callId || phaseRef.current === 'idle') {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
+      if (actualMode !== offerSig.mode) setMode(actualMode);
       localStreamRef.current = stream;
 
-      const pc = createPeerConnection(offerSig.fromUserId, offerSig.callId, offerSig.mode);
+      const pc = createPeerConnection(offerSig.fromUserId, offerSig.callId, actualMode, iceConfig);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       await pc.setRemoteDescription(new RTCSessionDescription(offerSig.sdp));
       await flushPendingIce();
 
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
+      logPerf('answer_ready', callPerfStartRef.current);
 
-      setPhase('connecting');
       attachStreams();
 
       await postSignal({
         toUserId: offerSig.fromUserId,
         callId: offerSig.callId,
         type: 'answer',
-        mode: offerSig.mode,
+        mode: actualMode,
         sdp: { type: answer.type, sdp: answer.sdp },
       });
+      logPerf('answer_sent', callPerfStartRef.current);
       pendingOfferRef.current = null;
     } catch {
       setErrorMsg('Could not access microphone/camera to answer the call.');
@@ -376,7 +637,7 @@ export function ChatCallOverlay() {
       });
       cleanupCall();
     }
-  }, [attachStreams, cleanupCall, createPeerConnection, flushPendingIce, postSignal]);
+  }, [acquireLocalMedia, attachStreams, cleanupCall, createPeerConnection, ensureIceConfig, flushPendingIce, postSignal]);
 
   const declineIncomingCall = useCallback(() => {
     const offerSig = pendingOfferRef.current;
@@ -490,8 +751,27 @@ export function ChatCallOverlay() {
     async (sig: SignalMessage) => {
       if (!sig?.id || seenSignalIdsRef.current.has(sig.id)) return;
       seenSignalIdsRef.current.add(sig.id);
+      if (seenSignalIdsRef.current.size > 400) {
+        const first = seenSignalIdsRef.current.values().next().value;
+        if (first) seenSignalIdsRef.current.delete(first);
+      }
 
       if (sig.type === 'offer') {
+        // Polite-peer glare resolution when both friends call each other simultaneously
+        if (phaseRef.current === 'outgoing' && peerIdRef.current === sig.fromUserId) {
+          const myId = getMyUserId();
+          const iAmPolite = myId > sig.fromUserId;
+          if (iAmPolite) {
+            logPerf('glare_yield_accept', callPerfStartRef.current);
+            cleanupCall();
+            pendingOfferRef.current = sig;
+            await acceptIncomingCall(sig);
+          } else {
+            logPerf('glare_keep_offer', callPerfStartRef.current);
+          }
+          return;
+        }
+
         if (phaseRef.current !== 'idle') {
           void postSignal({
             toUserId: sig.fromUserId,
@@ -501,10 +781,14 @@ export function ChatCallOverlay() {
           });
           return;
         }
+
+        callPerfStartRef.current = performance.now();
+        logPerf('offer_received', callPerfStartRef.current);
         pendingOfferRef.current = sig;
         callIdRef.current = sig.callId;
         setPeerId(sig.fromUserId);
-        setPeerName(sig.fromName || 'Friend');
+        setPeerName(formatDisplayName(sig.fromName, 'Friend'));
+        setPeerAvatarUrl(sig.fromAvatarUrl || null);
         setMode(sig.mode || 'audio');
         setErrorMsg(null);
         setPhase('incoming');
@@ -514,11 +798,18 @@ export function ChatCallOverlay() {
       if (sig.callId !== callIdRef.current) return;
 
       if (sig.type === 'answer' && sig.sdp && pcRef.current) {
+        if (ringTimeoutRef.current) {
+          clearTimeout(ringTimeoutRef.current);
+          ringTimeoutRef.current = null;
+        }
         try {
-          await pcRef.current.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-          await flushPendingIce();
-          setPhase('connecting');
-          attachStreams();
+          if (pcRef.current.signalingState === 'have-local-offer') {
+            await pcRef.current.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+            await flushPendingIce();
+            logPerf('answer_applied', callPerfStartRef.current);
+            setPhase('connecting');
+            attachStreams();
+          }
         } catch {
           setErrorMsg('Failed to connect call.');
           cleanupCall();
@@ -526,15 +817,22 @@ export function ChatCallOverlay() {
         return;
       }
 
-      if (sig.type === 'ice' && sig.candidate) {
-        if (pcRef.current?.remoteDescription) {
-          try {
-            await pcRef.current.addIceCandidate(new RTCIceCandidate(sig.candidate));
-          } catch {
-            // ignore
+      if (sig.type === 'ice') {
+        const list = Array.isArray(sig.candidates) && sig.candidates.length > 0
+          ? sig.candidates
+          : sig.candidate
+          ? [sig.candidate]
+          : [];
+        for (const cand of list) {
+          if (pcRef.current?.remoteDescription) {
+            try {
+              await pcRef.current.addIceCandidate(new RTCIceCandidate(cand));
+            } catch {
+              // ignore stale candidate
+            }
+          } else {
+            pendingIceRef.current.push(cand);
           }
-        } else {
-          pendingIceRef.current.push(sig.candidate);
         }
         return;
       }
@@ -549,15 +847,26 @@ export function ChatCallOverlay() {
         cleanupCall();
       }
     },
-    [attachStreams, cleanupCall, flushPendingIce, peerName, postSignal],
+    [acceptIncomingCall, attachStreams, cleanupCall, flushPendingIce, peerName, postSignal],
   );
 
   useEffect(() => {
     const onStartCall = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ friendId: string; friendName: string; mode: CallMode }>)
-        .detail;
+      const detail = (
+        ev as CustomEvent<{
+          friendId: string;
+          friendName: string;
+          friendAvatarUrl?: string | null;
+          mode: CallMode;
+        }>
+      ).detail;
       if (detail?.friendId) {
-        void startOutgoingCall(detail.friendId, detail.friendName || 'Friend', detail.mode || 'audio');
+        void startOutgoingCall(
+          detail.friendId,
+          detail.friendName || 'Friend',
+          detail.mode || 'audio',
+          detail.friendAvatarUrl || null,
+        );
       }
     };
     window.addEventListener('momentum:start-call', onStartCall);
@@ -574,6 +883,7 @@ export function ChatCallOverlay() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, [isFullscreen]);
 
+  // Adaptive non-overlapping signal polling + instant Socket.IO listener when supported
   useEffect(() => {
     if (isAuthPage) return;
     const token = localStorage.getItem('momentum_token');
@@ -581,6 +891,9 @@ export function ChatCallOverlay() {
     if (!token && !refreshToken) return;
 
     let cancelled = false;
+    let inFlight = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     const socket = getBattleSocket();
     const onSignal = (sig: SignalMessage) => {
       void handleIncomingSignal(sig);
@@ -589,25 +902,38 @@ export function ChatCallOverlay() {
       socket.on('call:signal', onSignal);
     }
 
-    const pollSignals = async () => {
+    const scheduleNext = () => {
       if (cancelled) return;
-      try {
-        const res = await api.get('/chat/call/signals');
-        const list = Array.isArray(res.data?.signals) ? (res.data.signals as SignalMessage[]) : [];
-        for (const sig of list) {
-          if (!cancelled) await handleIncomingSignal(sig);
-        }
-      } catch {
-        // Silent
-      }
+      const hidden = document.visibilityState !== 'visible';
+      const active = phaseRef.current !== 'idle';
+      const delay = active ? 450 : hidden ? 6000 : 1600;
+      timer = setTimeout(pollSignals, delay);
     };
 
-    const intervalMs = phase === 'idle' ? 2500 : 750;
-    const timer = setInterval(pollSignals, intervalMs);
+    const pollSignals = async () => {
+      if (cancelled) return;
+      if (!inFlight) {
+        inFlight = true;
+        try {
+          const res = await api.get('/chat/call/signals');
+          const list = Array.isArray(res.data?.signals) ? (res.data.signals as SignalMessage[]) : [];
+          for (const sig of list) {
+            if (!cancelled) await handleIncomingSignal(sig);
+          }
+        } catch {
+          // Silent
+        } finally {
+          inFlight = false;
+        }
+      }
+      scheduleNext();
+    };
+
+    scheduleNext();
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
       if (socket) {
         socket.off('call:signal', onSignal);
       }
@@ -634,12 +960,15 @@ export function ChatCallOverlay() {
 
   if (isAuthPage || (phase === 'idle' && !errorMsg)) return null;
 
-  const isCallActive = phase === 'outgoing' || phase === 'connecting' || phase === 'connected';
+  const isCallActive =
+    phase === 'outgoing' || phase === 'connecting' || phase === 'reconnecting' || phase === 'connected';
   const callStatusLabel =
     phase === 'outgoing'
       ? 'Ringing...'
       : phase === 'connecting'
       ? 'Connecting...'
+      : phase === 'reconnecting'
+      ? 'Reconnecting...'
       : formatDuration(durationSec);
 
   return (
@@ -654,7 +983,7 @@ export function ChatCallOverlay() {
             exit={{ opacity: 0, y: 12 }}
             className="fixed top-5 right-5 z-[70] max-w-xs rounded-xl border border-[#F29B9B]/40 bg-[#171E2E] p-3.5 shadow-2xl flex items-start gap-2.5 text-xs text-[#F29B9B]"
           >
-            <span className="flex-1">{errorMsg}</span>
+            <span className="flex-1 leading-relaxed">{errorMsg}</span>
             <button
               type="button"
               onClick={() => setErrorMsg(null)}
@@ -671,12 +1000,15 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: -20, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.97 }}
-            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-[#FFFFFF]/15 bg-[#171E2E] p-4 shadow-2xl"
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-white/[0.14] bg-[#171E2E] p-4 shadow-2xl"
           >
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-[#202A3D] border border-[#7C9BFF]/35 flex items-center justify-center text-[#7C9BFF] font-semibold text-base shrink-0">
-                {peerName.charAt(0).toUpperCase()}
-              </div>
+              <UserAvatar
+                name={peerName}
+                src={peerAvatarUrl}
+                size="md"
+                borderTone="border-[#171E2E]"
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium text-[#6EE7B7]">
                   Incoming {mode === 'video' ? 'video' : 'audio'} call
@@ -687,7 +1019,7 @@ export function ChatCallOverlay() {
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
-                onClick={acceptIncomingCall}
+                onClick={() => void acceptIncomingCall()}
                 className="flex-1 h-9 rounded-xl bg-[#7C9BFF] hover:bg-[#93AEFF] text-[#0F141E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 {mode === 'video' ? <Video className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
@@ -712,7 +1044,7 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, y: 20, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.94 }}
-            className="fixed bottom-5 right-5 z-[60] w-60 rounded-2xl border border-[#FFFFFF]/18 bg-[#171E2E]/96 backdrop-blur-md overflow-hidden shadow-[0_18px_42px_rgba(4,8,16,0.65)]"
+            className="fixed bottom-5 right-5 z-[60] w-60 rounded-2xl border border-white/[0.16] bg-[#171E2E]/96 backdrop-blur-md overflow-hidden shadow-[0_18px_42px_rgba(4,8,16,0.65)]"
           >
             {mode === 'video' ? (
               <div
@@ -727,7 +1059,9 @@ export function ChatCallOverlay() {
                 />
                 <div className="absolute inset-x-0 bottom-0 px-2.5 py-1.5 bg-gradient-to-t from-[#0F141E]/90 to-transparent flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-[#E2E8F0] truncate">{peerName}</span>
-                  <span className="font-mono text-[#7C9BFF] shrink-0">{callStatusLabel}</span>
+                  <span className={`font-mono shrink-0 ${phase === 'reconnecting' ? 'text-[#E6CFA8]' : 'text-[#A8D8E8]'}`}>
+                    {callStatusLabel}
+                  </span>
                 </div>
               </div>
             ) : (
@@ -735,24 +1069,29 @@ export function ChatCallOverlay() {
                 className="px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer"
                 onClick={() => setIsMinimized(false)}
               >
-                <div className="w-8 h-8 rounded-full bg-[#202A3D] border border-[#7C9BFF]/35 flex items-center justify-center text-xs font-semibold text-[#7C9BFF] shrink-0">
-                  {peerName.charAt(0).toUpperCase()}
-                </div>
+                <UserAvatar
+                  name={peerName}
+                  src={peerAvatarUrl}
+                  size="sm"
+                  borderTone="border-[#171E2E]"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-[#E2E8F0] truncate">{peerName}</p>
-                  <p className="text-[10px] font-mono text-[#7C9BFF]">{callStatusLabel}</p>
+                  <p className={`text-[10px] font-mono ${phase === 'reconnecting' ? 'text-[#E6CFA8]' : 'text-[#A8D8E8]'}`}>
+                    {callStatusLabel}
+                  </p>
                 </div>
               </div>
             )}
 
-            <div className="px-2.5 py-2 border-t border-[#FFFFFF]/10 bg-[#131A27] flex items-center justify-between gap-1.5">
+            <div className="px-2.5 py-2 border-t border-white/[0.08] bg-[#131A27] flex items-center justify-between gap-1.5">
               <button
                 type="button"
                 onClick={toggleMic}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   micMuted
                     ? 'bg-[#F29B9B]/20 border-[#F29B9B]/40 text-[#F29B9B]'
-                    : 'bg-[#202A3D] border-[#FFFFFF]/12 text-[#E2E8F0]'
+                    : 'bg-[#202A3D] border-white/[0.10] text-[#E2E8F0]'
                 }`}
                 aria-label={micMuted ? 'Unmute mic' : 'Mute mic'}
               >
@@ -761,14 +1100,14 @@ export function ChatCallOverlay() {
               <button
                 type="button"
                 onClick={() => setIsMinimized(false)}
-                className="flex-1 h-7 rounded-lg bg-[#202A3D] hover:bg-[#2F424E] text-[#93AEFF] text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 h-7 rounded-lg bg-[#202A3D] hover:bg-[#2B3750] text-[#A8D8E8] text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
               >
                 <Maximize2 className="w-3 h-3" /> Expand
               </button>
               <button
                 type="button"
                 onClick={endCall}
-                className="p-1.5 rounded-lg bg-[#F29B9B]/20 hover:bg-[#F29B9B]/35 text-[#F29B9B] cursor-pointer"
+                className="p-1.5 rounded-lg bg-[#F29B9B]/20 hover:bg-[#F29B9B]/35 text-[#F29B9B] cursor-pointer transition-colors"
                 aria-label="End call"
               >
                 <PhoneOff className="w-3.5 h-3.5" />
@@ -784,23 +1123,33 @@ export function ChatCallOverlay() {
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            className={`fixed inset-0 z-[60] bg-[#0B1218]/90 backdrop-blur-sm flex items-center justify-center ${
+            className={`fixed inset-0 z-[60] bg-[#0F141E]/90 backdrop-blur-sm flex items-center justify-center ${
               isFullscreen ? 'p-0' : 'p-3 sm:p-5'
             }`}
           >
             <div
               ref={modalRef}
-              className={`bg-[#131A27] border border-[#FFFFFF]/12 overflow-hidden shadow-2xl flex flex-col ${
+              className={`bg-[#131A27] border border-white/[0.10] overflow-hidden shadow-2xl flex flex-col ${
                 isFullscreen
                   ? 'w-screen h-screen rounded-none max-w-none'
                   : 'w-full max-w-2xl rounded-2xl'
               }`}
             >
               {/* Header */}
-              <div className="px-4 sm:px-5 py-3 border-b border-[#FFFFFF]/10 flex items-center justify-between gap-2 bg-[#131A27]">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#E2E8F0] truncate">{peerName}</p>
-                  <p className="text-xs font-mono text-[#7C9BFF]">{callStatusLabel}</p>
+              <div className="px-4 sm:px-5 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2 bg-[#131A27]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <UserAvatar
+                    name={peerName}
+                    src={peerAvatarUrl}
+                    size="sm"
+                    borderTone="border-[#131A27]"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#E2E8F0] truncate">{peerName}</p>
+                    <p className={`text-xs font-mono ${phase === 'reconnecting' ? 'text-[#E6CFA8]' : 'text-[#A8D8E8]'}`}>
+                      {callStatusLabel}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -843,26 +1192,44 @@ export function ChatCallOverlay() {
                       playsInline
                       className="w-full h-full object-cover"
                     />
+                    {phase !== 'connected' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0F141E]/60 pointer-events-none">
+                        <UserAvatar
+                          name={peerName}
+                          src={peerAvatarUrl}
+                          size="xl"
+                          borderTone="border-[#0F141E]"
+                        />
+                        <p className={`text-xs font-mono ${phase === 'reconnecting' ? 'text-[#E6CFA8]' : 'text-[#A8D8E8]'}`}>
+                          {callStatusLabel}
+                        </p>
+                      </div>
+                    )}
                     <video
                       ref={localVideoRef}
                       autoPlay
                       muted
                       playsInline
-                      className={`absolute bottom-4 right-4 w-28 sm:w-40 aspect-video object-cover rounded-xl border border-[#FFFFFF]/25 shadow-xl bg-[#171E2E] ${
+                      className={`absolute bottom-4 right-4 w-28 sm:w-40 aspect-video object-cover rounded-xl border border-white/[0.20] shadow-xl bg-[#171E2E] ${
                         facingMode === 'user' ? '-scale-x-100' : ''
                       }`}
                     />
                   </>
                 ) : (
                   <div className="flex flex-col items-center gap-3">
-                    <div className="w-24 h-24 rounded-full bg-[#171E2E] border border-[#7C9BFF]/30 flex items-center justify-center text-3xl font-semibold text-[#7C9BFF]">
-                      {peerName.charAt(0).toUpperCase()}
-                    </div>
-                    <p className="text-xs font-mono text-[#94A3B8]">
+                    <UserAvatar
+                      name={peerName}
+                      src={peerAvatarUrl}
+                      size="xl"
+                      borderTone="border-[#0F141E]"
+                    />
+                    <p className={`text-xs font-mono ${phase === 'reconnecting' ? 'text-[#E6CFA8]' : 'text-[#94A3B8]'}`}>
                       {phase === 'outgoing'
                         ? 'Calling...'
                         : phase === 'connecting'
                         ? 'Connecting audio...'
+                        : phase === 'reconnecting'
+                        ? 'Reconnecting audio...'
                         : formatDuration(durationSec)}
                     </p>
                   </div>
@@ -870,14 +1237,14 @@ export function ChatCallOverlay() {
               </div>
 
               {/* Controls Bar */}
-              <div className="px-4 sm:px-5 py-4 bg-[#131A27] border-t border-[#FFFFFF]/10 flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
+              <div className="px-4 sm:px-5 py-4 bg-[#131A27] border-t border-white/[0.08] flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
                 <button
                   type="button"
                   onClick={toggleMic}
                   className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                     micMuted
                       ? 'bg-[#F29B9B]/20 border-[#F29B9B]/40 text-[#F29B9B]'
-                      : 'bg-[#202A3D] border-[#FFFFFF]/12 text-[#E2E8F0] hover:bg-[#2F424E]'
+                      : 'bg-[#202A3D] border-white/[0.10] text-[#E2E8F0] hover:bg-[#2B3750]'
                   }`}
                   aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
                 >
@@ -892,7 +1259,7 @@ export function ChatCallOverlay() {
                       className={`w-11 h-11 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                         camOff
                           ? 'bg-[#F29B9B]/20 border-[#F29B9B]/40 text-[#F29B9B]'
-                          : 'bg-[#202A3D] border-[#FFFFFF]/12 text-[#E2E8F0] hover:bg-[#2F424E]'
+                          : 'bg-[#202A3D] border-white/[0.10] text-[#E2E8F0] hover:bg-[#2B3750]'
                       }`}
                       aria-label={camOff ? 'Turn camera on' : 'Turn camera off'}
                     >
@@ -903,7 +1270,7 @@ export function ChatCallOverlay() {
                       type="button"
                       disabled={switchingCam || camOff}
                       onClick={() => void handleFlipCamera()}
-                      className="w-11 h-11 rounded-full flex items-center justify-center border bg-[#202A3D] border-[#FFFFFF]/12 text-[#93AEFF] hover:bg-[#2F424E] disabled:opacity-40 transition-colors cursor-pointer"
+                      className="w-11 h-11 rounded-full flex items-center justify-center border bg-[#202A3D] border-white/[0.10] text-[#A8D8E8] hover:bg-[#2B3750] disabled:opacity-40 transition-colors cursor-pointer"
                       title={facingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'}
                       aria-label="Flip camera"
                     >

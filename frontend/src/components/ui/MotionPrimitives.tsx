@@ -21,7 +21,7 @@ import {
 export const MA_EASE = [0.22, 1, 0.36, 1] as const;
 
 /* -------------------------------------------------------------------------- */
-/*  ScrollProgressLine: Precision 2px cyan→purple filament at top edge        */
+/*  ScrollProgressLine: Precision 2px blue→arctic filament at top edge        */
 /* -------------------------------------------------------------------------- */
 
 export function ScrollProgressLine() {
@@ -39,7 +39,7 @@ export function ScrollProgressLine() {
     <motion.div
       aria-hidden="true"
       style={{ scaleX }}
-      className="fixed top-0 left-0 right-0 h-[2px] z-[60] origin-left bg-gradient-to-r from-[#7C9BFF] via-[#93AEFF] to-[#A78BFA] pointer-events-none"
+      className="fixed top-0 left-0 right-0 h-[2px] z-[60] origin-left bg-gradient-to-r from-[#7C9BFF] via-[#93AEFF] to-[#A8D8E8] pointer-events-none"
     />
   );
 }
@@ -68,9 +68,9 @@ export function AuroraBackground({ variant = 'app', className = '' }: AuroraBack
         className="absolute inset-0"
         style={{
           background: isHero
-            ? 'radial-gradient(ellipse 68% 50% at 72% 28%, rgba(124,155,255,0.14) 0%, rgba(167,139,250,0.08) 38%, transparent 70%), radial-gradient(ellipse 52% 45% at 14% 12%, rgba(23,30,46,0.72) 0%, transparent 64%), radial-gradient(ellipse 60% 40% at 50% 100%, rgba(124,155,255,0.05) 0%, transparent 72%)'
+            ? 'radial-gradient(ellipse 68% 50% at 72% 28%, rgba(124,155,255,0.14) 0%, rgba(168,216,232,0.08) 38%, transparent 70%), radial-gradient(ellipse 52% 45% at 14% 12%, rgba(23,30,46,0.72) 0%, transparent 64%), radial-gradient(ellipse 60% 40% at 50% 100%, rgba(124,155,255,0.05) 0%, transparent 72%)'
             : isAuth
-            ? 'radial-gradient(ellipse 65% 58% at 22% 45%, rgba(23,30,46,0.78) 0%, rgba(124,155,255,0.09) 46%, transparent 70%), radial-gradient(ellipse 45% 45% at 88% 18%, rgba(167,139,250,0.06) 0%, transparent 65%)'
+            ? 'radial-gradient(ellipse 65% 58% at 22% 45%, rgba(23,30,46,0.78) 0%, rgba(124,155,255,0.09) 46%, transparent 70%), radial-gradient(ellipse 45% 45% at 88% 18%, rgba(168,216,232,0.06) 0%, transparent 65%)'
             : 'radial-gradient(ellipse 58% 42% at 60% -12%, rgba(32,42,61,0.45) 0%, transparent 68%), radial-gradient(ellipse 42% 35% at 96% 96%, rgba(124,155,255,0.04) 0%, transparent 70%)',
         }}
       />
@@ -283,25 +283,29 @@ const PROGRESS_TONES = {
     bar: 'bg-gradient-to-r from-[#7C9BFF] to-[#93AEFF]',
     text: 'text-[#7C9BFF]',
   },
-  lavender: {
-    bar: 'bg-gradient-to-r from-[#7C9BFF] to-[#A78BFA]',
-    text: 'text-[#A78BFA]',
+  arctic: {
+    bar: 'bg-gradient-to-r from-[#7C9BFF] to-[#A8D8E8]',
+    text: 'text-[#A8D8E8]',
+  },
+  gold: {
+    bar: 'bg-gradient-to-r from-[#E6CFA8] to-[#F6C87E]',
+    text: 'text-[#E6CFA8]',
+  },
+  coral: {
+    bar: 'bg-gradient-to-r from-[#F29B9B] to-[#E99A9A]',
+    text: 'text-[#F29B9B]',
   },
   emerald: {
     bar: 'bg-gradient-to-r from-[#6EE7B7] to-[#7C9BFF]',
     text: 'text-[#6EE7B7]',
   },
   amber: {
-    bar: 'bg-gradient-to-r from-[#F6C87E] to-[#E9A96B]',
-    text: 'text-[#F6C87E]',
-  },
-  fuchsia: {
-    bar: 'bg-gradient-to-r from-[#7C9BFF] to-[#A78BFA]',
-    text: 'text-[#A78BFA]',
+    bar: 'bg-gradient-to-r from-[#E6CFA8] to-[#E9A96B]',
+    text: 'text-[#E6CFA8]',
   },
   cyan: {
-    bar: 'bg-gradient-to-r from-[#7C9BFF] to-[#93AEFF]',
-    text: 'text-[#7C9BFF]',
+    bar: 'bg-gradient-to-r from-[#7C9BFF] to-[#A8D8E8]',
+    text: 'text-[#A8D8E8]',
   },
 } as const;
 

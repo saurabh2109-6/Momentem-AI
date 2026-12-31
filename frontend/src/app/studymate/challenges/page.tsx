@@ -408,7 +408,7 @@ function ChallengesPageContent() {
                 : 'bg-[#171E2E] border-white/[0.08] hover:border-[#7C9BFF]/30'
             }`}
           >
-            <div className="w-9 h-9 rounded-xl bg-[#A78BFA]/12 border border-[#A78BFA]/25 flex items-center justify-center text-[#A78BFA] shrink-0 hidden sm:flex">
+            <div className="w-9 h-9 rounded-xl bg-[#A8D8E8]/12 border border-[#A8D8E8]/25 flex items-center justify-center text-[#A8D8E8] shrink-0 hidden sm:flex">
               <Swords className="w-4 h-4" />
             </div>
             <div className="min-w-0">

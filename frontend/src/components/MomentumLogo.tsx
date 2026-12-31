@@ -61,13 +61,13 @@ export function MomentumLogo({
         </linearGradient>
         <linearGradient id={`${uid}-right`} x1="38" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#202A3D" />
-          <stop offset="55%" stopColor="#7A7CE8" />
-          <stop offset="100%" stopColor="#A78BFA" />
+          <stop offset="55%" stopColor="#6BA8E5" />
+          <stop offset="100%" stopColor="#A8D8E8" />
         </linearGradient>
         <linearGradient id={`${uid}-rim`} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="rgba(226,232,240,0.34)" />
-          <stop offset="55%" stopColor="rgba(124,155,255,0.20)" />
-          <stop offset="100%" stopColor="rgba(167,139,250,0.28)" />
+          <stop offset="55%" stopColor="rgba(124,155,255,0.22)" />
+          <stop offset="100%" stopColor="rgba(168,216,232,0.30)" />
         </linearGradient>
       </defs>
 

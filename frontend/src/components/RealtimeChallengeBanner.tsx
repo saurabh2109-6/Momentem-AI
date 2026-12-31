@@ -167,10 +167,14 @@ export function RealtimeChallengeBanner() {
       socket.on('chat:message', onChatMessage);
     }
 
-    // --- 2. Lightweight Fallback Sync (guarantees pop-ups even across separate serverless instances) ---
+    // --- 2. Lightweight Non-Overlapping Fallback Sync (paused when tab hidden) ---
+    let chalInFlight = false;
+    let msgInFlight = false;
+
     const checkPendingChallenges = async () => {
-      if (cancelled || document.visibilityState !== 'visible') return;
+      if (cancelled || chalInFlight || document.visibilityState !== 'visible') return;
       if (pathname.startsWith('/studymate/battles/')) return;
+      chalInFlight = true;
       try {
         const res = await api.get('/studymate/challenges');
         const incomingList = Array.isArray(res.data?.incoming) ? res.data.incoming : [];
@@ -182,11 +186,14 @@ export function RealtimeChallengeBanner() {
         }
       } catch {
         // Silent — handled globally by api interceptor on 401
+      } finally {
+        chalInFlight = false;
       }
     };
 
     const checkNewMessages = async () => {
-      if (cancelled || document.visibilityState !== 'visible') return;
+      if (cancelled || msgInFlight || document.visibilityState !== 'visible') return;
+      msgInFlight = true;
       try {
         const res = await api.get('/chat/rooms');
         const rooms = Array.isArray(res.data) ? res.data : [];
@@ -221,8 +228,12 @@ export function RealtimeChallengeBanner() {
           const senderName =
             last.senderName || recipient?.displayName || recipient?.username || 'A friend';
 
-          let preview = 'Sent you a message';
-          if (last.encryptedBody && last.nonce && Array.isArray(room.participants)) {
+          let preview = last.isMedia
+            ? last.isViewOnce
+              ? '📷 View-once photo'
+              : '📷 Photo'
+            : 'Sent you a message';
+          if (!last.isMedia && last.encryptedBody && last.nonce && Array.isArray(room.participants)) {
             const decrypted = await decryptRoomText(
               last.encryptedBody,
               last.nonce,
@@ -245,6 +256,8 @@ export function RealtimeChallengeBanner() {
         }
       } catch {
         // Silent
+      } finally {
+        msgInFlight = false;
       }
     };
 
@@ -252,8 +265,8 @@ export function RealtimeChallengeBanner() {
     checkNewMessages();
     checkPendingChallenges();
 
-    const msgTimer = setInterval(checkNewMessages, 4000);
-    const chalTimer = setInterval(checkPendingChallenges, 7000);
+    const msgTimer = setInterval(checkNewMessages, 8000);
+    const chalTimer = setInterval(checkPendingChallenges, 15000);
 
     return () => {
       cancelled = true;
@@ -412,7 +425,7 @@ export function RealtimeChallengeBanner() {
                     borderTone="border-[#171E2E]"
                   />
                 ) : (
-                  <div className="w-9 h-9 rounded-full bg-[#202A3D] border border-white/[0.08] flex items-center justify-center text-[#A78BFA] shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-[#202A3D] border border-white/[0.08] flex items-center justify-center text-[#E6CFA8] shrink-0">
                     <Swords className="w-4 h-4" />
                   </div>
                 )}

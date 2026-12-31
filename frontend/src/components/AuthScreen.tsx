@@ -644,7 +644,7 @@ function AuthScreenInner({ initialMode = 'login' }: { initialMode?: AuthMode }) 
       ? 'cyan'
       : passwordStrengthScore >= 25
       ? 'amber'
-      : 'fuchsia';
+      : 'coral';
 
   return (
     <div className="relative isolate min-h-screen flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-6 overflow-x-hidden bg-[#0F141E]">

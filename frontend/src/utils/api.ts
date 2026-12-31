@@ -120,3 +120,34 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// Lightweight in-memory cache + in-flight deduplication for /profile/me
+// Prevents UnifiedSidebar, StudyMateShell, and pages from triple-fetching on navigation.
+let cachedProfile: { data: any; ts: number } | null = null;
+let profileInFlight: Promise<any> | null = null;
+const PROFILE_CACHE_TTL_MS = 20_000;
+
+export function invalidateProfileCache(): void {
+  cachedProfile = null;
+}
+
+export async function getProfileMeCached(force = false): Promise<{ data: any }> {
+  if (!force && cachedProfile && Date.now() - cachedProfile.ts < PROFILE_CACHE_TTL_MS) {
+    return { data: cachedProfile.data };
+  }
+  if (!force && profileInFlight) {
+    const data = await profileInFlight;
+    return { data };
+  }
+  profileInFlight = api
+    .get('/profile/me')
+    .then((res) => {
+      cachedProfile = { data: res.data, ts: Date.now() };
+      return res.data;
+    })
+    .finally(() => {
+      profileInFlight = null;
+    });
+  const data = await profileInFlight;
+  return { data };
+}

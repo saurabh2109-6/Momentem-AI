@@ -139,20 +139,19 @@ interface StatCardProps {
   label: string;
   value: ReactNode;
   icon: LucideIcon;
-  accent?: 'blue' | 'lavender' | 'mint' | 'amber' | 'violet' | 'indigo' | 'cyan' | 'emerald';
+  accent?: 'blue' | 'arctic' | 'gold' | 'mint' | 'amber' | 'indigo' | 'cyan' | 'emerald';
   helper?: string;
   className?: string;
 }
 
 const STAT_LINES = {
   blue: 'text-[#7C9BFF] bg-[#7C9BFF]',
-  lavender: 'text-[#A78BFA] bg-[#A78BFA]',
+  arctic: 'text-[#A8D8E8] bg-[#A8D8E8]',
+  gold: 'text-[#E6CFA8] bg-[#E6CFA8]',
   mint: 'text-[#6EE7B7] bg-[#6EE7B7]',
-  amber: 'text-[#F6C87E] bg-[#F6C87E]',
-  // Legacy aliases mapped cleanly onto Soft Midnight Indigo + Warm Slate
-  violet: 'text-[#A78BFA] bg-[#A78BFA]',
+  amber: 'text-[#E6CFA8] bg-[#E6CFA8]',
   indigo: 'text-[#7C9BFF] bg-[#7C9BFF]',
-  cyan: 'text-[#7C9BFF] bg-[#7C9BFF]',
+  cyan: 'text-[#A8D8E8] bg-[#A8D8E8]',
   emerald: 'text-[#6EE7B7] bg-[#6EE7B7]',
 } as const;
 
@@ -461,11 +460,11 @@ export function AchievementBadge({
     <div
       className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium ${
         unlocked
-          ? 'bg-[#202A3D] border-[#A78BFA]/30 text-[#E2E8F0]'
+          ? 'bg-[#202A3D] border-[#E6CFA8]/30 text-[#E2E8F0]'
           : 'bg-[#0F141E] border-white/[0.08] text-[#94A3B8] opacity-60'
       }`}
     >
-      <Icon className={`w-3.5 h-3.5 ${unlocked ? 'text-[#A78BFA]' : 'text-[#718096]'}`} />
+      <Icon className={`w-3.5 h-3.5 ${unlocked ? 'text-[#E6CFA8]' : 'text-[#718096]'}`} />
       <span>{title}</span>
     </div>
   );

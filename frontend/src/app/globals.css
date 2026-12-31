@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   MOMENTUM — SOFT MIDNIGHT INDIGO + WARM SLATE DESIGN SYSTEM
-   Primary Accent: #7C9BFF · Secondary (XP/Special): #A78BFA · Success: #6EE7B7
+   MOMENTUM — SOFT MIDNIGHT INDIGO + ARCTIC BLUE DESIGN SYSTEM
+   Primary: #7C9BFF · Arctic Blue: #A8D8E8 · Success: #6EE7B7 · Gold: #E6CFA8
    ========================================================================== */
 
 :root {
@@ -12,9 +12,10 @@
   --mm-elevated: #202A3D;
   --mm-accent: #7C9BFF;
   --mm-accent-hover: #93AEFF;
-  --mm-accent-secondary: #A78BFA;
+  --mm-accent-secondary: #A8D8E8;
+  --mm-highlight: #E6CFA8;
   --mm-success: #6EE7B7;
-  --mm-warning: #F6C87E;
+  --mm-warning: #E6CFA8;
   --mm-error: #F29B9B;
   --mm-text-primary: #E2E8F0;
   --mm-text-secondary: #94A3B8;
@@ -37,7 +38,7 @@
   --popover-foreground: 214 32% 91%;
   --primary: 226 100% 74%;        /* #7C9BFF */
   --primary-foreground: 220 33% 9%;
-  --secondary: 255 92% 76%;       /* #A78BFA */
+  --secondary: 195 57% 78%;       /* #A8D8E8 */
   --secondary-foreground: 220 33% 9%;
   --muted: 219 34% 11%;           /* #131A27 */
   --muted-foreground: 215 16% 65%;/* #94A3B8 */
@@ -60,7 +61,7 @@
   --popover-foreground: 214 32% 91%;
   --primary: 226 100% 74%;
   --primary-foreground: 220 33% 9%;
-  --secondary: 255 92% 76%;
+  --secondary: 195 57% 78%;
   --secondary-foreground: 220 33% 9%;
   --muted: 219 34% 11%;
   --muted-foreground: 215 16% 65%;
@@ -158,7 +159,7 @@ h1, h2, h3, h4 {
 
 /* Subtle typography highlight (restrained, not neon) */
 .gradient-text-kinetic {
-  background: linear-gradient(100deg, #E2E8F0 0%, #7C9BFF 58%, #A78BFA 100%);
+  background: linear-gradient(100deg, #E2E8F0 0%, #7C9BFF 56%, #A8D8E8 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -203,7 +204,7 @@ h1, h2, h3, h4 {
   bottom: -3px;
   width: 100%;
   height: 1px;
-  background: linear-gradient(90deg, #7C9BFF, #A78BFA);
+  background: linear-gradient(90deg, #7C9BFF, #A8D8E8);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.28s var(--mm-ease);

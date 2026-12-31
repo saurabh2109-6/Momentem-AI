@@ -349,7 +349,7 @@ export default function LiveBattleArenaPage() {
             <div
               className={`px-4 py-2 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 ${
                 secondsLeft <= 8
-                  ? 'bg-rose-500/20 border-rose-400/50 text-[#F29B9B] animate-pulse'
+                  ? 'bg-[#F29B9B]/20 border-[#F29B9B]/45 text-[#F29B9B] animate-pulse'
                   : 'bg-amber-500/15 border-amber-500/35 text-[#F6C87E]'
               }`}
             >
@@ -366,7 +366,7 @@ export default function LiveBattleArenaPage() {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]"
+            className="mb-4 p-3 rounded-xl bg-[#F29B9B]/10 border border-[#F29B9B]/30 text-xs text-[#F29B9B]"
           >
             {error}
           </motion.div>
@@ -408,7 +408,7 @@ export default function LiveBattleArenaPage() {
           <AnimatedProgressBar
             value={state.battle.currentQuestionIndex + 1}
             max={Math.max(1, state.battle.totalQuestions)}
-            tone="fuchsia"
+            tone="arctic"
             heightClass="h-2"
             className="max-w-xs mx-auto"
           />
@@ -416,7 +416,7 @@ export default function LiveBattleArenaPage() {
             <AnimatedProgressBar
               value={secondsLeft}
               max={maxTime}
-              tone={secondsLeft <= 8 ? 'fuchsia' : 'amber'}
+              tone={secondsLeft <= 8 ? 'coral' : 'amber'}
               heightClass="h-1"
               className="max-w-xs mx-auto"
               delay={0}

@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Menu, Zap } from 'lucide-react';
-import { api } from '@/utils/api';
+import { getProfileMeCached } from '@/utils/api';
 import { AuroraBackground, PageTransition } from '@/components/ui/MotionPrimitives';
 import { UnifiedSidebar } from '@/components/UnifiedSidebar';
 import { UserAvatar, formatDisplayName } from '@/components/ui/UiKit';
@@ -43,8 +43,7 @@ export function StudyMateShell({
     }
 
     let active = true;
-    api
-      .get('/profile/me')
+    getProfileMeCached()
       .then((res) => {
         if (!active || !res.data) return;
         setXp(res.data.statistics?.xp ?? 0);
@@ -105,8 +104,8 @@ export function StudyMateShell({
             <div className="flex items-center gap-2.5 flex-wrap">
               {headerAction}
               {xp !== null && (
-                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-[#A78BFA]/20 bg-[#171E2E] text-xs font-semibold text-[#A78BFA] tabular-nums">
-                  <Zap className="w-3.5 h-3.5 text-[#A78BFA]" />
+                <div className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-[#E6CFA8]/25 bg-[#171E2E] text-xs font-semibold text-[#E6CFA8] tabular-nums">
+                  <Zap className="w-3.5 h-3.5 text-[#E6CFA8]" />
                   {xp.toLocaleString()} XP
                 </div>
               )}

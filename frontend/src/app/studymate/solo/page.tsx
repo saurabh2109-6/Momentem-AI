@@ -408,7 +408,7 @@ function SoloQuizSetupInner() {
             <label className="p-3.5 rounded-xl bg-[#0F141E] border border-white/[0.08] hover:border-[#7C9BFF]/30 transition-colors flex items-center justify-between gap-3 cursor-pointer">
               <div>
                 <p className="text-xs font-semibold text-[#E2E8F0] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#A78BFA]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#A8D8E8]" />
                   Progressive Difficulty Mode
                 </p>
                 <p className="text-[11px] text-[#94A3B8] mt-0.5">

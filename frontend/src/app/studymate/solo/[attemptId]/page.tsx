@@ -305,7 +305,7 @@ export default function SoloQuizPlayerPage() {
   if (!data) {
     return (
       <StudyMateShell title="Solo Study Quiz">
-        <div className="p-6 rounded-2xl glass-panel border border-rose-500/30 text-sm text-[#F29B9B]">
+        <div className="p-6 rounded-2xl glass-panel border border-[#F29B9B]/30 text-sm text-[#F29B9B]">
           {error || 'Quiz attempt not found.'}
         </div>
       </StudyMateShell>
@@ -344,7 +344,7 @@ export default function SoloQuizPlayerPage() {
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]"
+                className="p-3 rounded-xl bg-[#F29B9B]/10 border border-[#F29B9B]/30 text-xs text-[#F29B9B]"
               >
                 {error}
               </motion.div>
@@ -431,7 +431,7 @@ export default function SoloQuizPlayerPage() {
                 {data.weakTopics.map((wt) => (
                   <div
                     key={wt.topicName}
-                    className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-between gap-2 text-xs"
+                    className="p-3 rounded-xl bg-[#F29B9B]/10 border border-[#F29B9B]/25 flex items-center justify-between gap-2 text-xs"
                   >
                     <div>
                       <p className="font-semibold text-white">{wt.topicName}</p>
@@ -594,7 +594,7 @@ export default function SoloQuizPlayerPage() {
           <div
             className={`px-3.5 py-2 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-colors ${
               secondsLeft <= 30
-                ? 'bg-rose-500/15 border-rose-400/40 text-[#F29B9B] animate-pulse'
+                ? 'bg-[#F29B9B]/15 border-[#F29B9B]/40 text-[#F29B9B] animate-pulse'
                 : 'bg-white/5 border-white/15 text-[#F6C87E]'
             }`}
           >
@@ -610,7 +610,7 @@ export default function SoloQuizPlayerPage() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-[#F29B9B]"
+            className="mb-4 p-3 rounded-xl bg-[#F29B9B]/10 border border-[#F29B9B]/30 text-xs text-[#F29B9B]"
           >
             {error}
           </motion.div>
@@ -633,7 +633,7 @@ export default function SoloQuizPlayerPage() {
         <AnimatedProgressBar
           value={timePct}
           max={100}
-          tone={secondsLeft <= 30 ? 'fuchsia' : 'amber'}
+          tone={secondsLeft <= 30 ? 'coral' : 'amber'}
           heightClass="h-2"
           label="Time Remaining"
           sublabel={formatTimer(secondsLeft)}

@@ -44,7 +44,7 @@ import {
   Swords,
   Trophy,
 } from 'lucide-react';
-import { api } from '@/utils/api';
+import { api, getProfileMeCached, invalidateProfileCache } from '@/utils/api';
 import { getBattleSocket } from '@/utils/socket';
 import { encryptRoomText, decryptRoomText } from '@/utils/chatCrypto';
 import { unlockAudio, requestNotificationPermission } from '@/utils/sounds';
@@ -567,7 +567,49 @@ export default function DashboardPage() {
     });
   }, []);
 
+  const chatSyncInFlightRef = useRef(false);
+
+  const syncRoomMeta = useCallback(async (room: ChatRoom) => {
+    try {
+      const res = await api.get(`/chat/rooms/${room.id}/messages?syncMeta=1`);
+      const metaList = Array.isArray(res.data) ? res.data : [];
+      if (metaList.length === 0) {
+        setRoomMessages((prev) => (prev.length === 0 ? prev : prev.filter((m) => m.id.startsWith('temp-'))));
+        return;
+      }
+      const metaById = new Map<string, any>(metaList.map((m: any) => [m.id, m]));
+      setRoomMessages((prev) => {
+        let changed = false;
+        const next = prev
+          .filter((m) => {
+            if (m.id.startsWith('temp-')) return true;
+            const keep = metaById.has(m.id);
+            if (!keep) changed = true;
+            return keep;
+          })
+          .map((m) => {
+            const meta = metaById.get(m.id);
+            if (!meta || !m.isViewOnce) return m;
+            const remoteViewed: string[] = Array.isArray(meta.viewedBy) ? meta.viewedBy : [];
+            const localViewed = m.viewedBy || [];
+            if (remoteViewed.length > localViewed.length) {
+              changed = true;
+              return { ...m, mediaUrl: null, viewedBy: remoteViewed };
+            }
+            return m;
+          });
+        if (!changed) return prev;
+        lastMsgSentAtRef.current = next[next.length - 1]?.sentAt || null;
+        return next;
+      });
+    } catch {
+      // silent
+    }
+  }, []);
+
   const loadRoomMessages = useCallback(async (room: ChatRoom, incremental = false) => {
+    if (incremental && chatSyncInFlightRef.current) return;
+    if (incremental) chatSyncInFlightRef.current = true;
     try {
       const since = incremental ? lastMsgSentAtRef.current : null;
       const url = since
@@ -621,6 +663,8 @@ export default function DashboardPage() {
       if (!isSilentFetchError(err)) {
         console.warn('Failed to load chat messages:', extractError(err, 'Unknown error'));
       }
+    } finally {
+      if (incremental) chatSyncInFlightRef.current = false;
     }
   }, []);
 
@@ -676,11 +720,11 @@ export default function DashboardPage() {
         // Retry profile once on transient network hiccup (e.g. dev server reload)
         let profileRes;
         try {
-          profileRes = await api.get('/profile/me');
+          profileRes = await getProfileMeCached();
         } catch (firstErr: any) {
           if (!firstErr?.response) {
             await new Promise((r) => setTimeout(r, 700));
-            profileRes = await api.get('/profile/me');
+            profileRes = await getProfileMeCached(true);
           } else {
             throw firstErr;
           }
@@ -875,19 +919,19 @@ export default function DashboardPage() {
       socket.on('chat:message:deleted', onChatDeleted);
     }
 
-    // Fast incremental sync every 2.5s for cross-instance delivery
+    // Fast incremental sync every 2.5s (guarded against overlap; skips hidden tabs)
     const incrementalTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
         loadRoomMessages(room, true);
       }
     }, 2500);
 
-    // Periodic full reconciliation every 12s to reflect remote deletions across instances
+    // Lightweight metadata reconciliation every 10s (zero base64 photo re-downloads!)
     const reconcileTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadRoomMessages(room, false);
+        syncRoomMeta(room);
       }
-    }, 12000);
+    }, 10000);
 
     return () => {
       clearInterval(incrementalTimer);
@@ -898,7 +942,7 @@ export default function DashboardPage() {
         socket.off('chat:message:deleted', onChatDeleted);
       }
     };
-  }, [activeView, activeRoom, loadRoomMessages, currentUserId]);
+  }, [activeView, activeRoom, loadRoomMessages, syncRoomMeta, currentUserId]);
 
   // Refresh friend presence & sidebar previews periodically while viewing Chat
   useEffect(() => {
@@ -1616,6 +1660,7 @@ export default function DashboardPage() {
       });
 
       const updated = res.data;
+      invalidateProfileCache();
       setProfileDisplayName(updated.displayName || profileDisplayName);
       if (updated.username) setProfileName(updated.username);
       if (updated.friendCode) setFriendCode(updated.friendCode);
@@ -2016,7 +2061,7 @@ export default function DashboardPage() {
                         label="Current Streak"
                         value={<AnimatedCounter value={Math.max(bestActiveStreak, momentumSummary?.currentStreak ?? 0)} suffix="d" />}
                         icon={Flame}
-                        accent="violet"
+                        accent="gold"
                       />
                     </div>
 
@@ -3080,6 +3125,7 @@ export default function DashboardPage() {
                                     detail: {
                                       friendId: activeFriend.userId,
                                       friendName: formatDisplayName(activeFriend.displayName),
+                                      friendAvatarUrl: activeFriend.avatarUrl || null,
                                       mode: 'audio',
                                     },
                                   }),
@@ -3101,6 +3147,7 @@ export default function DashboardPage() {
                                     detail: {
                                       friendId: activeFriend.userId,
                                       friendName: formatDisplayName(activeFriend.displayName),
+                                      friendAvatarUrl: activeFriend.avatarUrl || null,
                                       mode: 'video',
                                     },
                                   }),
@@ -3405,7 +3452,7 @@ export default function DashboardPage() {
                               }
                               className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                                 pendingChatImage.isViewOnce
-                                  ? 'bg-[#A78BFA] text-[#0F141E]'
+                                  ? 'bg-[#E6CFA8] text-[#0F141E]'
                                   : 'text-[#94A3B8] hover:text-white'
                               }`}
                             >
@@ -3495,7 +3542,7 @@ export default function DashboardPage() {
                       >
                         <div className="absolute top-4 inset-x-4 flex items-center justify-between max-w-4xl mx-auto">
                           {lightboxImage.isViewOnce ? (
-                            <span className="px-3 py-1 rounded-full bg-[#A78BFA]/20 border border-[#A78BFA]/40 text-xs font-semibold text-[#C4B5FD] inline-flex items-center gap-1.5">
+                            <span className="px-3 py-1 rounded-full bg-[#E6CFA8]/16 border border-[#E6CFA8]/35 text-xs font-semibold text-[#E6CFA8] inline-flex items-center gap-1.5">
                               <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px] font-bold">
                                 1
                               </span>

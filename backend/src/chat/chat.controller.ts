@@ -40,8 +40,9 @@ export class ChatController {
     @GetUser('id') userId: string,
     @Param('roomId') roomId: string,
     @Query('since') since?: string,
+    @Query('syncMeta') syncMeta?: string,
   ) {
-    return this.chatService.listMessages(userId, roomId, since);
+    return this.chatService.listMessages(userId, roomId, since, syncMeta === '1');
   }
 
   @Post('rooms/:roomId/messages')
@@ -71,6 +72,11 @@ export class ChatController {
     return this.chatService.markViewOnceViewed(userId, roomId, messageId);
   }
 
+  @Get('call/ice-servers')
+  async getIceServers() {
+    return this.chatService.getIceServers();
+  }
+
   @Post('call/signal')
   async sendCallSignal(
     @GetUser('id') userId: string,
@@ -82,6 +88,7 @@ export class ChatController {
       mode?: 'audio' | 'video';
       sdp?: any;
       candidate?: any;
+      candidates?: any[];
     },
   ) {
     return this.chatService.sendCallSignal(userId, body);
