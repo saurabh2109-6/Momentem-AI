@@ -83,26 +83,35 @@ export function FloatingStudyTimer() {
       : 0);
   const displaySec = mode === 'STOPWATCH' ? elapsedSec : Math.max(0, targetSec - elapsedSec);
 
-  // Sync timer state out to Momentum MV3 Chrome extension if installed
+  // Sync timer state out to Momentum MV3 Chrome extension AND native Android overlay service if present
   const broadcastExtension = useCallback(
     (nextStatus: TimerStatus, nextBase: number, nextResumed: number | null) => {
       if (typeof window === 'undefined') return;
+      const statePayload = {
+        status: nextStatus,
+        mode,
+        subject,
+        title,
+        baseSeconds: nextBase,
+        targetSeconds: targetSec,
+        lastResumedAt: nextResumed,
+      };
       window.postMessage(
         {
           source: 'momentum-app',
           type: 'MOMENTUM_TIMER_SYNC',
-          state: {
-            status: nextStatus,
-            mode,
-            subject,
-            title,
-            baseSeconds: nextBase,
-            targetSeconds: targetSec,
-            lastResumedAt: nextResumed,
-          },
+          state: statePayload,
         },
         window.location.origin,
       );
+      const nativeBridge = (window as unknown as { MomentumAndroid?: { syncTimer?: (json: string) => void } }).MomentumAndroid;
+      if (nativeBridge?.syncTimer) {
+        try {
+          nativeBridge.syncTimer(JSON.stringify(statePayload));
+        } catch {
+          // ignore
+        }
+      }
     },
     [mode, subject, targetSec, title],
   );
@@ -265,14 +274,21 @@ export function FloatingStudyTimer() {
         else if (event.data.action === 'reset') void handleReset();
       }
     };
+    const onNativeTimerAction = (ev: Event) => {
+      const action = (ev as CustomEvent<{ action?: string }>).detail?.action;
+      if (action === 'pause') void handlePause();
+      else if (action === 'resume') void handleResume();
+    };
     const onOpenTimer = () => {
       setOpen(true);
       setMinimized(false);
     };
     window.addEventListener('message', onMsg);
+    window.addEventListener('momentum:native-timer-action', onNativeTimerAction);
     window.addEventListener('momentum:open-timer', onOpenTimer);
     return () => {
       window.removeEventListener('message', onMsg);
+      window.removeEventListener('momentum:native-timer-action', onNativeTimerAction);
       window.removeEventListener('momentum:open-timer', onOpenTimer);
     };
   }, [baseFocusedSec, broadcastExtension, handlePause, handleReset, handleResume, handleStart, lastResumedMs, status]);
@@ -284,8 +300,27 @@ export function FloatingStudyTimer() {
     }
   }, [elapsedSec, handleComplete, mode, status, targetSec]);
 
-  // Chromium Document Picture-in-Picture (native always-on-top mini window over other tabs/apps!)
+  // Chromium Document Picture-in-Picture OR native Android floating overlay over other apps
   const openDocumentPiP = async () => {
+    const nativeBridge = (window as unknown as {
+      MomentumAndroid?: {
+        isNativeApp?: () => boolean;
+        canDrawOverlays?: () => boolean;
+        requestOverlayPermission?: () => void;
+      };
+    }).MomentumAndroid;
+    if (nativeBridge?.isNativeApp?.()) {
+      if (!nativeBridge.canDrawOverlays?.()) {
+        nativeBridge.requestOverlayPermission?.();
+        setSavedNotice('Enable "Display over other apps" for Momentum, then start the timer.');
+      } else {
+        broadcastExtension(status, baseFocusedSec, lastResumedMs);
+        setSavedNotice('Floating timer overlay enabled across all Android apps.');
+      }
+      setTimeout(() => setSavedNotice(null), 4500);
+      return;
+    }
+
     const dpi = (window as unknown as { documentPictureInPicture?: { requestWindow: (opts: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
     if (!dpi) {
       setSavedNotice('Use Chrome/Edge 116+ for Picture-in-Picture or install the Momentum Timer extension.');

@@ -128,13 +128,25 @@ export function requestNotificationPermission(): void {
   }
 }
 
-/** Fires an OS/browser notification if permission is granted (works when tab is backgrounded). */
+/** Fires an OS/browser notification (or native Android heads-up notification inside the APK). */
 export function showBrowserNotification(
   title: string,
   body: string,
   onClick?: () => void,
 ): void {
-  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (typeof window === 'undefined') return;
+  const nativeBridge = (window as unknown as {
+    MomentumAndroid?: { showNotification?: (t: string, b: string) => void };
+  }).MomentumAndroid;
+  if (nativeBridge?.showNotification) {
+    try {
+      nativeBridge.showNotification(title, body);
+      return;
+    } catch {
+      // fallback to web Notification
+    }
+  }
+  if (!('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
   try {
     const n = new Notification(title, {
